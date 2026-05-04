@@ -1,0 +1,21 @@
+# Node / Copilot may install these
+node_modules/
+package-lock.json
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
+
+# Spec materials (may contain confidential / patient data) —
+# the README is kept so the folder's purpose is documented in the template.
+raw-documents/*
+!raw-documents/README.md
+!raw-documents/.gitkeep
+
+# Built prototype — each downstream repo commits its own prototype/index.html.
+# The template ships only prototype/README.md so the folder is documented but empty.
+prototype/index.html
