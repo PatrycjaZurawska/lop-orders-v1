@@ -1,0 +1,24 @@
+/* ============================================================
+   BASELINE LOCKED — approved by PO on 6 May 2026
+   DO NOT change: body background-image, background-attachment,
+   background-position, or background-color.
+   To update icons re-fetch from Figma node 2207:22162.
+   ============================================================ */
+/* Importing spine theme. */
+@use '@spine/web-theme' as *;
+
+/* ── Page background texture — exact Figma imgIphcPageSetup, full opacity, top-left anchor ── */
+body {
+  font-family: 'Inter', sans-serif;
+  background-color: #ffffff;
+  background-image: url('https://www.figma.com/api/mcp/asset/99363f68-63a6-479b-8615-9f669a29454c');
+  background-size: cover;
+  background-position: top left;
+  background-attachment: fixed;
+}
+
+/* All top-level Angular components must sit above the body background */
+app-root {
+  position: relative;
+  z-index: 1;
+}

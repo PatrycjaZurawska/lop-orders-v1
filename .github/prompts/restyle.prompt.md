@@ -68,3 +68,6 @@ Tell the user:
    or with the design system, and how you resolved it
 3. Whether you think further visual work is worth it or whether the
    current state is good enough for the prototype's purpose
+4. If the prototype is visually stable and the workflow has been
+   validated, suggest moving to `/build-spine-component` to convert
+   it into a production Angular component using Spine Web Theme.
