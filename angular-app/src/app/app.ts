@@ -9,20 +9,30 @@ import { AppHeader } from './app-header/app-header';
 import { SideNav } from './side-nav/side-nav';
 import { Dashboard } from './dashboard/dashboard';
 import { CareActions } from './care-actions/care-actions';
+import { PatientContext } from './patient-context/patient-context';
+import type { Patient } from './recent-patients/recent-patients';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [AppHeader, SideNav, Dashboard, CareActions],
+  imports: [AppHeader, SideNav, Dashboard, CareActions, PatientContext],
   template: `
     <div class="app-shell">
       <app-app-header />
       <div class="app-body">
-        <app-side-nav
-          [activeView]="activeView()"
-          (viewChange)="activeView.set($event)" />
+        @if (activeView() !== 'patient') {
+          <app-side-nav
+            [activeView]="activeView()"
+            (viewChange)="activeView.set($event)" />
+        }
         @if (activeView() === 'home') {
-          <app-dashboard />
+          <app-dashboard
+            (patientSelected)="openPatient($event)" />
+        } @else if (activeView() === 'patient') {
+          <app-patient-context
+            [patient]="selectedPatient()!"
+            [patientIndex]="selectedPatientIndex()"
+            (back)="activeView.set('home')" />
         } @else {
           <app-care-actions />
         }
@@ -46,4 +56,12 @@ import { CareActions } from './care-actions/care-actions';
 })
 export class App {
   activeView = signal<string>('home');
+  selectedPatient = signal<Patient | null>(null);
+  selectedPatientIndex = signal<number>(0);
+
+  openPatient(event: { patient: Patient; index: number }) {
+    this.selectedPatient.set(event.patient);
+    this.selectedPatientIndex.set(event.index);
+    this.activeView.set('patient');
+  }
 }

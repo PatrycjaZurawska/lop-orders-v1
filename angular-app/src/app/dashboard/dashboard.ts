@@ -4,14 +4,17 @@
 // (Open Sans 16px #1861f2), 4px blue underline, settings icon.
 // Only add new widgets inside .widget-area.
 // ============================================================
-import { Component, signal } from '@angular/core';
+import { Component, Output, EventEmitter, signal } from '@angular/core';
 import { RecentPatients } from '../recent-patients/recent-patients';
+import { OrdersWidget } from '../orders-widget/orders-widget';
+import { TasksWidget } from '../tasks-widget/tasks-widget';
+import type { Patient } from '../recent-patients/recent-patients';
 const SETTINGS = 'https://www.figma.com/api/mcp/asset/95a5a45c-f840-4608-b0e9-3c09a11b06b3';
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [RecentPatients],
+  imports: [RecentPatients, OrdersWidget, TasksWidget],
   template: `
     <!--
       Dashboard content — Figma node I2207:22162;789:24820
@@ -46,7 +49,9 @@ const SETTINGS = 'https://www.figma.com/api/mcp/asset/95a5a45c-f840-4608-b0e9-3c
 
       <!-- Widget area -->
       <div class="widget-area">
-        <app-recent-patients />
+        <app-recent-patients (patientSelected)="patientSelected.emit($event)" />
+        <app-orders-widget />
+        <app-tasks-widget />
       </div>
 
     </main>
@@ -106,10 +111,17 @@ const SETTINGS = 'https://www.figma.com/api/mcp/asset/95a5a45c-f840-4608-b0e9-3c
     }
     .settings-btn:hover { background: #edeeee; }
 
-    /* Widget area */
-    .widget-area { flex: 1; }
+    /* Widget area — flex row, wraps on narrow screens */
+    .widget-area {
+      flex: 1; overflow: auto;
+      display: flex; flex-wrap: wrap; gap: 12px;
+      align-items: flex-start; align-content: flex-start;
+    }
+    /* Equal height for all widgets */
+    .widget-area > * { height: 420px; }
   `
 })
 export class Dashboard {
+  @Output() patientSelected = new EventEmitter<{ patient: Patient; index: number }>();
   activeTab = signal('home');
 }
