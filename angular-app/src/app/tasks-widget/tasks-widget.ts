@@ -1,14 +1,7 @@
-import { Component, signal } from '@angular/core';
+import { Component, signal, inject } from '@angular/core';
 import { NgFor, NgIf } from '@angular/common';
-
-interface DashTask {
-  patient: string;
-  pid: string;
-  time: string;
-  taskName: string;
-  status: 'new' | 'in-progress' | 'pending' | 'completed';
-  severity?: 'critical';
-}
+import { OrdersService } from '../orders.service';
+import type { DashTask } from '../orders.service';
 
 type Assignment = 'unit' | 'me' | 'unassigned';
 
@@ -209,6 +202,8 @@ type Assignment = 'unit' | 'me' | 'unassigned';
   `
 })
 export class TasksWidget {
+  private ordersService = inject(OrdersService);
+
   scope        = signal<'unit' | 'patient'>('unit');
   assignment   = signal<Assignment>('unit');
   statusFilter = signal<string>('all');
@@ -223,18 +218,7 @@ export class TasksWidget {
     { value: 'unassigned', label: 'Unassigned' },
   ];
 
-  allTasks: DashTask[] = [
-    { patient: 'Anna Müller',    pid: '123455-9001', time: '08:00', taskName: 'Morning Medication',        status: 'completed', severity: 'critical' },
-    { patient: 'Anna Müller',    pid: '123455-9001', time: '13:30', taskName: 'Give Medication',            status: 'new',       severity: 'critical' },
-    { patient: 'Markus Schmidt', pid: '123456-9002', time: '10:00', taskName: 'Administer Injection',       status: 'new',       severity: 'critical' },
-    { patient: 'Laura Klein',    pid: '123457-9003', time: '08:30', taskName: 'Blood Pressure Check',       status: 'completed' },
-    { patient: 'Laura Klein',    pid: '123457-9003', time: '12:00', taskName: 'Monitor Vital Signs',        status: 'in-progress' },
-    { patient: 'Felix Bauer',    pid: '123458-9004', time: '12:00', taskName: 'Change Dressings',           status: 'in-progress' },
-    { patient: 'Sophie Lange',   pid: '123459-9005', time: '14:00', taskName: 'Physiotherapy Exercises',    status: 'new' },
-    { patient: 'Klaus Mayer',    pid: '123460-9006', time: '15:00', taskName: 'Blood Pressure Check',       status: 'new' },
-    { patient: 'Hans Vogel',     pid: '123462-9008', time: '13:30', taskName: 'Catheter Flush',             status: 'pending' },
-    { patient: 'Ingrid Braun',   pid: '123463-9009', time: '16:00', taskName: 'Nebuliser Treatment',        status: 'new' },
-  ];
+  get allTasks(): DashTask[] { return this.ordersService.dashTasks(); }
 
   get filteredTasks(): DashTask[] {
     return this.allTasks

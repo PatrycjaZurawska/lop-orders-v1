@@ -1,15 +1,7 @@
-import { Component, signal } from '@angular/core';
+import { Component, signal, inject } from '@angular/core';
 import { NgFor, NgIf } from '@angular/common';
-
-interface DashOrder {
-  patient: string;
-  pid: string;
-  orderName: string;
-  tasksStatus: string;
-  assignee: string;
-  status: 'new' | 'in-progress' | 'completed' | 'pending';
-  severity?: 'critical';
-}
+import { OrdersService } from '../orders.service';
+import type { DashOrder } from '../orders.service';
 
 type Assignment = 'unit' | 'me' | 'unassigned';
 
@@ -221,6 +213,8 @@ type Assignment = 'unit' | 'me' | 'unassigned';
   `
 })
 export class OrdersWidget {
+  private ordersService = inject(OrdersService);
+
   scope       = signal<'unit' | 'patient'>('unit');
   assignment  = signal<Assignment>('unit');
   statusFilter = signal<string>('all');
@@ -235,18 +229,7 @@ export class OrdersWidget {
     { value: 'unassigned', label: 'Unassigned' },
   ];
 
-  allOrders: DashOrder[] = [
-    { patient: 'Anna Müller',    pid: '123455-9001', orderName: 'Blood Draw',               tasksStatus: '2/3 completed', assignee: 'Sonja Weber',     status: 'in-progress', severity: 'critical' },
-    { patient: 'Anna Müller',    pid: '123455-9001', orderName: 'Administer Amoxicillin',   tasksStatus: '0/2 completed', assignee: 'Sonja Weber',     status: 'new',         severity: 'critical' },
-    { patient: 'Markus Schmidt', pid: '123456-9002', orderName: 'Administer Amoxicillin 500mg', tasksStatus: '1/3 completed', assignee: 'Julia Fischer', status: 'in-progress', severity: 'critical' },
-    { patient: 'Laura Klein',    pid: '123457-9003', orderName: 'Wound Dressing Change',    tasksStatus: '1/1 completed', assignee: 'Peter Schneider', status: 'completed' },
-    { patient: 'Felix Bauer',    pid: '123458-9004', orderName: 'Compression Stockings',    tasksStatus: '0/1 completed', assignee: 'Miriam Hoffmann', status: 'pending' },
-    { patient: 'Sophie Lange',   pid: '123459-9005', orderName: 'Physiotherapy Session',    tasksStatus: '1/2 completed', assignee: 'Thomas Berger',   status: 'in-progress' },
-    { patient: 'Klaus Mayer',    pid: '123460-9006', orderName: 'Echocardiogram',           tasksStatus: '0/1 completed', assignee: 'Sonja Weber',     status: 'new' },
-    { patient: 'Eva Richter',    pid: '123461-9007', orderName: 'CT Head Scan',             tasksStatus: '1/1 completed', assignee: 'Julia Fischer',   status: 'completed' },
-    { patient: 'Hans Vogel',     pid: '123462-9008', orderName: 'Bladder Catheterisation',  tasksStatus: '0/2 completed', assignee: 'Miriam Hoffmann', status: 'new' },
-    { patient: 'Ingrid Braun',   pid: '123463-9009', orderName: 'Nebuliser Treatment',      tasksStatus: '1/3 completed', assignee: 'Thomas Berger',   status: 'in-progress' },
-  ];
+  get allOrders(): DashOrder[] { return this.ordersService.dashOrders(); }
 
   get filteredOrders(): DashOrder[] {
     return this.allOrders

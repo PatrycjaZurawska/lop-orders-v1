@@ -1,0 +1,818 @@
+<!-- Create Order modal — NgbModal content component -->
+<!--
+  ASSUMPTIONS AND DEFERRALS
+  - Description and urgency shown upfront per spec: "can be displayed upfront".
+  - Default schedule uses a compact inline row with "Advanced..." expansion (BetterMeds-inspired).
+  - Urgency chip colors: Routine=green, Normal=blue (default), High=orange, Urgent=red.
+  - Default schedule "No default" = no frequency set; time input hidden until a frequency is chosen.
+  - "Save as template" shows a SpineToastService notification but does not persist (mocked).
+  - Billing region change re-runs auto-suggest on all tasks but does not retroactively confirm codes.
+  - Billing catalogue is mocked with 8 entries; real catalogue would be a backend API.
+  - LEP duration pre-filled per catalogue entry; real system would use code metadata.
+  - canCreate requires orderName + responsibleValue; empty task list is allowed with a visual warning.
+-->
+
+<!-- ── Header ──────────────────────────────────────────────────────────── -->
+<div class="modal-header">
+  <div>
+    <h5 class="modal-title">{{ modalTitle }}</h5>
+    <p class="text-body-secondary small mb-0">Define and assign executable tasks</p>
+  </div>
+  <button type="button" class="btn btn-icon ms-auto" aria-label="Close" (click)="activeModal.dismiss()">
+    <span class="icon icon-cancel-large icon-size-2"></span>
+  </button>
+</div>
+
+<!-- ── Body ────────────────────────────────────────────────────────────── -->
+<div class="modal-body" [formGroup]="form">
+
+  <!-- ── Row 1: TYPE + ORDER NAME + BILLING REGION ────────────────────── -->
+  <div class="row g-2 mb-3">
+    <div class="col-auto">
+      <label class="form-label com-label-sm" for="com-type">Type</label>
+      <select id="com-type" class="form-select form-select-sm com-type-select" formControlName="type">
+        <option>General</option>
+        <option>Ward order</option>
+        <option>Referral order</option>
+        <option>Phone order</option>
+      </select>
+    </div>
+    <div class="col">
+      <label class="form-label com-label-sm com-label-required" for="com-name">Order name</label>
+      <input
+        id="com-name"
+        type="text"
+        class="form-control form-control-sm"
+        placeholder="e.g. Post-op vitals monitoring"
+        formControlName="orderName" />
+    </div>
+    <!-- ASSUMPTION: Billing region selector placed in Row 1; spec did not specify exact placement. -->
+    <div class="col-auto">
+      <label class="form-label com-label-sm" for="com-billing-region">Billing region</label>
+      <select
+        id="com-billing-region"
+        class="form-select form-select-sm"
+        [value]="billingRegion()"
+        (change)="changeBillingRegion($any($event.target).value)">
+        @for (r of billingRegions; track r.value) {
+          <option [value]="r.value">{{ r.label }}</option>
+        }
+      </select>
+    </div>
+  </div>
+
+  <!-- ── Row 2: DESCRIPTION (left) | URGENCY + DEFAULT SCHEDULE (right) ── -->
+  <div class="row g-3 mb-3">
+
+    <!-- Left: Description textarea -->
+    <div class="col-sm-5">
+      <label class="form-label com-label-sm" for="com-desc">
+        Description <span class="com-optional">optional</span>
+      </label>
+      <textarea
+        id="com-desc"
+        class="form-control form-control-sm com-desc-textarea"
+        placeholder="Clinical intent or context for this order..."
+        formControlName="clinicalIntent">
+      </textarea>
+    </div>
+
+    <!-- Right: Urgency chips + Default schedule row -->
+    <div class="col-sm-7">
+
+      <!-- Urgency -->
+      <!-- ASSUMPTION: Urgency chip colors follow clinical convention (green=routine, blue=normal, orange=high, red=urgent). -->
+      <div class="mb-3">
+        <div class="com-label-sm mb-2">
+          Urgency <span class="com-optional">optional</span>
+        </div>
+        <div class="d-flex gap-1 flex-wrap com-urgency-chips">
+          @for (chip of urgencyChips; track chip.value) {
+            <button
+              spineChip
+              [chipId]="'urg-' + chip.value"
+              [color]="chip.color"
+              [selected]="urgency() === chip.value"
+              [outlined]="false"
+              [showCloseButton]="false"
+              [mode]="'button'"
+              (chipClick)="urgency.set(urgency() === chip.value ? '' : chip.value)">
+              {{ chip.value }}
+            </button>
+          }
+        </div>
+      </div>
+
+      <!-- Default schedule: compact inline row -->
+      <!-- ASSUMPTION: Time input hidden when "No default" or "If needed" is selected. -->
+      <div>
+        <div class="com-label-sm mb-2">
+          Default schedule <span class="com-optional">optional</span>
+        </div>
+        <div class="d-flex align-items-center gap-2 com-sched-row">
+          <select
+            class="form-select com-sched-select"
+            (change)="setDefaultFrequency($any($event.target).value)">
+            @for (opt of defaultFreqOptions; track opt.value) {
+              <option [value]="opt.value" [selected]="defaultFrequency() === opt.value">
+                {{ opt.label }}
+              </option>
+            }
+          </select>
+          @if (defaultFrequency() !== 'no-default' && !advancedConfigured()) {
+            <input
+              type="time"
+              class="form-control com-sched-time"
+              [value]="defaultTime()"
+              (change)="setDefaultTime($event)"
+              title="First execution time" />
+          }
+          @if (advancedConfigured()) {
+            <span class="com-adv-summary-text" [title]="advancedSummary()">
+              {{ advancedSummary() }}
+            </span>
+          }
+          @if (defaultFrequency() !== 'no-default') {
+            <button
+              type="button"
+              class="com-adv-link"
+              [attr.aria-label]="showAdvancedSchedule() ? 'Edit advanced schedule configuration' : advancedConfigured() ? 'Edit advanced schedule configuration' : 'Open advanced schedule configuration'"
+              (click)="toggleAdvancedSchedule()">
+              {{ showAdvancedSchedule() ? 'Hide advanced' : advancedConfigured() ? 'Edit advanced' : 'Advanced...' }}
+            </button>
+          }
+        </div>
+
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Advanced schedule: full-width panel (progressive disclosure) -->
+  @if (showAdvancedSchedule() && defaultFrequency() !== 'no-default') {
+    <div class="com-advanced-sched mb-3">
+
+      <!-- Header -->
+      <div class="com-adv-header">
+        <span class="com-adv-section-label">Advanced schedule</span>
+        <button type="button" class="com-adv-close" (click)="closeAdvancedSchedule()">✕ Close</button>
+      </div>
+
+      <!-- Frequency chips -->
+      <div class="com-adv-section-label mb-2">Frequency</div>
+      <div class="com-freq-chips-row mb-3">
+        @for (chip of freqChips; track $index) {
+          @if (chip === null) {
+            <div class="com-freq-sep" aria-hidden="true"></div>
+          } @else {
+            <button
+              type="button"
+              class="com-fchip"
+              [class.com-fchip-on]="advFreq() === chip.key"
+              (click)="selectAdvFreq(chip.key)">
+              {{ chip.label }}
+            </button>
+          }
+        }
+      </div>
+
+      <!-- Time bubble pill -->
+      <div class="d-flex align-items-center gap-3 mb-3">
+        <div class="com-bubble-row">
+          @for (t of bubbleTimes(); track $index; let i = $index) {
+            @if (editingBubbleIdx() === i) {
+              <input
+                type="time"
+                class="form-control com-bubble-edit"
+                [value]="t"
+                (change)="updateBubbleTime(i, $any($event.target).value)"
+                (blur)="editingBubbleIdx.set(null)" />
+            } @else {
+              <span class="com-bubble-wrapper">
+                <span
+                  class="com-bubble-time"
+                  (click)="editingBubbleIdx.set(i)"
+                  [title]="'Click to edit ' + t">{{ t }}</span>
+                @if (advFreq() === 'Custom' && bubbleTimes().length > 1) {
+                  <button type="button" class="com-bubble-remove" (click)="removeCustomBubble(i)" title="Remove this time">×</button>
+                }
+              </span>
+            }
+          }
+        </div>
+        @if (advFreq() === 'Custom') {
+          <button type="button" class="btn btn-outline-secondary btn-sm" (click)="addCustomBubble()">+ Add time</button>
+        }
+      </div>
+
+      <!-- Custom interval configurator -->
+      @if (advFreq() === 'Custom') {
+        <div class="com-custom-interval mb-3">
+          <div class="com-adv-section-label mb-2">Repeat every</div>
+          <div class="d-flex align-items-center gap-2">
+            <input
+              type="number"
+              class="form-control com-adv-num-input"
+              [value]="customIntervalN()"
+              min="1"
+              (change)="customIntervalN.set(+$any($event.target).value)" />
+            <select
+              class="form-select com-custom-unit-select"
+              [value]="customIntervalUnit()"
+              (change)="customIntervalUnit.set($any($event.target).value)">
+              <option value="hours">hours</option>
+              <option value="days">days</option>
+              <option value="weeks">weeks</option>
+            </select>
+            <button type="button" class="btn btn-secondary btn-sm" (click)="applyCustomInterval()">Apply</button>
+            <span class="com-adv-hint ms-1">Times above are computed and can still be edited manually.</span>
+          </div>
+        </div>
+      }
+
+      <!-- Start / End row: 3-column (start date | start time | end/duration) -->
+      <div class="com-adv-three-col mb-3">
+
+        <!-- Start date -->
+        <div>
+          <div class="com-adv-section-label mb-1">Start date</div>
+          <input
+            type="date"
+            class="form-control"
+            [value]="advStartDate()"
+            (change)="setAdvStartDate($any($event.target).value)" />
+        </div>
+
+        <!-- Start time -->
+        <div>
+          <div class="com-adv-section-label mb-1">Start time</div>
+          <input
+            type="time"
+            class="form-control"
+            [value]="advStartTime()"
+            (change)="setAdvStartTime($any($event.target).value)" />
+          <div class="com-adv-hint mt-1" [class.com-adv-hint-warn]="startHintIsWarn()">
+            {{ startHint() }}
+          </div>
+        </div>
+
+        <!-- End / Duration (hidden for Once) -->
+        @if (advFreq() !== 'Once') {
+          <div>
+            <div class="com-adv-section-label mb-1">End / duration</div>
+            <div class="d-flex gap-2 align-items-center">
+              @if (advEndUnit() !== 'until-cancelled') {
+                <input
+                  type="number"
+                  class="form-control com-adv-num-input"
+                  [value]="advEndNum()"
+                  min="1"
+                  (change)="advEndNum.set(+$any($event.target).value)" />
+              } @else {
+                <span class="com-dur-dash">—</span>
+              }
+              <select
+                class="form-select"
+                [value]="advEndUnit()"
+                (change)="advEndUnit.set($any($event.target).value)">
+                <option value="until-cancelled">until cancelled</option>
+                <option value="hours">hours</option>
+                <option value="days">days</option>
+                <option value="weeks">weeks</option>
+                <option value="months">months</option>
+              </select>
+            </div>
+            <div class="com-adv-hint mt-1">{{ endHint() }}</div>
+          </div>
+        }
+
+      </div>
+
+      <!-- Schedule preview timeline -->
+      <div class="com-preview-section mb-3" aria-hidden="true">
+        <div class="com-preview-header">
+          <span class="com-adv-section-label">Schedule preview</span>
+          <div class="com-preview-day-labels">
+            <span>Today</span>
+            <span class="com-preview-sep">|</span>
+            <span>Tomorrow</span>
+          </div>
+        </div>
+        <div class="com-timeline">
+          <div class="com-tl-hours">
+            @for (h of previewHours; track h) {
+              <span class="com-tl-hour">{{ h }}</span>
+            }
+          </div>
+          <div class="com-tl-strip">
+            <div class="com-tl-half">
+              @for (d of previewDots(); track d.left) {
+                <div class="com-tl-dot" [style.left.%]="d.left" [title]="d.time"></div>
+              }
+            </div>
+            <div class="com-tl-half com-tl-tomorrow">
+              @if (activeDays() !== 'weekdays' || isTomorrowWeekday()) {
+                @for (d of previewDots(); track d.left) {
+                  <div class="com-tl-dot" [style.left.%]="d.left" [title]="d.time"></div>
+                }
+              }
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Active days collapsible -->
+      <div class="com-active-days">
+        <button
+          type="button"
+          class="com-days-toggle"
+          (click)="daysOpen.update(v => !v)"
+          [attr.aria-expanded]="daysOpen()">
+          <span class="com-adv-section-label">Active days</span>
+          <span class="com-days-summary-text">{{ daysSummary() }} ›</span>
+        </button>
+        @if (daysOpen()) {
+          <div class="com-days-body mt-2">
+            <div class="form-check mb-1">
+              <input class="form-check-input" type="radio" id="days-all" name="advDays"
+                [checked]="activeDays() === 'all'" (change)="setActiveDays('all')" />
+              <label class="form-check-label" for="days-all">All days</label>
+            </div>
+            <div class="form-check mb-1">
+              <input class="form-check-input" type="radio" id="days-weekdays" name="advDays"
+                [checked]="activeDays() === 'weekdays'" (change)="setActiveDays('weekdays')" />
+              <label class="form-check-label" for="days-weekdays">Weekdays only (Mon–Fri)</label>
+            </div>
+            <div class="form-check mb-2">
+              <input class="form-check-input" type="radio" id="days-specific" name="advDays"
+                [checked]="activeDays() === 'specific'" (change)="setActiveDays('specific')" />
+              <label class="form-check-label" for="days-specific">Specific days</label>
+            </div>
+            @if (activeDays() === 'specific') {
+              <div class="d-flex gap-2 flex-wrap ms-3 mt-1">
+                @for (d of weekDays; track d) {
+                  <button
+                    type="button"
+                    class="com-day-btn"
+                    [class.com-day-btn-on]="selectedDays()[d]"
+                    (click)="toggleDay(d)">
+                    {{ d }}
+                  </button>
+                }
+              </div>
+            }
+          </div>
+        }
+      </div>
+
+    </div>
+  }
+
+  <!-- ── TASKS ─────────────────────────────────────────────────────────── -->
+  <div class="mb-3">
+    <div class="d-flex align-items-baseline mb-2">
+      <span class="com-label-sm com-label-required">Tasks</span>
+      <span class="text-body-secondary com-hint-sm ms-auto">Click a row to open task details</span>
+    </div>
+
+    <div class="com-task-table">
+
+      <!-- Table header -->
+      <div class="com-task-head">
+        <span></span><!-- chevron spacer -->
+        <span class="com-th">Task</span>
+        <span class="com-th com-th-badge">Assignee</span>
+        <span class="com-th com-th-badge">Schedule</span>
+        <span class="com-th com-th-badge">Billing</span>
+        <span></span><!-- delete spacer -->
+      </div>
+
+      <!-- Empty state -->
+      @if (tasks().length === 0) {
+        <div class="com-empty text-body-secondary">No tasks yet — type below or select from catalogue</div>
+      }
+
+      <!-- Task rows -->
+      @for (task of tasks(); track task.id; let i = $index) {
+
+        <!-- Collapsed row -->
+        <div
+          class="com-task-row"
+          [class.com-task-row-expanded]="task.expanded"
+          (click)="toggleTask(task.id)">
+
+          <span class="com-task-chevron">
+            <span
+              class="icon icon-size-1"
+              [class.icon-angle-arrow-down]="task.expanded"
+              [class.icon-angle-arrow-right]="!task.expanded">
+            </span>
+          </span>
+
+          <span class="com-task-name">{{ task.name }}</span>
+
+          <!-- Assignee badge: inherited (subdued + "inh.") vs overridden (prominent) -->
+          <span
+            class="com-tbadge"
+            [class.com-tbadge-inh]="taskAssigneeIsInherited(task)"
+            [class.com-tbadge-ovr]="!taskAssigneeIsInherited(task)">
+            {{ taskEffectiveAssignee(task) || (taskAssigneeIsInherited(task) ? 'No default' : '—') }}
+            @if (taskAssigneeIsInherited(task) && taskEffectiveAssignee(task)) {
+              <em class="com-inh-mark">inh.</em>
+            }
+          </span>
+
+          <!-- Schedule badge -->
+          <span
+            class="com-tbadge"
+            [class.com-tbadge-inh]="taskSchedIsInherited(task)"
+            [class.com-tbadge-ovr]="!taskSchedIsInherited(task)">
+            {{ taskEffectiveFreq(task) || (taskSchedIsInherited(task) ? 'No schedule' : '—') }}
+            @if (taskSchedIsInherited(task) && taskEffectiveFreq(task)) {
+              <em class="com-inh-mark">inh.</em>
+            }
+          </span>
+
+          <!-- Billing badge -->
+          <span
+            class="com-tbadge"
+            [class.com-tbadge-bill-auto]="task.billingStatus === 'auto'"
+            [class.com-tbadge-bill-confirmed]="task.billingStatus === 'confirmed'"
+            [class.com-tbadge-bill-empty]="task.billingStatus === 'none'">
+            @if (task.billingCode) {
+              {{ task.billingCode }}
+              @if (task.billingStatus === 'auto') {
+                <em class="com-inh-mark" title="Auto-suggested — please verify">~</em>
+              }
+            } @else {
+              not coded
+            }
+          </span>
+
+          <button
+            type="button"
+            class="btn btn-icon btn-sm com-task-del"
+            aria-label="Remove task"
+            (click)="deleteTask(i, $event)">
+            <span class="icon icon-trash icon-size-2"></span>
+          </button>
+        </div>
+
+        <!-- Expanded inline editor: 4 columns -->
+        @if (task.expanded) {
+          <div class="com-task-expand" (click)="$event.stopPropagation()">
+            <div class="com-task-expand-grid">
+
+              <!-- DESCRIPTION column -->
+              <div class="com-expand-col">
+                <div class="com-expand-col-hdr">
+                  <span class="com-editor-label">Description</span>
+                  @if (taskDescIsInherited(task)) {
+                    <span class="com-inh-status">Using order default</span>
+                  } @else {
+                    <button type="button" class="com-reset-link" (click)="resetTaskDesc(task.id)">Reset</button>
+                  }
+                </div>
+                @if (taskDescIsInherited(task) && taskEffectiveDesc(task)) {
+                  <div class="com-inh-ctx mb-2">{{ taskEffectiveDesc(task) }}</div>
+                }
+                <textarea
+                  class="form-control form-control-sm com-expand-textarea"
+                  rows="4"
+                  [placeholder]="taskDescIsInherited(task) ? 'Type to override order description...' : ''"
+                  [value]="task.descOverride ?? ''"
+                  [class.com-field-inherited]="taskDescIsInherited(task)"
+                  (input)="setTaskDesc(task.id, $any($event.target).value)">
+                </textarea>
+              </div>
+
+              <!-- ASSIGNEE column -->
+              <div class="com-expand-col">
+                <div class="com-expand-col-hdr">
+                  <span class="com-editor-label">Assignee</span>
+                  @if (taskAssigneeIsInherited(task)) {
+                    <span class="com-inh-status">Using order default</span>
+                  } @else {
+                    <button type="button" class="com-reset-link" (click)="resetTaskAssignee(task.id)">Reset</button>
+                  }
+                </div>
+                @if (taskAssigneeIsInherited(task)) {
+                  <div class="com-inh-ctx mb-2">{{ effectiveDefaultAssignee || 'No default set' }}</div>
+                }
+                <div class="com-quick-picks">
+                  @for (q of quickPicks; track q) {
+                    <button
+                      type="button"
+                      class="btn btn-sm"
+                      [class.btn-primary]="task.assigneeOverride === q"
+                      [class.btn-outline-secondary]="task.assigneeOverride !== q"
+                      (click)="setTaskAssignee(task.id, q)">
+                      {{ q }}
+                    </button>
+                  }
+                </div>
+                <input
+                  type="text"
+                  class="form-control form-control-sm mt-2"
+                  placeholder="Or type a name..."
+                  [value]="task.assigneeOverride ?? ''"
+                  (input)="setTaskAssignee(task.id, $any($event.target).value)" />
+              </div>
+
+              <!-- SCHEDULE column -->
+              <div class="com-expand-col">
+                <div class="com-expand-col-hdr">
+                  <span class="com-editor-label">Schedule</span>
+                  @if (taskSchedIsInherited(task)) {
+                    <span class="com-inh-status">Using order default</span>
+                  } @else {
+                    <button type="button" class="com-reset-link" (click)="resetTaskSched(task.id)">Reset</button>
+                  }
+                </div>
+                @if (taskSchedIsInherited(task)) {
+                  <div class="com-inh-ctx mb-2">{{ effectiveDefaultFreqLabel() || 'No default schedule' }}</div>
+                }
+                <div class="com-freq-pills">
+                  @for (f of freqOptions; track f) {
+                    <button
+                      type="button"
+                      class="btn btn-sm"
+                      [class.btn-primary]="task.schedFreqOverride === f"
+                      [class.btn-outline-secondary]="task.schedFreqOverride !== f"
+                      (click)="setTaskFreq(task.id, f)">
+                      {{ f }}
+                    </button>
+                  }
+                </div>
+                @if (task.schedFreqOverride && task.schedFreqOverride !== 'If needed') {
+                  <div class="d-flex align-items-center gap-2 mt-2">
+                    <input
+                      type="time"
+                      class="form-control form-control-sm com-time-input"
+                      [value]="task.schedTimeOverride ?? defaultTime()"
+                      (change)="setTaskSchedTime(task.id, $event)" />
+                    <span class="text-body-secondary small">first dose</span>
+                  </div>
+                }
+              </div>
+
+              <!-- BILLING column -->
+              <div class="com-expand-col">
+                <div class="com-expand-col-hdr">
+                  <span class="com-editor-label">Billing code</span>
+                  <span class="com-inh-status">{{ billingRegion() }}</span>
+                </div>
+                @if (task.billingCode) {
+                  <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
+                    <span
+                      class="com-bill-chip"
+                      [class.com-bill-chip-auto]="task.billingStatus === 'auto'"
+                      [class.com-bill-chip-confirmed]="task.billingStatus === 'confirmed'">
+                      {{ task.billingCode }}
+                      @if (task.billingStatus === 'auto') {
+                        <em class="com-bill-unconfirmed-mark" title="Auto-suggested — click a result below to confirm">~</em>
+                      }
+                    </span>
+                    <button type="button" class="com-bill-clear" title="Remove code" (click)="clearBillingCode(task.id)">✕</button>
+                  </div>
+                  @if (billingRegion() === 'CH') {
+                    <div class="d-flex align-items-center gap-2 mb-2">
+                      <label class="com-editor-label text-nowrap" [for]="'dur-' + task.id">Duration (min)</label>
+                      <input
+                        type="number"
+                        class="form-control form-control-sm com-adv-num-input"
+                        [id]="'dur-' + task.id"
+                        [value]="task.billingDuration ?? ''"
+                        min="1"
+                        (change)="setTaskBillingDuration(task.id, +$any($event.target).value)" />
+                    </div>
+                  }
+                }
+                <input
+                  type="text"
+                  class="form-control form-control-sm mb-1"
+                  placeholder="Search code or keyword..."
+                  [value]="getBillingQuery(task.id)"
+                  (input)="setBillingQuery(task.id, $any($event.target).value)" />
+                @if (getBillingQuery(task.id) || !task.billingCode) {
+                  <div class="com-bill-results">
+                    @for (b of getBillingResults(task.id); track b.code) {
+                      <button
+                        type="button"
+                        class="com-bill-result"
+                        (click)="confirmBillingCode(task.id, b.code, b.duration)">
+                        <span class="com-bill-result-code">{{ b.code }}</span>
+                        <span class="com-bill-result-label">{{ b.label }}</span>
+                        @if (billingRegion() === 'CH' && b.duration) {
+                          <span class="com-bill-result-dur">{{ b.duration }} min</span>
+                        }
+                      </button>
+                    }
+                    @if (getBillingResults(task.id).length === 0) {
+                      <div class="com-bill-noresults">No matching codes</div>
+                    }
+                  </div>
+                }
+              </div>
+
+            </div>
+          </div>
+        }
+      }
+
+      <!-- Catalogue suggestions (shown while typing in add field) -->
+      @if (showCatalogue() && catalogueMatches().length > 0) {
+        <div class="com-catalogue-list">
+          <div class="com-cat-hint">Catalogue — click to add</div>
+          @for (entry of catalogueMatches(); track entry.name) {
+            <button
+              type="button"
+              class="com-cat-item"
+              (mousedown)="$event.preventDefault()"
+              (click)="addTaskFromCatalogue(entry, taskInput)">
+              <span class="com-cat-item-name">{{ entry.name }}</span>
+              <span class="com-cat-item-sub">
+                {{ entry.role }}
+                @if (entry.billing[billingRegion()]) { · {{ entry.billing[billingRegion()]?.code }} }
+              </span>
+            </button>
+          }
+        </div>
+      }
+
+      <!-- Add task input row -->
+      <div class="com-task-add-row">
+        <span class="icon icon-add icon-size-2 text-primary"></span>
+        <input
+          #taskInput
+          type="text"
+          class="com-task-input"
+          placeholder="Add task and press Enter, or select from catalogue above..."
+          [value]="newTaskText()"
+          (input)="newTaskText.set($any($event.target).value); showCatalogue.set(true)"
+          (focus)="showCatalogue.set(true)"
+          (blur)="showCatalogue.set(false)"
+          (keydown.enter)="addTask(taskInput)"
+          (keydown.escape)="showCatalogue.set(false)" />
+        <span class="text-body-secondary small">↵ Enter</span>
+      </div>
+
+      <!-- Locked tasks (edit mode only — tasks already in progress / completed / not-performed) -->
+      @if (editMode && editLockedTasks.length > 0) {
+        <div class="com-locked-tasks-header">
+          <span class="icon icon-status-ongoing icon-size-2"></span>
+          Tasks already in progress — cannot be edited
+        </div>
+        @for (lt of editLockedTasks; track lt.name) {
+          <div class="com-locked-task-row">
+            <span class="icon icon-size-2"
+                  [class.icon-status-success]="lt.status === 'completed'"
+                  [class.icon-status-fail]="lt.status === 'overdue' || lt.status === 'not-performed'"
+                  [class.icon-status-warning]="lt.status === 'deferred'"
+                  [class.icon-status-ongoing]="lt.status === 'planned'"></span>
+            <span class="com-locked-task-name">{{ lt.name }}</span>
+            <span class="com-locked-task-badge">{{ lt.status }}</span>
+          </div>
+        }
+      }
+
+    </div>
+  </div>
+
+  <!-- ── DEFAULT RESPONSIBLE ────────────────────────────────────────────── -->
+  <!--
+    OPEN QUESTIONS (spec §8):
+    - Should Person search a live directory, or allow free-text for unlisted names?
+    - When Role + person-within is set, how does this affect downstream notification routing?
+    - Should the system validate that the named person/role/unit exists?
+    - For Unit: searchable list of known units, or free text?
+    - Is there a valid "no responsible" case (intentionally unassigned order)?
+    ASSUMPTION: Person uses ng-select against mocked directory; free-text not supported.
+    ASSUMPTION: Role + Unit use ng-select with [addTag]=true for typing unlisted values.
+    ASSUMPTION: Person-within-role downstream routing is not modelled in this prototype.
+  -->
+  <div class="card com-responsible-card">
+    <div class="card-body py-2 px-3">
+
+      <!-- Row 1: label + kind chips + picker, all inline -->
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <span class="com-label-sm com-label-required com-resp-label">Default responsible</span>
+
+        <!-- SpineChip kind selector -->
+        <div class="d-flex gap-1 com-urgency-chips">
+          @for (k of respKinds; track k) {
+            <button
+              spineChip
+              [chipId]="'resp-kind-' + k"
+              color="blue"
+              [selected]="form.value.responsibleKind === k"
+              [outlined]="form.value.responsibleKind !== k"
+              [showCloseButton]="false"
+              mode="button"
+              (chipClick)="switchResponsibleKind(k)">
+              {{ k }}
+            </button>
+          }
+        </div>
+
+        <!-- Value picker (same row) -->
+        @if (form.value.responsibleKind === 'Person') {
+          <ng-select
+            class="com-ng-select com-resp-picker"
+            [items]="persons"
+            bindLabel="name"
+            bindValue="name"
+            placeholder="Search person..."
+            formControlName="responsibleValue">
+          </ng-select>
+        }
+        @if (form.value.responsibleKind === 'Role') {
+          <ng-select
+            class="com-ng-select com-resp-picker"
+            [items]="roles"
+            [addTag]="true"
+            addTagText="Use: "
+            placeholder="Search or type a role..."
+            formControlName="responsibleValue">
+          </ng-select>
+        }
+        @if (form.value.responsibleKind === 'Unit') {
+          <ng-select
+            class="com-ng-select com-resp-picker"
+            [items]="units"
+            [addTag]="true"
+            addTagText="Use: "
+            placeholder="Search or type a unit..."
+            formControlName="responsibleValue">
+          </ng-select>
+        }
+      </div>
+
+      <!-- Row 2 (Role or Unit): person-within narrowing -->
+      @if (form.value.responsibleKind === 'Role' || form.value.responsibleKind === 'Unit') {
+        <div class="d-flex align-items-center gap-2 mt-2">
+          <span class="com-resp-sub-label text-nowrap">
+            Specific person <span class="com-optional">optional</span>
+          </span>
+          <ng-select
+            id="resp-person-within"
+            class="com-ng-select com-resp-picker"
+            [items]="persons"
+            bindLabel="name"
+            bindValue="name"
+            placeholder="Prefer a specific person..."
+            formControlName="responsiblePersonWithin">
+          </ng-select>
+        </div>
+      }
+
+    </div>
+  </div>
+
+</div>
+
+<!-- ── Footer ──────────────────────────────────────────────────────────── -->
+<div class="modal-footer d-flex align-items-center gap-2 pt-2">
+
+  <!-- Creator info -->
+  <div class="d-flex align-items-center gap-2 me-auto flex-shrink-0">
+    <div class="com-creator-avatar" aria-hidden="true">RJ</div>
+    <span class="small fw-medium text-nowrap">Robert Johan Jutukainen</span>
+
+    <!-- On behalf of: compact ng-select styled as inline picker -->
+    <!-- ASSUMPTION: "On behalf of" is optional; rendered as a small inline selector in the footer. -->
+    <ng-select
+      class="com-on-behalf-select"
+      [items]="onBehalfClinicians"
+      bindLabel="name"
+      bindValue="id"
+      placeholder="On behalf of..."
+      [ngModel]="onBehalfOf()?.id ?? null"
+      [ngModelOptions]="{standalone: true}"
+      (change)="onBehalfOf.set($event ?? null)">
+      <ng-template ng-label-tmp let-item="item">
+        On behalf of {{ item.name }}
+      </ng-template>
+      <ng-template ng-option-tmp let-item="item">
+        <div class="fw-medium">{{ item.name }}</div>
+        <div class="small text-body-secondary">{{ item.role }}</div>
+      </ng-template>
+    </ng-select>
+  </div>
+
+  <!-- Actions -->
+  <button type="button" class="btn btn-link text-decoration-underline" (click)="saveAsTemplate()">
+    Save as template
+  </button>
+  <button type="button" class="btn btn-secondary" (click)="activeModal.dismiss()">
+    Cancel
+  </button>
+  <button
+    type="button"
+    class="btn btn-success"
+    [disabled]="!canCreate"
+    (click)="createOrder()">
+    {{ submitLabel }}
+  </button>
+
+</div>

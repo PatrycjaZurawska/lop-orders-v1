@@ -8,9 +8,14 @@
   - Patient modules labels: Patient info / Medication / Signatures / Images
     (Figma shows unnamed Items 4-7 as placeholders).
 */
-import { Component, Input, Output, EventEmitter, signal } from '@angular/core';
-import { NgIf, NgFor } from '@angular/common';
+import { Component, Input, Output, EventEmitter, inject, signal } from '@angular/core';
+import { NgIf, NgFor, NgClass } from '@angular/common';
+import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import type { Patient } from '../recent-patients/recent-patients';
+import { CareActions } from '../care-actions/care-actions';
+import { CreateOrderModal } from '../create-order-modal/create-order-modal';
+import type { CreatedOrder } from '../create-order-modal/create-order-modal';
+import { OrdersService } from '../orders.service';
 
 // ── Fresh Figma asset URLs — fetched 7 May 2026 (expire after 7 days) ─────────
 // Banner
@@ -38,24 +43,21 @@ const IMG_ADDINFO          = 'https://www.figma.com/api/mcp/asset/698de245-946f-
 interface PatientDetail {
   age: number;
   sex: string;
-  address: string;
-  zipCity: string;
-  phone: string;
   unit: string;
-  badges: { label: string; kind: 'alert' | 'warning' }[];
+  chips: { label: string; kind: 'red' | 'orange' | 'green' }[];
 }
 
 const MOCKED_DETAILS: PatientDetail[] = [
-  { age: 79, sex: 'Mann',   address: 'Fjordveien 12',   zipCity: '0250 Oslo',     phone: '+47 123 45 678', unit: 'KAD-avdeling institusjon, Rom 234', badges: [{ label: 'HLR-', kind: 'alert' }, { label: 'Corona-19', kind: 'warning' }] },
-  { age: 63, sex: 'Kvinne', address: 'Strandgata 4',    zipCity: '5003 Bergen',   phone: '+47 456 78 901', unit: 'Sengepost, Rom 112',                badges: [] },
-  { age: 55, sex: 'Mann',   address: 'Parkveien 22',    zipCity: '0350 Oslo',     phone: '+47 234 56 789', unit: 'Kirurg, Rom 307',                   badges: [{ label: 'Allergi', kind: 'warning' }] },
-  { age: 81, sex: 'Kvinne', address: 'Torvet 8',        zipCity: '7013 Trondheim',phone: '+47 345 67 890', unit: 'Geriatri, Rom 215',                 badges: [{ label: 'HLR-', kind: 'alert' }] },
-  { age: 37, sex: 'Kvinne', address: 'Solberglien 3',   zipCity: '0491 Oslo',     phone: '+47 567 89 012', unit: 'Poliklinikk, Rom 102',              badges: [] },
-  { age: 42, sex: 'Mann',   address: 'Bergstien 15',    zipCity: '5020 Bergen',   phone: '+47 678 90 123', unit: 'Kardiologi, Rom 420',               badges: [] },
-  { age: 29, sex: 'Mann',   address: 'Markveien 41',    zipCity: '0554 Oslo',     phone: '+47 789 01 234', unit: 'Ortopedi, Rom 311',                 badges: [] },
-  { age: 52, sex: 'Kvinne', address: 'Storgata 7',      zipCity: '3015 Drammen',  phone: '+47 890 12 345', unit: 'Nevrologi, Rom 208',                badges: [] },
-  { age: 70, sex: 'Kvinne', address: 'Leirfossveien 2', zipCity: '7038 Trondheim',phone: '+47 901 23 456', unit: 'Medisin, Rom 119',                  badges: [] },
-  { age: 66, sex: 'Mann',   address: 'Kongsveien 9',    zipCity: '1177 Oslo',     phone: '+47 012 34 567', unit: 'Medisin, Rom 203',                  badges: [] },
+  { age: 79, sex: 'Mann',   unit: 'KAD-avdeling institusjon, Raum 234, TD Laura 88643, SD Corinne 88630', chips: [{ label: 'Reanimation: Nein', kind: 'red' }, { label: 'IPS: Nein', kind: 'red' }, { label: 'Allergi: Penicillin', kind: 'red' }, { label: 'Mangelernährung', kind: 'orange' }, { label: 'Sturzrisiko', kind: 'orange' }, { label: 'Patientenverfügung', kind: 'green' }] },
+  { age: 63, sex: 'Kvinne', unit: 'Sengepost, Raum 112',                                                 chips: [] },
+  { age: 55, sex: 'Mann',   unit: 'Kirurg, Raum 307, TD Lars 88643',                                    chips: [{ label: 'Allergi: Penicillin', kind: 'red' }, { label: 'Sturzrisiko', kind: 'orange' }] },
+  { age: 81, sex: 'Kvinne', unit: 'Geriatri, Raum 215',                                                  chips: [{ label: 'HLR-', kind: 'red' }, { label: 'Dekubitusrisiko', kind: 'orange' }, { label: 'Patientenverfügung', kind: 'green' }] },
+  { age: 37, sex: 'Kvinne', unit: 'Poliklinikk, Raum 102',                                               chips: [] },
+  { age: 42, sex: 'Mann',   unit: 'Kardiologi, Raum 420',                                               chips: [{ label: 'Allergi: Aspirin', kind: 'red' }] },
+  { age: 29, sex: 'Mann',   unit: 'Ortopedi, Raum 311',                                                  chips: [] },
+  { age: 52, sex: 'Kvinne', unit: 'Nevrologi, Raum 208',                                                 chips: [{ label: 'Mangelernährung', kind: 'orange' }] },
+  { age: 70, sex: 'Kvinne', unit: 'Medisin, Raum 119',                                                   chips: [{ label: 'HLR-', kind: 'red' }, { label: 'Sturzrisiko', kind: 'orange' }] },
+  { age: 66, sex: 'Mann',   unit: 'Medisin, Raum 203',                                                   chips: [] },
 ];
 
 /* ── Patient modules section (Items 4-7 from Figma) ─────────────────────────── */
@@ -69,140 +71,99 @@ const PATIENT_MODULES = [
 @Component({
   selector: 'app-patient-context',
   standalone: true,
-  imports: [NgIf, NgFor],
+  imports: [NgIf, NgFor, NgClass, CareActions],
   template: `
     <div class="pc-shell">
 
-      <!-- ────────────────────────────────────────────────────────────────────
-           DS_context-banner  (Figma: bg white, px-16, h-64, drop-shadow)
-           flex, items-center, justify-between
-      ──────────────────────────────────────────────────────────────────────── -->
-      <div class="pc-banner">
+      <!-- ── DS_Main-menu: spans full height on the left ───────────────────── -->
+      <nav class="pc-main-menu" aria-label="Patient modules">
 
-        <!-- LEFT SIDE: flex, flex-1, gap-16, h-64, items-center ─────────── -->
-        <div class="pc-banner-left">
+        <!-- Group 1: Home (navigates back to dashboard) -->
+        <div class="pc-menu-group">
+          <button class="pc-menu-btn pc-menu-btn-home" (click)="back.emit()" aria-label="Home">
+            <img [src]="homeImg" alt="" class="pc-menu-icon" />
+            <span class="pc-menu-label">Home</span>
+          </button>
+        </div>
 
-          <!-- Basic info group (Figma: flex, gap-4, items-center, shrink-0) -->
-          <div class="pc-basic-info">
+        <!-- Group 2: Modules -->
+        <div class="pc-menu-group">
+          <div class="pc-section-lbl">Modules</div>
+          <button class="pc-menu-btn" [class.pc-menu-btn-active]="activeModule() === 'Journal view'"
+                  (click)="activeModule.set('Journal view')" aria-label="Journal view">
+            <img [src]="journalImg" alt="" class="pc-menu-icon" />
+            <span class="pc-menu-label">Journal view</span>
+          </button>
+          <button class="pc-menu-btn" [class.pc-menu-btn-active]="activeModule() === 'Observations'"
+                  (click)="activeModule.set('Observations')" aria-label="Observations">
+            <img [src]="observImg" alt="" class="pc-menu-icon" />
+            <span class="pc-menu-label">Observations</span>
+          </button>
+          <button class="pc-menu-btn" [class.pc-menu-btn-active]="activeModule() === 'Care Actions'"
+                  (click)="activeModule.set('Care Actions')" aria-label="Care Actions">
+            <img [src]="careActImg" alt="" class="pc-menu-icon" />
+            <span class="pc-menu-label">Care Act...</span>
+          </button>
+        </div>
 
-            <!-- Patient info text column (flex-col, items-start, whitespace-nowrap) -->
-            <div class="pc-patient-col">
-              <!-- Inter Medium 16px #282c2f -->
-              <p class="pc-patient-name">
-                {{ patient.firstName }} {{ patient.lastName }} {{ patient.personalNumber }} ({{ detail.age }}år – {{ detail.sex }})
-              </p>
-              <!-- Inter Regular 12px #64676a -->
-              <p class="pc-patient-sub">Lifecare ID, {{ detail.unit }}</p>
-            </div>
+        <!-- Group 3: Patient modules (Items 4-7) -->
+        <div class="pc-menu-group">
+          <div class="pc-section-lbl">Patient modules</div>
+          <button *ngFor="let m of patientModules"
+                  class="pc-menu-btn"
+                  [class.pc-menu-btn-active]="activeModule() === m.label"
+                  (click)="activeModule.set(m.label)"
+                  [attr.aria-label]="m.label">
+            <img [src]="m.icon" alt="" class="pc-menu-icon" />
+            <span class="pc-menu-label">{{ m.label }}</span>
+          </button>
+        </div>
+      </nav>
 
-          </div><!-- /Basic info -->
+      <!-- ── Right column: banner + content ───────────────────────────────── -->
+      <div class="pc-right">
 
-          <!-- Chips group (flex, gap-8, items-center, shrink-0) — only if patient has badges -->
-          <div class="pc-chips" *ngIf="detail.badges.length > 0">
-            <ng-container *ngFor="let b of detail.badges">
+        <!-- DS_context-banner ──────────────────────────────────────────────── -->
+        <div class="pc-banner">
 
-              <!-- Alert chip (HLR-): bg #ff9c9c, border white, h-28, px-9, py-1, rounded-6 -->
-              <div *ngIf="b.kind === 'alert'" class="pc-chip pc-chip-alert">{{ b.label }}</div>
+          <!-- LEFT SIDE -->
+          <div class="pc-banner-left">
 
-              <!-- Warning chip (Corona-19): bg #ffe9b1, border #282c2f, h-28, px-8, rounded-6 -->
-              <div *ngIf="b.kind === 'warning'" class="pc-chip pc-chip-warning">
-                <!-- DS_Status-Badge 16×16: diamond shape + exclamation overlay -->
-                <!-- ASSUMPTION: Figma uses two stacked asset images (imgVector rotated 45° + imgUnion3896 centered) -->
-                <div class="pc-status-badge" aria-hidden="true">
-                  <img [src]="warnDiamondImg" alt="" class="pc-status-diamond" />
-                  <img [src]="warnExclaimImg" alt="" class="pc-status-exclaim" />
-                </div>
-                {{ b.label }}
+            <!-- Patient avatar icon (Figma: DS-patient-icon 32×32) -->
+            <div class="pc-basic-info">
+              <div class="pc-basic-info-inner">
+                <img [src]="patientIconImg" alt="" class="pc-patient-icon" />
               </div>
+              <div class="pc-patient-col">
+                <p class="pc-patient-name">
+                  {{ patient.firstName }} {{ patient.lastName }} {{ patient.personalNumber }} ({{ detail.age }}år – {{ detail.sex }})
+                </p>
+                <p class="pc-patient-sub">{{ detail.unit }}</p>
+              </div>
+            </div><!-- /Basic info -->
 
-            </ng-container>
-          </div><!-- /Chips -->
-
-          <!-- Address group (flex, gap-16, items-center, px-16, shrink-0) -->
-          <div class="pc-address-row">
-            <!-- Tall divider: 68px height — Figma imgLine2 (vertical segment) -->
-            <div class="pc-divider pc-divider-tall"></div>
-            <div class="pc-addr-col">
-              <span class="pc-addr-label">Address</span>
-              <span class="pc-addr-val">{{ detail.address }}</span>
+            <!-- Chips: Red = critical, Orange = warning, Green = info -->
+            <div class="pc-chips" *ngIf="detail.chips.length > 0">
+              <div *ngFor="let c of detail.chips" [ngClass]="'pc-chip pc-chip-' + c.kind">{{ c.label }}</div>
             </div>
-            <!-- Short divider: 43px height — Figma imgLine6 -->
-            <div class="pc-divider pc-divider-short"></div>
-            <div class="pc-addr-col">
-              <span class="pc-addr-label">Zip, City</span>
-              <span class="pc-addr-val">{{ detail.zipCity }}</span>
-            </div>
-            <div class="pc-divider pc-divider-short"></div>
-            <div class="pc-addr-col">
-              <span class="pc-addr-label">Phone</span>
-              <span class="pc-addr-val">{{ detail.phone }}</span>
-            </div>
-            <!-- Empty spacer: w-83, h-32 (Figma: item 4 in address group) -->
-            <div class="pc-addr-spacer"></div>
-          </div><!-- /Address -->
 
-        </div><!-- /Banner left -->
+          </div><!-- /Banner left -->
 
-        <!-- RIGHT SIDE: hidden until correct icon assets load -->
-
-      </div><!-- /DS_context-banner -->
-
-      <!-- ── Page body ─────────────────────────────────────────────────────────── -->
-      <div class="pc-page">
-
-        <!-- DS_Main-menu: 64px wide, icon+label nav buttons -->
-        <nav class="pc-main-menu" aria-label="Patient modules">
-
-          <!-- Group 1: Home (navigates back to dashboard) -->
-          <div class="pc-menu-group">
-            <button class="pc-menu-btn pc-menu-btn-home" (click)="back.emit()" aria-label="Home">
-              <img [src]="homeImg" alt="" class="pc-menu-icon" />
-              <span class="pc-menu-label">Home</span>
-            </button>
+          <!-- RIGHT: + New order button (Figma top-right corner of banner) -->
+          <div class="pc-banner-right">
+            <button type="button" class="btn btn-primary pc-new-order-btn" (click)="openCreateOrder()">+ New order</button>
           </div>
 
-          <!-- Group 2: Modules -->
-          <div class="pc-menu-group">
-            <div class="pc-section-lbl">Modules</div>
-            <button class="pc-menu-btn" [class.pc-menu-btn-active]="activeModule() === 'Journal view'"
-                    (click)="activeModule.set('Journal view')" aria-label="Journal view">
-              <img [src]="journalImg" alt="" class="pc-menu-icon" />
-              <span class="pc-menu-label">Journal view</span>
-            </button>
-            <button class="pc-menu-btn" [class.pc-menu-btn-active]="activeModule() === 'Observations'"
-                    (click)="activeModule.set('Observations')" aria-label="Observations">
-              <img [src]="observImg" alt="" class="pc-menu-icon" />
-              <span class="pc-menu-label">Observations</span>
-            </button>
-            <button class="pc-menu-btn" [class.pc-menu-btn-active]="activeModule() === 'Care Actions'"
-                    (click)="activeModule.set('Care Actions')" aria-label="Care Actions">
-              <img [src]="careActImg" alt="" class="pc-menu-icon" />
-              <span class="pc-menu-label">Care Act...</span>
-            </button>
-          </div>
+        </div><!-- /DS_context-banner -->
 
-          <!-- Group 3: Patient modules (Items 4-7) -->
-          <div class="pc-menu-group">
-            <div class="pc-section-lbl">Patient modules</div>
-            <button *ngFor="let m of patientModules"
-                    class="pc-menu-btn"
-                    [class.pc-menu-btn-active]="activeModule() === m.label"
-                    (click)="activeModule.set(m.label)"
-                    [attr.aria-label]="m.label">
-              <img [src]="m.icon" alt="" class="pc-menu-icon" />
-              <span class="pc-menu-label">{{ m.label }}</span>
-            </button>
-          </div>
-        </nav>
-
-        <!-- Content area: DS_Module container + DS_Side-panel ─────────── -->
+        <!-- Content area: DS_Module container + DS_Side-panel ──────────── -->
         <div class="pc-content-area">
 
           <!-- DS_Module container: bg white, border 8px white, drop-shadow, rounded-8 -->
-          <div class="pc-module-card">
+          <div class="pc-module-card" [class.pc-module-card-flush]="activeModule() === 'Care Actions'">
 
-            <!-- title and icons row (h-32) -->
-            <div class="pc-mod-header">
+            <!-- title and icons row (h-32): hidden when Care Actions is active — it renders its own title -->
+            <div class="pc-mod-header" *ngIf="activeModule() !== 'Care Actions'">
               <p class="pc-mod-title">{{ activeModule() || 'Module title' }}</p>
               <div class="pc-mod-actions">
                 <button class="pc-icon-btn-32" aria-label="Pop out">
@@ -217,8 +178,15 @@ const PATIENT_MODULES = [
               </div>
             </div>
 
-            <!-- DS_Replace Me placeholder -->
-            <div class="pc-replace-me">
+            <!-- Care Actions module: same UI as global menu but scoped to this patient -->
+            <app-care-actions
+              *ngIf="activeModule() === 'Care Actions'"
+              [embedded]="true"
+              [patientFilter]="currentPatientProfile">
+            </app-care-actions>
+
+            <!-- DS_Replace Me placeholder for all other modules -->
+            <div class="pc-replace-me" *ngIf="activeModule() !== 'Care Actions'">
               <!-- ASSUMPTION: Figma DS_Replace Me node shows violet dashed border with centered violet text -->
               <span class="pc-replace-text">Replace me</span>
             </div>
@@ -236,21 +204,32 @@ const PATIENT_MODULES = [
           </div>
 
         </div>
-      </div>
+      </div><!-- /pc-right -->
     </div>
+
+    <!-- Create Order modal is opened via NgbModal in openCreateOrder() -->
   `,
   styles: `
     :host { display: flex; flex-direction: column; flex: 1; min-width: 0; overflow: hidden; }
 
-    /* ── Shell ───────────────────────────────────────────────────────────────── */
-    .pc-shell { display: flex; flex-direction: column; flex: 1; overflow: hidden; background: transparent; }
+    /* ── Shell: flex-row, nav on left spans full height ───────────────────── */
+    .pc-shell {
+      display: flex; flex-direction: row; flex: 1; overflow: hidden;
+      background: #f0f0f0; padding: 8px; gap: 0;
+    }
+
+    /* ── Right column: banner + content area ─────────────────────────── */
+    .pc-right {
+      display: flex; flex-direction: column; flex: 1; min-width: 0;
+      gap: 8px; overflow: hidden; padding-left: 8px;
+    }
 
     /* ── DS_context-banner ───────────────────────────────────────────────────── */
     /* Figma: bg white, px-16, h auto (left side h-64), drop-shadow */
     .pc-banner {
       display: flex; align-items: center; justify-content: space-between;
       padding: 0 16px; flex-shrink: 0;
-      background: #fff;
+      background: #fff; border-radius: 8px;
       box-shadow: 0 3px 3px rgba(48,52,55,.05);
     }
 
@@ -259,6 +238,12 @@ const PATIENT_MODULES = [
       display: flex; align-items: center; gap: 16px;
       height: 64px; flex: 1; min-width: 0; overflow: hidden;
     }
+
+    /* Right side: shrink-0, flex, items-center */
+    .pc-banner-right {
+      display: flex; align-items: center; flex-shrink: 0; padding-left: 16px;
+    }
+    .pc-new-order-btn { white-space: nowrap; font-weight: 500; }
 
     /* Basic info group (flex, gap-4, items-center, shrink-0) */
     .pc-basic-info {
@@ -281,8 +266,10 @@ const PATIENT_MODULES = [
 
     .pc-icon-24 { width: 24px; height: 24px; object-fit: contain; display: block; }
 
+    .pc-patient-icon { width: 32px; height: 32px; object-fit: contain; display: block; flex-shrink: 0; }
+
     /* Patient info text column */
-    .pc-patient-col { display: flex; flex-direction: column; justify-content: center; flex: 1; min-width: 0; }
+    .pc-patient-col { display: flex; flex-direction: column; justify-content: center; flex-shrink: 0; }
 
     /* Inter Medium 16px #282c2f */
     .pc-patient-name {
@@ -299,61 +286,26 @@ const PATIENT_MODULES = [
     }
 
     /* Chips group: flex, gap-8, items-center, shrink-0 */
-    .pc-chips { display: flex; gap: 8px; align-items: center; flex-shrink: 0; }
+    .pc-chips { display: flex; gap: 8px; align-items: center; flex-shrink: 0; flex-wrap: nowrap; overflow: hidden; }
 
     /* Base chip: h-28, rounded-6, flex items-center, 14px Inter Regular */
     .pc-chip {
       display: flex; align-items: center; gap: 4px;
       height: 28px; padding: 1px 9px;
-      border-radius: 6px; border: 1px solid transparent;
+      border-radius: 6px; border: 1px solid #fff;
       font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 400;
       color: #282c2f; white-space: nowrap; flex-shrink: 0;
     }
-    /* Alert chip (HLR-): bg #ff9c9c, border white */
-    .pc-chip-alert { background: #ff9c9c; border-color: #fff; padding: 1px 9px; }
-    /* Warning chip (Corona-19): bg #ffe9b1, border #282c2f, px-8 */
-    .pc-chip-warning { background: #ffe9b1; border-color: #282c2f; padding: 1px 8px; }
+    /* Red chip — critical alerts: bg #ff9c9c */
+    .pc-chip-red    { background: #ff9c9c; }
+    /* Orange chip — warnings: bg #ffca7f */
+    .pc-chip-orange { background: #ffca7f; }
+    /* Green chip — informational: bg #94e4b3 */
+    .pc-chip-green  { background: #94e4b3; }
 
-    /* DS_Status-Badge 16×16 (relative container) */
-    .pc-status-badge { position: relative; width: 16px; height: 16px; flex-shrink: 0; }
-    /* Diamond shape: 12.8×12.8, rotated 45°, centered */
-    .pc-status-diamond {
-      position: absolute; top: 50%; left: 50%;
-      transform: translate(-50%, -50%) rotate(45deg);
-      width: 12.8px; height: 12.8px; display: block;
-    }
-    /* Exclamation: 2×8px, centered over diamond */
-    .pc-status-exclaim {
-      position: absolute; top: 50%; left: 50%;
-      transform: translate(-50%, -50%);
-      width: 2px; height: 8px; display: block;
-    }
+    /* [— address / badge-icon styles removed (not in Figma banner) —] */
 
-    /* Address group: flex, gap-16, items-center, px-16, shrink-0 */
-    .pc-address-row {
-      display: flex; align-items: center; gap: 16px;
-      padding: 0 16px; flex-shrink: 0;
-    }
-
-    /* Vertical dividers — Figma: imgLine2 (68px) and imgLine6 (43px) rendered as CSS */
-    .pc-divider { width: 1px; flex-shrink: 0; background: #cbcccd; }
-    .pc-divider-tall  { height: 44px; }  /* capped to fit 64px banner height */
-    .pc-divider-short { height: 32px; }
-
-    .pc-addr-col { display: flex; flex-direction: column; color: #64676a; flex-shrink: 0; }
-    /* Label: Inter Bold 12px */
-    .pc-addr-label { font-family: 'Inter', sans-serif; font-size: 12px; font-weight: 700; line-height: 16px; }
-    /* Value: Inter Regular 14px */
-    .pc-addr-val { font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 400; line-height: 20px; white-space: nowrap; }
-
-    /* Empty spacer: w-83, h-32 (Figma item 4 in address group) */
-    .pc-addr-spacer { width: 83px; height: 32px; flex-shrink: 0; }
-
-    /* ── Page body ───────────────────────────────────────────────────────────── */
-    /* Background matches Figma DS_Canvas: light gray so white rounded cards are visible */
-    .pc-page { display: flex; flex: 1; overflow: hidden; padding: 8px; gap: 4px; background: #f0f0f0; }
-
-    /* ── DS_Main-menu ────────────────────────────────────────────────────────── */
+    /* ── DS_Main-menu (left column, full height) ────────────────────────── */
     .pc-main-menu {
       width: 80px; min-width: 80px; flex-shrink: 0;
       display: flex; flex-direction: column; gap: 12px; padding: 0;
@@ -363,12 +315,11 @@ const PATIENT_MODULES = [
 
     /* DS_menu button: 64×48, rounded-8 */
     .pc-menu-btn {
-      position: relative;
       width: 64px; height: 48px; flex-shrink: 0;
       border: none; cursor: pointer; border-radius: 8px;
       background: transparent;
-      display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
-      padding: 6px 0 0;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 4px; padding: 4px 2px;
     }
     .pc-menu-btn:hover { background: #edeeee; }
     .pc-menu-btn-active { background: #edeeee; }
@@ -378,9 +329,8 @@ const PATIENT_MODULES = [
     .pc-menu-icon { width: 24px; height: 24px; object-fit: contain; display: block; flex-shrink: 0; }
 
     .pc-menu-label {
-      position: absolute; bottom: 6px; left: 0; right: 0;
       font-family: 'Inter', sans-serif; font-size: 10px; font-weight: 400;
-      line-height: 16px; color: #282c2f; text-align: center;
+      line-height: 12px; color: #282c2f; text-align: center;
       overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     }
 
@@ -402,6 +352,8 @@ const PATIENT_MODULES = [
       padding: 16px;
       box-shadow: 0 3px 3px rgba(48,52,55,.05); overflow: hidden; min-height: 140px;
     }
+    /* When Care Actions is embedded: remove padding so it can use its own layout */
+    .pc-module-card-flush { padding: 0 !important; gap: 0 !important; }
 
     /* Module header row: h-32, flex justify-between */
     .pc-mod-header {
@@ -455,6 +407,8 @@ export class PatientContext {
   @Input() patientIndex = 0;
   @Output() back = new EventEmitter<void>();
 
+  private readonly modalService  = inject(NgbModal);
+  private readonly ordersService = inject(OrdersService);
   activeModule = signal('Journal view');
 
   // Banner icons
@@ -478,6 +432,26 @@ export class PatientContext {
 
   get detail(): PatientDetail {
     return MOCKED_DETAILS[this.patientIndex % MOCKED_DETAILS.length];
+  }
+
+  get currentPatientProfile(): { name: string; pid: string } {
+    return {
+      name: `${this.patient.firstName} ${this.patient.lastName}`,
+      pid: this.patient.personalNumber,
+    };
+  }
+
+  openCreateOrder(): void {
+    const ref = this.modalService.open(CreateOrderModal, {
+      size: 'xl',
+      scrollable: true,
+      centered: true,
+    });
+    ref.componentInstance.patient = this.currentPatientProfile;
+    ref.closed.subscribe((result: CreatedOrder) => {
+      this.ordersService.addOrder(result, this.currentPatientProfile);
+      this.activeModule.set('Care Actions');
+    });
   }
 }
 

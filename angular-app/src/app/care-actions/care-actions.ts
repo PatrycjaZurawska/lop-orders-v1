@@ -10,66 +10,21 @@
   - Filter chips have × close buttons but no remove logic (prototype).
   - Data (patient names, PIDs) mocked from Figma screenshot.
 */
-import { Component } from '@angular/core';
-import { NgFor, NgIf } from '@angular/common';
-
-export interface ScheduleTask {
-  id: string;
-  patient: string;
-  pid: string;
-  task: string;
-  source: string;
-  hour: number;
-  minute: number;
-  duration: number;  // minutes
-  status: 'planned' | 'completed' | 'not-performed' | 'overdue';
-  severity?: 'critical';
-  ifNeeded?: boolean;
-}
-
-export interface SchedulePatient {
-  name: string;
-  pid: string;
-  hasIfNeeded: boolean;
-  severity?: 'critical';
-}
-
-export interface TaskRow {
-  assigned: string;
-  patient: string;
-  pid: string;
-  severity?: 'critical';
-  task: string;
-  source: string;
-  sourceLabel: string;
-  execution: string;
-  status: 'new' | 'in-progress' | 'pending';
-  unit: string;
-  nurse: string;
-  assignedBy: string;
-}
-
-export interface OrderRow {
-  created: string;
-  patient: string;
-  pid: string;
-  severity?: 'critical';
-  orderType: string;
-  orderName: string;
-  status: 'new' | 'in-progress' | 'completed' | 'pending' | 'cancelled';
-  tasks: string;
-  deadline: string;
-  unit: string;
-  assignedTo: string;
-  createdBy: string;
-}
+import { Component, Input, OnChanges, inject } from '@angular/core';
+import { NgFor, NgIf, NgTemplateOutlet, LowerCasePipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
+import { OrdersService } from '../orders.service';
+import type { ScheduleTask, SchedulePatient, TaskRow, OrderRow, OrderDetail } from '../orders.service';
+import { CreateOrderModal } from '../create-order-modal/create-order-modal';
+import type { CreatedOrder } from '../create-order-modal/create-order-modal';
 
 @Component({
   selector: 'app-care-actions',
   standalone: true,
-  imports: [NgFor, NgIf],
+  imports: [NgFor, NgIf, NgTemplateOutlet, LowerCasePipe, FormsModule],
   template: `
-    <div class="ca-outer">
+    <div class="ca-outer" *ngIf="!embedded">
       <div class="card ca-card">
         <div class="card-body p-0 d-flex flex-column h-100">
 
@@ -81,7 +36,23 @@ export interface OrderRow {
             </button>
           </div>
 
-          <!-- Tabs: Orders, Tasks, Schedule -->
+          <ng-container *ngTemplateOutlet="caContent"></ng-container>
+        </div>
+      </div>
+    </div>
+
+    <!-- Embedded mode: same title + settings row as standalone, no outer card -->
+    <div class="ca-embedded" *ngIf="embedded">
+      <div class="d-flex align-items-center justify-content-between px-3 pt-3 pb-2 flex-shrink-0">
+        <h2 class="ca-title mb-0">Care Actions</h2>
+        <button type="button" class="btn btn-secondary btn-icon btn-sm" aria-label="Module settings">
+          <span class="icon icon-settings icon-size-3"></span>
+        </button>
+      </div>
+      <ng-container *ngTemplateOutlet="caContent"></ng-container>
+    </div>
+
+    <ng-template #caContent>
           <div class="ca-tabs-row px-3">
             <button type="button" class="ca-tab" [class.ca-tab-active]="activeTab==='orders'" (click)="setTab('orders')">
               <span class="ca-tab-label" [class.ca-tab-label-active]="activeTab==='orders'" [class.ca-tab-label-inactive]="activeTab!=='orders'">Orders</span>
@@ -141,7 +112,7 @@ export interface OrderRow {
               <span class="ca-chip ca-chip-blue">In progress <button type="button" class="chip-close" aria-label="Remove">×</button></span>
             </div>
             <div class="d-flex align-items-center gap-2 flex-shrink-0">
-              <span class="ca-order-count">{{ activeTab === 'tasks' ? '28 rivä' : '28 orders' }}</span>
+              <span class="ca-order-count">{{ activeTab === 'tasks' ? displayTaskRows.length + ' rivä' : displayOrders.length + ' orders' }}</span>
               <button type="button" class="btn btn-secondary btn-icon btn-sm" aria-label="Print">
                 <span class="icon icon-printer icon-size-3"></span>
               </button>
@@ -164,7 +135,8 @@ export interface OrderRow {
           </div>
 
           <!-- Orders table — Spine .table, no .table-striped = all-white rows -->
-          <div class="ca-table-scroll" *ngIf="activeTab === 'orders'">
+          <div class="ca-orders-area" *ngIf="activeTab === 'orders'">
+            <div class="ca-table-scroll">
             <table class="table mb-0" style="table-layout:auto">
               <thead>
                 <tr>
@@ -181,9 +153,12 @@ export interface OrderRow {
                 </tr>
               </thead>
               <tbody>
-                <tr *ngFor="let order of orders; let i = index"
+                <tr *ngFor="let order of displayOrders; let i = index"
                     [class.ca-row-critical]="order.severity === 'critical'"
-                    [class.ca-row-critical-last]="order.severity === 'critical' && !orders[i+1]?.severity">
+                    [class.ca-row-critical-last]="order.severity === 'critical' && !displayOrders[i+1]?.severity"
+                    [class.ca-row-selected]="selectedOrder?.id === order.id"
+                    style="cursor:pointer"
+                    (click)="openOrderDetail(order)">
                   <td *ngIf="visibleColumns['created']">{{ order.created }}</td>
                   <td *ngIf="visibleColumns['patient']" class="ca-td-patient">
                     <div class="ca-patient-name">{{ order.patient }}</div>
@@ -212,10 +187,265 @@ export interface OrderRow {
                 </tr>
               </tbody>
             </table>
-          </div>
+            </div><!-- /.ca-table-scroll -->
+
+            <!-- ===== ORDER DETAIL PANEL ===== -->
+            <div class="ca-detail-panel" *ngIf="selectedOrder && selectedOrderDetail">
+              <!-- Header -->
+              <div class="ca-dp-header">
+                <span class="ca-dp-title">{{ selectedOrder.orderName }}</span>
+                <button type="button" class="ca-dp-close" aria-label="Close" (click)="closeOrderDetail()">&#x2715;</button>
+              </div>
+              <div class="ca-dp-meta">
+                <span class="ca-dp-meta-date">{{ selectedOrderDetail.createdAt }}</span>
+                <span class="ca-dp-meta-sep">·</span>
+                <span class="ca-dp-meta-user">{{ selectedOrderDetail.createdBy }}</span>
+                <!-- Actions dropdown -->
+                <div class="ca-dp-actions-wrap ms-auto">
+                  <button type="button" class="btn btn-secondary btn-sm ca-dp-actions-btn"
+                          (click)="actionsMenuOpen = !actionsMenuOpen">
+                    Actions <span class="icon icon-expand-tiny icon-size-2 ms-1"></span>
+                  </button>
+                  <div class="ca-dp-actions-menu" *ngIf="actionsMenuOpen">
+                    <button type="button" class="ca-dp-actions-item"
+                            (click)="openEditOrder(); actionsMenuOpen = false">Edit order</button>
+                    <div class="ca-dp-actions-divider"></div>
+                    <button type="button" class="ca-dp-actions-item ca-dp-actions-item--danger"
+                            (click)="openCancelConfirm(); actionsMenuOpen = false">Cancel order</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Cancel confirmation modal overlay (Figma DS_Dialog pattern) -->
+              <div class="ca-cancel-backdrop" *ngIf="cancelConfirmOpen" (click)="cancelConfirmOpen = false">
+                <div class="ca-cancel-dialog" (click)="$event.stopPropagation()">
+                  <!-- Header -->
+                  <div class="ca-cancel-header">
+                    <span class="ca-cancel-header-icon">
+                      <span class="icon icon-status-warning icon-size-3"></span>
+                    </span>
+                    <div class="ca-cancel-header-text">
+                      <p class="ca-cancel-title">Cancel order?</p>
+                      <p class="ca-cancel-body">Tasks that have not yet been performed will be marked as cancelled. This action cannot be undone.</p>
+                    </div>
+                    <button type="button" class="ca-cancel-close" aria-label="Close"
+                            (click)="cancelConfirmOpen = false">
+                      <span class="icon icon-cancel-small icon-size-3"></span>
+                    </button>
+                  </div>
+                  <!-- Button bar -->
+                  <div class="ca-cancel-footer">
+                    <button type="button" class="ca-cancel-btn ca-cancel-btn--primary"
+                            (click)="confirmCancelOrder()">Yes, cancel order</button>
+                    <button type="button" class="ca-cancel-btn ca-cancel-btn--secondary"
+                            (click)="cancelConfirmOpen = false">Keep order</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="ca-dp-body">
+                <!-- Order details section — mirrors create-order-modal fields -->
+                <div class="ca-dp-section">
+                  <div class="ca-dp-section-title">Order details</div>
+                  <div class="ca-dp-field-row">
+                    <span class="ca-dp-label">Order type:</span>
+                    <span class="ca-dp-value">{{ selectedOrder.orderType }}</span>
+                  </div>
+                  <div class="ca-dp-field-row">
+                    <span class="ca-dp-label">Urgency:</span>
+                    <span class="ca-dp-value">
+                      <span class="ca-dp-urgency-badge ca-dp-urgency-{{selectedOrderDetail.urgency | lowercase}}">
+                        {{ selectedOrderDetail.urgency }}
+                      </span>
+                    </span>
+                  </div>
+                  <div class="ca-dp-field-row">
+                    <span class="ca-dp-label">Responsible:</span>
+                    <span class="ca-dp-value">
+                      {{ selectedOrderDetail.responsibleValue }}
+                      <span class="ca-dp-responsible-kind">({{ selectedOrderDetail.responsibleKind }})</span>
+                    </span>
+                  </div>
+                  <div class="ca-dp-field-row" *ngIf="selectedOrderDetail.onBehalfOf">
+                    <span class="ca-dp-label">On behalf of:</span>
+                    <span class="ca-dp-value">{{ selectedOrderDetail.onBehalfOf }}</span>
+                  </div>
+                  <div class="ca-dp-field-row">
+                    <span class="ca-dp-label">Executing unit:</span>
+                    <span class="ca-dp-value">{{ selectedOrder.unit }}</span>
+                  </div>
+                  <div class="ca-dp-field-row">
+                    <span class="ca-dp-label">Deadline:</span>
+                    <span class="ca-dp-value">{{ selectedOrder.deadline }}</span>
+                  </div>
+                  <div class="ca-dp-field-row">
+                    <span class="ca-dp-label">Created by:</span>
+                    <span class="ca-dp-value">{{ selectedOrderDetail.createdBy }}</span>
+                  </div>
+                  <div class="ca-dp-field-row ca-dp-field-row--multiline" *ngIf="selectedOrderDetail.clinicalIntent">
+                    <span class="ca-dp-label">Clinical notes:</span>
+                    <span class="ca-dp-value">{{ selectedOrderDetail.clinicalIntent }}</span>
+                  </div>
+                </div>
+
+                <!-- Tasks section -->
+                <div class="ca-dp-section">
+                  <div class="ca-dp-section-title">
+                    Tasks
+                    <button type="button" class="btn btn-sm ca-dp-add-task-btn ms-auto" aria-label="Add task">
+                      <span class="icon icon-add icon-size-3"></span>
+                    </button>
+                  </div>
+                  <div class="ca-dp-tasks-hint" *ngIf="selectedOrderDetail.tasks.length === 0">
+                    No tasks assigned yet.
+                  </div>
+                  <div class="ca-dp-task-item"
+                       *ngFor="let t of selectedOrderDetail.tasks; let ti = index">
+                    <!-- Summary row (always visible) -->
+                    <div class="ca-dp-task-summary"
+                         (click)="toggleTaskExpand(ti)"
+                         [class.ca-dp-task-summary--expanded]="expandedTaskIdx === ti">
+                      <!-- Status icon (also acts as status indicator) -->
+                      <span class="ca-dp-task-status-icon"
+                            [title]="t.status">
+                        <span class="icon icon-size-2"
+                              [class.icon-status-ongoing]="t.status === 'planned'"
+                              [class.icon-status-success]="t.status === 'completed'"
+                              [class.icon-status-fail]="t.status === 'overdue' || t.status === 'not-performed'"
+                              [class.icon-status-warning]="t.status === 'deferred'"
+                              [class.icon-status-pending]="false"></span>
+                      </span>
+                      <span class="ca-dp-task-name">{{ t.name }}</span>
+                      <span class="ca-dp-task-freq">{{ t.freq }}</span>
+                      <!-- Assignee mini-chip -->
+                      <span class="ca-dp-task-assignee-icon" *ngIf="t.assignee" [title]="t.assignee">
+                        <span class="icon icon-user icon-size-2"></span>
+                      </span>
+                      <!-- Schedule time chip — first time bubble -->
+                      <span class="ca-dp-task-time-chip" *ngIf="t.schedTimes && t.schedTimes.length > 0">
+                        <span class="icon icon-time icon-size-2"></span>
+                        {{ t.schedTimes[0] }}<span *ngIf="t.schedTimes.length > 1"> +{{ t.schedTimes.length - 1 }}</span>
+                      </span>
+                      <span class="ca-dp-task-expand-icon">
+                        <span class="icon icon-size-2"
+                              [class.icon-expand-tiny]="expandedTaskIdx !== ti"
+                              [class.icon-collapse-tiny]="expandedTaskIdx === ti"></span>
+                      </span>
+                    </div>
+                    <!-- Expanded detail -->
+                    <div class="ca-dp-task-detail" *ngIf="expandedTaskIdx === ti">
+                      <!-- Schedule row -->
+                      <div class="ca-dp-task-detail-row">
+                        <span class="ca-dp-detail-label">Schedule</span>
+                        <span class="ca-dp-detail-value">
+                          <ng-container *ngIf="t.schedTimes && t.schedTimes.length > 0">
+                            <span class="ca-dp-time-bubble"
+                                  *ngFor="let st of t.schedTimes">{{ st }}</span>
+                          </ng-container>
+                          <span *ngIf="!t.schedTimes || t.schedTimes.length === 0"
+                                class="ca-dp-detail-muted">{{ t.freq }}</span>
+                        </span>
+                      </div>
+                      <!-- Assignee row -->
+                      <div class="ca-dp-task-detail-row">
+                        <span class="ca-dp-detail-label">Assignee</span>
+                        <span class="ca-dp-detail-value">{{ t.assignee || '—' }}</span>
+                      </div>
+                      <!-- Status change row -->
+                      <div class="ca-dp-task-detail-row ca-dp-task-status-row">
+                        <span class="ca-dp-detail-label">Status</span>
+                        <div class="ca-dp-status-btns">
+                          <button type="button"
+                                  class="ca-dp-status-btn"
+                                  [class.ca-dp-status-btn--active]="t.status === 'planned'"
+                                  title="Planned"
+                                  (click)="setDetailTaskStatus(t, 'planned'); $event.stopPropagation()">
+                            <span class="icon icon-status-ongoing icon-size-3"></span>
+                            <span class="ca-dp-status-btn-label">Planned</span>
+                          </button>
+                          <button type="button"
+                                  class="ca-dp-status-btn"
+                                  [class.ca-dp-status-btn--active]="t.status === 'completed'"
+                                  title="Completed"
+                                  (click)="setDetailTaskStatus(t, 'completed'); $event.stopPropagation()">
+                            <span class="icon icon-status-success icon-size-3"></span>
+                            <span class="ca-dp-status-btn-label">Completed</span>
+                          </button>
+                          <button type="button"
+                                  class="ca-dp-status-btn"
+                                  [class.ca-dp-status-btn--active]="t.status === 'not-performed'"
+                                  title="Not performed"
+                                  (click)="setDetailTaskStatus(t, 'not-performed'); $event.stopPropagation()">
+                            <span class="icon icon-status-fail icon-size-3"></span>
+                            <span class="ca-dp-status-btn-label">Not performed</span>
+                          </button>
+                          <button type="button"
+                                  class="ca-dp-status-btn"
+                                  [class.ca-dp-status-btn--active]="t.status === 'deferred'"
+                                  title="Deferred"
+                                  (click)="setDetailTaskStatus(t, 'deferred'); $event.stopPropagation()">
+                            <span class="icon icon-status-warning icon-size-3"></span>
+                            <span class="ca-dp-status-btn-label">Deferred</span>
+                          </button>
+                        </div>
+                      </div>
+                      <!-- Comment row — shown only for not-performed / deferred -->
+                      <div class="ca-dp-task-detail-row ca-dp-task-comment-row"
+                           *ngIf="t.status === 'not-performed' || t.status === 'deferred'">
+                        <div class="ca-dp-comment-field">
+                          <label class="ca-dp-comment-label">
+                            {{ t.status === 'not-performed' ? 'Reason not performed' : 'Reason for deferral' }}
+                          </label>
+                          <textarea class="ca-dp-comment-textarea"
+                                    rows="2"
+                                    [placeholder]="t.status === 'not-performed' ? 'Why was this task not performed?' : 'Why was this task deferred?'"
+                                    [(ngModel)]="t.comment"
+                                    (ngModelChange)="savedCommentTaskIdx = null"
+                                    (click)="$event.stopPropagation()"></textarea>
+                          <div class="ca-dp-comment-actions">
+                            <button type="button"
+                                    class="btn btn-sm"
+                                    [class.btn-primary]="savedCommentTaskIdx !== ti"
+                                    [class.btn-outline-success]="savedCommentTaskIdx === ti"
+                                    [disabled]="!t.comment || t.comment.trim() === ''"
+                                    (click)="saveTaskComment(ti); $event.stopPropagation()">
+                              {{ savedCommentTaskIdx === ti ? 'Saved' : 'Save comment' }}
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                      <!-- Billing code row -->
+                      <div class="ca-dp-task-detail-row">
+                        <span class="ca-dp-detail-label">Billing</span>
+                        <span class="ca-dp-detail-value">
+                          <span *ngIf="t.billingCode" class="ca-dp-billing-chip">{{ t.billingCode }}
+                            <span *ngIf="t.billingDuration" class="ca-dp-billing-duration">&nbsp;·&nbsp;{{ t.billingDuration }} min</span>
+                          </span>
+                          <span *ngIf="!t.billingCode" class="ca-dp-detail-muted">Not coded</span>
+                        </span>
+                      </div>
+                      <!-- Time spent row (always visible for execution tracking) -->
+                      <div class="ca-dp-task-detail-row ca-dp-task-time-row">
+                        <span class="ca-dp-detail-label">Time spent</span>
+                        <div class="ca-dp-time-spent-field" (click)="$event.stopPropagation()">
+                          <input type="number" min="0" max="999"
+                                 class="ca-dp-time-input"
+                                 placeholder="—"
+                                 [(ngModel)]="t.timeSpent" />
+                          <span class="ca-dp-time-unit">min</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div><!-- /.ca-dp-body -->
+            </div><!-- /.ca-detail-panel -->
+          </div><!-- /.ca-orders-area -->
 
           <!-- Tasks table -->
-          <div class="ca-table-scroll" *ngIf="activeTab === 'tasks'">
+          <!-- ===== TASKS VIEW ===== -->
+          <div class="ca-orders-area" *ngIf="activeTab === 'tasks'">
+            <div class="ca-table-scroll">
             <table class="table mb-0" style="table-layout:auto">
               <thead>
                 <tr>
@@ -231,9 +461,12 @@ export interface OrderRow {
                 </tr>
               </thead>
               <tbody>
-                <tr *ngFor="let t of taskRows; let i = index"
+                <tr *ngFor="let t of displayTaskRows; let i = index"
                     [class.ca-row-critical]="t.severity === 'critical'"
-                    [class.ca-row-critical-last]="t.severity === 'critical' && !taskRows[i+1]?.severity">
+                    [class.ca-row-critical-last]="t.severity === 'critical' && !displayTaskRows[i+1]?.severity"
+                    [class.ca-row-selected]="selectedTaskRow === t"
+                    style="cursor:pointer"
+                    (click)="openTaskDetail(t)">
                   <td>{{ t.assigned }}</td>
                   <td class="ca-td-patient">
                     <div class="ca-patient-name">{{ t.patient }}</div>
@@ -263,15 +496,193 @@ export interface OrderRow {
                 </tr>
               </tbody>
             </table>
-          </div>
+            </div><!-- /.ca-table-scroll -->
+
+            <!-- ===== TASK DETAIL PANEL ===== -->
+            <div class="ca-detail-panel" *ngIf="selectedTaskRow">
+              <!-- Header -->
+              <div class="ca-dp-header">
+                <span class="ca-dp-title">{{ selectedTaskRow.task }}</span>
+                <button type="button" class="ca-dp-close" aria-label="Close" (click)="closeTaskDetail()">&#x2715;</button>
+              </div>
+              <div class="ca-dp-meta">
+                <span class="ca-dp-meta-date">{{ selectedTaskRow.assigned }}</span>
+                <span class="ca-dp-meta-sep">·</span>
+                <span class="ca-dp-meta-user">{{ selectedTaskRow.assignedBy }}</span>
+              </div>
+
+              <div class="ca-dp-body">
+                <!-- Task details section -->
+                <div class="ca-dp-section">
+                  <div class="ca-dp-section-title">Task details</div>
+                  <div class="ca-dp-field-row">
+                    <span class="ca-dp-label">Patient:</span>
+                    <span class="ca-dp-value">
+                      {{ selectedTaskRow.patient }}
+                      <span class="ca-dp-responsible-kind">{{ selectedTaskRow.pid }}</span>
+                    </span>
+                  </div>
+                  <div class="ca-dp-field-row" *ngIf="selectedTaskRow.severity === 'critical'">
+                    <span class="ca-dp-label">Priority:</span>
+                    <span class="ca-dp-value">
+                      <span class="badge ca-badge-critical">Critical</span>
+                    </span>
+                  </div>
+                  <div class="ca-dp-field-row">
+                    <span class="ca-dp-label">Source:</span>
+                    <span class="ca-dp-value">
+                      <a href="#" class="ca-source-link" (click)="$event.preventDefault()">{{ selectedTaskRow.sourceLabel }}</a>
+                    </span>
+                  </div>
+                  <div class="ca-dp-field-row">
+                    <span class="ca-dp-label">Execution:</span>
+                    <span class="ca-dp-value">{{ selectedTaskRow.execution }}</span>
+                  </div>
+                  <div class="ca-dp-field-row">
+                    <span class="ca-dp-label">Responsible nurse:</span>
+                    <span class="ca-dp-value">{{ selectedTaskRow.nurse }}</span>
+                  </div>
+                  <div class="ca-dp-field-row">
+                    <span class="ca-dp-label">Executing unit:</span>
+                    <span class="ca-dp-value">{{ selectedTaskRow.unit }}</span>
+                  </div>
+                  <div class="ca-dp-field-row">
+                    <span class="ca-dp-label">Assigned by:</span>
+                    <span class="ca-dp-value">{{ selectedTaskRow.assignedBy }}</span>
+                  </div>
+                  <div class="ca-dp-field-row" *ngIf="selectedTaskRow.billingCode">
+                    <span class="ca-dp-label">Billing code:</span>
+                    <span class="ca-dp-value">
+                      <span class="ca-dp-billing-chip">{{ selectedTaskRow.billingCode }}
+                        <span *ngIf="selectedTaskRow.billingDuration" class="ca-dp-billing-duration">&nbsp;·&nbsp;{{ selectedTaskRow.billingDuration }} min</span>
+                      </span>
+                    </span>
+                  </div>
+                </div>
+
+                <!-- Occurrences section -->
+                <div class="ca-dp-section">
+                  <div class="ca-dp-section-title">
+                    Occurrences
+                    <span class="ca-dp-occ-count">{{ occurrenceRecordedCount(selectedTaskRow) }} of {{ selectedTaskRow.occurrences?.length || 0 }} recorded</span>
+                  </div>
+
+                  <div class="ca-dp-occurrence-list" *ngIf="selectedTaskRow.occurrences && selectedTaskRow.occurrences.length > 0">
+                    <div *ngFor="let occ of selectedTaskRow.occurrences; let oi = index"
+                         class="ca-dp-occurrence-item">
+                      <!-- Summary row -->
+                      <div class="ca-dp-task-summary"
+                           (click)="expandedOccurrenceIdx = expandedOccurrenceIdx === oi ? null : oi; savedOccurrenceCommentIdx = null"
+                           [class.ca-dp-task-summary--expanded]="expandedOccurrenceIdx === oi">
+                        <span class="ca-dp-task-status-icon">
+                          <span class="icon icon-size-2"
+                                [class.icon-status-ongoing]="occ.status === 'planned'"
+                                [class.icon-status-success]="occ.status === 'completed'"
+                                [class.icon-status-fail]="occ.status === 'not-performed'"
+                                [class.icon-status-warning]="occ.status === 'deferred'"></span>
+                        </span>
+                        <span class="ca-dp-occ-datetime">{{ occ.scheduledAt }}</span>
+                        <span class="ca-dp-occ-executor" *ngIf="occ.executor">{{ occ.executor }}</span>
+                        <span class="ca-dp-task-time-chip" *ngIf="occ.timeSpent">{{ occ.timeSpent }} min</span>
+                        <span class="ca-dp-task-expand-icon">
+                          <span class="icon icon-size-2"
+                                [class.icon-expand-tiny]="expandedOccurrenceIdx !== oi"
+                                [class.icon-collapse-tiny]="expandedOccurrenceIdx === oi"></span>
+                        </span>
+                      </div>
+                      <!-- Expanded detail -->
+                      <div class="ca-dp-task-detail" *ngIf="expandedOccurrenceIdx === oi">
+                        <!-- Performed by row -->
+                        <div class="ca-dp-task-detail-row">
+                          <span class="ca-dp-detail-label">Performed by</span>
+                          <span class="ca-dp-detail-value">{{ occ.executor || '—' }}</span>
+                        </div>
+                        <!-- Status change row -->
+                        <div class="ca-dp-task-detail-row ca-dp-task-status-row">
+                          <span class="ca-dp-detail-label">Status</span>
+                          <div class="ca-dp-status-btns">
+                            <button type="button" class="ca-dp-status-btn"
+                                    [class.ca-dp-status-btn--active]="occ.status === 'planned'"
+                                    title="Planned"
+                                    (click)="occ.status = 'planned'; savedOccurrenceCommentIdx = null; $event.stopPropagation()">
+                              <span class="icon icon-status-ongoing icon-size-3"></span>
+                              <span class="ca-dp-status-btn-label">Planned</span>
+                            </button>
+                            <button type="button" class="ca-dp-status-btn"
+                                    [class.ca-dp-status-btn--active]="occ.status === 'completed'"
+                                    title="Completed"
+                                    (click)="occ.status = 'completed'; savedOccurrenceCommentIdx = null; $event.stopPropagation()">
+                              <span class="icon icon-status-success icon-size-3"></span>
+                              <span class="ca-dp-status-btn-label">Completed</span>
+                            </button>
+                            <button type="button" class="ca-dp-status-btn"
+                                    [class.ca-dp-status-btn--active]="occ.status === 'not-performed'"
+                                    title="Not performed"
+                                    (click)="occ.status = 'not-performed'; savedOccurrenceCommentIdx = null; $event.stopPropagation()">
+                              <span class="icon icon-status-fail icon-size-3"></span>
+                              <span class="ca-dp-status-btn-label">Not performed</span>
+                            </button>
+                            <button type="button" class="ca-dp-status-btn"
+                                    [class.ca-dp-status-btn--active]="occ.status === 'deferred'"
+                                    title="Deferred"
+                                    (click)="occ.status = 'deferred'; savedOccurrenceCommentIdx = null; $event.stopPropagation()">
+                              <span class="icon icon-status-warning icon-size-3"></span>
+                              <span class="ca-dp-status-btn-label">Deferred</span>
+                            </button>
+                          </div>
+                        </div>
+                        <!-- Comment row — not-performed / deferred -->
+                        <div class="ca-dp-task-detail-row ca-dp-task-comment-row"
+                             *ngIf="occ.status === 'not-performed' || occ.status === 'deferred'">
+                          <div class="ca-dp-comment-field">
+                            <label class="ca-dp-comment-label">
+                              {{ occ.status === 'not-performed' ? 'Reason not performed' : 'Reason for deferral' }}
+                            </label>
+                            <textarea class="ca-dp-comment-textarea" rows="2"
+                                      [placeholder]="occ.status === 'not-performed' ? 'Why was this task not performed?' : 'Why was this task deferred?'"
+                                      [(ngModel)]="occ.comment"
+                                      (ngModelChange)="savedOccurrenceCommentIdx = null"
+                                      (click)="$event.stopPropagation()"></textarea>
+                            <div class="ca-dp-comment-actions">
+                              <button type="button" class="btn btn-sm"
+                                      [class.btn-primary]="savedOccurrenceCommentIdx !== oi"
+                                      [class.btn-outline-success]="savedOccurrenceCommentIdx === oi"
+                                      [disabled]="!occ.comment || occ.comment.trim() === ''"
+                                      (click)="savedOccurrenceCommentIdx = oi; $event.stopPropagation()">
+                                {{ savedOccurrenceCommentIdx === oi ? 'Saved' : 'Save comment' }}
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                        <!-- Time spent row -->
+                        <div class="ca-dp-task-detail-row ca-dp-task-time-row">
+                          <span class="ca-dp-detail-label">Time spent</span>
+                          <div class="ca-dp-time-spent-field" (click)="$event.stopPropagation()">
+                            <input type="number" min="0" max="999" class="ca-dp-time-input"
+                                   placeholder="—" [(ngModel)]="occ.timeSpent" />
+                            <span class="ca-dp-time-unit">min</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="ca-dp-tasks-hint"
+                       *ngIf="!selectedTaskRow.occurrences || selectedTaskRow.occurrences.length === 0">
+                    No occurrences scheduled.
+                  </div>
+                </div>
+              </div><!-- /.ca-dp-body -->
+            </div><!-- /.ca-detail-panel -->
+          </div><!-- /.ca-orders-area (tasks) -->
 
           <!-- ===== SCHEDULE VIEW ===== -->
           <div class="ca-schedule" *ngIf="activeTab === 'schedule'">
 
             <!-- Toolbar: view toggle + day nav + legend -->
             <div class="ca-sched-toolbar">
-              <!-- Spine-style segmented control -->
-              <div class="ca-sched-toggle" role="group" aria-label="View mode">
+              <!-- Spine-style segmented control: hidden in single-patient mode -->
+              <div class="ca-sched-toggle" role="group" aria-label="View mode" *ngIf="!patientFilter">
                 <button type="button" class="ca-sched-toggle-btn"
                         [class.ca-sched-toggle-active]="schedView==='unit'"
                         (click)="schedView='unit'">Unit view</button>
@@ -295,8 +706,8 @@ export interface OrderRow {
               </div>
             </div>
 
-            <!-- Patient selector (patient view) -->
-            <div class="ca-sched-patient-header" *ngIf="schedView==='patient'">
+            <!-- Patient selector (patient view): hidden in single-patient mode since there is only one patient -->
+            <div class="ca-sched-patient-header" *ngIf="schedView==='patient' && !patientFilter">
               <label style="font-size:14px;font-weight:500;white-space:nowrap">Patient:</label>
               <select class="form-select form-select-sm" style="max-width:240px"
                       [value]="selectedPatientPid"
@@ -324,14 +735,14 @@ export interface OrderRow {
               <div class="ca-sched-body" [style.--now-left]="nowLineCssPx()">
                 <!-- Single now-line spanning the full body height -->
                 <div class="ca-sched-body-now-line" *ngIf="isSchedToday()"></div>
-                <ng-container *ngFor="let patient of visibleSchedPatients">
+                <ng-container *ngFor="let patient of displayVisibleSchedPatients">
 
                   <!-- Patient group header row -->
                   <div class="ca-sched-patient-group-row"
                        (click)="togglePatientGroup(patient.pid)">
                     <div class="ca-sched-group-label"
                          [class.ca-sched-critical-accent]="patient.severity === 'critical'">
-                      <span class="ca-sched-chevron">{{ expandedPatients[patient.pid] ? '&#9660;' : '&#9658;' }}</span>
+                      <span class="ca-sched-chevron">{{ (expandedPatients[patient.pid] !== false) ? '&#9660;' : '&#9658;' }}</span>
                       <div style="min-width:0;flex:1;overflow:hidden">
                         <div class="ca-patient-name" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ patient.name }}</div>
                         <div style="display:flex;align-items:center;gap:4px;min-width:0">
@@ -347,7 +758,7 @@ export interface OrderRow {
                   </div>
 
                   <!-- Task sub-rows -->
-                  <ng-container *ngIf="expandedPatients[patient.pid]">
+                  <ng-container *ngIf="expandedPatients[patient.pid] !== false">
                     <div class="ca-sched-task-row" *ngFor="let task of getPatientSchedTasks(patient.pid)">
                       <div class="ca-sched-task-label">
                         <span class="ca-sched-task-row-name">{{ task.task }}</span>
@@ -421,14 +832,15 @@ export interface OrderRow {
           </div>
           <!-- ===== END SCHEDULE VIEW ===== -->
 
-        </div>
-      </div>
-    </div>
+    </ng-template>
   `,
   styles: `
     :host { display: flex; flex-direction: column; flex: 1; min-width: 0; overflow: hidden; }
 
     .ca-outer { display: flex; flex-direction: column; flex: 1; padding: 8px; overflow: hidden; }
+
+    /* Embedded mode: fills parent module-card content area directly, no padding */
+    .ca-embedded { display: flex; flex-direction: column; flex: 1; overflow: hidden; }
 
     /* Spine .card — stretch to fill and use flex-col */
     .ca-card { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
@@ -535,6 +947,370 @@ export interface OrderRow {
       font-family: 'Inter', sans-serif; font-size: 14px; color: #282c2f;
     }
     .ca-col-config-item:hover { background: #f6f6f7; }
+
+    /* ======================================================
+       ORDERS AREA (table + detail panel)
+       ====================================================== */
+    .ca-orders-area {
+      flex: 1; display: flex; flex-direction: row; position: relative;
+      overflow: hidden;
+    }
+    .ca-orders-area .ca-table-scroll {
+      flex: 1; overflow-y: auto; overflow-x: auto; border-top: 1px solid #cbcccd;
+      min-width: 0;
+    }
+
+    /* Selected order row highlight */
+    .ca-row-selected td { background: #eef3fe !important; }
+
+    /* ---- Detail panel ---- */
+    .ca-detail-panel {
+      width: 520px; flex-shrink: 0;
+      display: flex; flex-direction: column;
+      background: #fff;
+      border-left: 1px solid #cbcccd;
+      border-top: 1px solid #cbcccd;
+      overflow: hidden;
+      box-shadow: -4px 0 16px rgba(0,0,0,0.08);
+    }
+
+    /* Header */
+    .ca-dp-header {
+      display: flex; align-items: center; gap: 8px;
+      padding: 12px 16px 0;
+      flex-shrink: 0;
+    }
+    .ca-dp-title {
+      font-family: 'Inter', sans-serif; font-size: 16px; font-weight: 600;
+      color: #282c2f; flex: 1; min-width: 0;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .ca-dp-close {
+      background: none; border: none; cursor: pointer;
+      padding: 0 6px; line-height: 1; font-size: 18px;
+      color: #64676a; border-radius: 4px; flex-shrink: 0;
+    }
+    .ca-dp-close:hover { background: #f0f0f0; color: #282c2f; }
+
+    /* Meta row: date · user · Actions */
+    .ca-dp-meta {
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+      padding: 6px 16px 10px;
+      border-bottom: 1px solid #edeeee;
+      flex-shrink: 0;
+    }
+    .ca-dp-meta-date, .ca-dp-meta-user {
+      font-family: 'Inter', sans-serif; font-size: 13px; color: #64676a;
+    }
+    .ca-dp-meta-sep { color: #cbcccd; }
+    .ca-dp-actions-btn { font-size: 13px; flex-shrink: 0; }
+
+    /* Scrollable body */
+    .ca-dp-body { flex: 1; overflow-y: auto; padding: 0 0 8px; }
+
+    /* Section block */
+    .ca-dp-section {
+      padding: 12px 16px 4px;
+      border-bottom: 1px solid #edeeee;
+    }
+    .ca-dp-section:last-child { border-bottom: none; }
+
+    /* Section title */
+    .ca-dp-section-title {
+      display: flex; align-items: center; gap: 6px;
+      font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 600;
+      color: #282c2f; margin-bottom: 10px;
+    }
+
+    /* Field rows (label + value) */
+    .ca-dp-field-row {
+      display: grid; grid-template-columns: 150px 1fr; gap: 4px 12px;
+      margin-bottom: 8px; align-items: baseline;
+    }
+    .ca-dp-field-row--multiline { align-items: start; }
+    .ca-dp-label {
+      font-family: 'Inter', sans-serif; font-size: 13px;
+      color: #64676a; white-space: nowrap;
+    }
+    .ca-dp-value {
+      font-family: 'Inter', sans-serif; font-size: 14px;
+      color: #282c2f; word-break: break-word;
+    }
+    .ca-dp-responsible-kind {
+      font-size: 12px; color: #64676a; margin-left: 4px;
+    }
+
+    /* Urgency badge */
+    .ca-dp-urgency-badge {
+      display: inline-block; font-family: 'Inter', sans-serif;
+      font-size: 12px; font-weight: 600; border-radius: 10px;
+      padding: 1px 10px; text-transform: capitalize;
+    }
+    .ca-dp-urgency-normal    { background: #edeeee; color: #282c2f; }
+    .ca-dp-urgency-high      { background: #ffd8ae; color: #282c2f; }
+    .ca-dp-urgency-critical  { background: #ffc2c2; color: #bc2426; }
+    .ca-dp-urgency-immediate { background: #bc2426; color: #fff; }
+
+    /* Task list — expandable items */
+    .ca-dp-add-task-btn {
+      width: 28px; height: 28px; padding: 0; display: flex; align-items: center;
+      justify-content: center; border: 1px solid #cbcccd; border-radius: 6px; color: #1861f2;
+    }
+    .ca-dp-tasks-hint {
+      font-family: 'Inter', sans-serif; font-size: 13px; color: #64676a;
+      margin-bottom: 8px; font-style: italic;
+    }
+
+    /* Each task item wrapper */
+    .ca-dp-task-item {
+      border: 1px solid #edeeee; border-radius: 8px;
+      margin-bottom: 6px; overflow: hidden;
+    }
+    .ca-dp-task-item:last-child { margin-bottom: 2px; }
+
+    /* Summary row (clickable header) */
+    .ca-dp-task-summary {
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px 10px; cursor: pointer;
+      background: #fafafa;
+      transition: background 0.1s;
+      user-select: none;
+    }
+    .ca-dp-task-summary:hover { background: #f0f4ff; }
+    .ca-dp-task-summary--expanded { background: #eef3fe; }
+
+    /* Status icon column */
+    .ca-dp-task-status-icon { flex-shrink: 0; display: flex; align-items: center; }
+    .ca-dp-task-status-icon .icon-status-ongoing    { color: #1861f2; }
+    .ca-dp-task-status-icon .icon-status-success    { color: #1a7f3c; }
+    .ca-dp-task-status-icon .icon-status-fail       { color: #bc2426; }
+    .ca-dp-task-status-icon .icon-status-warning    { color: #b45309; }
+    .ca-dp-task-status-icon .icon-status-pending    { color: #64676a; }
+
+    .ca-dp-task-name {
+      flex: 1; font-family: 'Inter', sans-serif; font-size: 13px;
+      color: #282c2f; min-width: 0;
+    }
+    .ca-dp-task-freq {
+      font-family: 'Inter', sans-serif; font-size: 11px; font-weight: 500;
+      color: #64676a; background: #edeeee; border-radius: 10px;
+      padding: 1px 8px; white-space: nowrap; flex-shrink: 0;
+    }
+    .ca-dp-task-assignee-icon { flex-shrink: 0; color: #64676a; display: flex; align-items: center; }
+    .ca-dp-task-time-chip {
+      display: inline-flex; align-items: center; gap: 3px;
+      font-family: 'Inter', sans-serif; font-size: 11px; color: #64676a;
+      background: #f0f4ff; border-radius: 8px; padding: 1px 7px;
+      white-space: nowrap; flex-shrink: 0;
+    }
+    .ca-dp-task-time-chip .icon { color: #1861f2; }
+    .ca-dp-task-expand-icon { flex-shrink: 0; color: #64676a; display: flex; align-items: center; }
+
+    /* Expanded detail section */
+    .ca-dp-task-detail {
+      background: #fff;
+      border-top: 1px solid #edeeee;
+      padding: 8px 12px 10px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .ca-dp-task-detail-row {
+      display: flex; align-items: flex-start; gap: 8px;
+    }
+    .ca-dp-detail-label {
+      font-family: 'Inter', sans-serif; font-size: 12px; font-weight: 600;
+      color: #64676a; white-space: nowrap; width: 68px; flex-shrink: 0; margin-top: 2px;
+    }
+    .ca-dp-detail-value {
+      font-family: 'Inter', sans-serif; font-size: 13px; color: #282c2f;
+      flex: 1; display: flex; flex-wrap: wrap; gap: 4px; align-items: center;
+    }
+    .ca-dp-detail-muted { color: #64676a; font-style: italic; }
+
+    /* Time bubbles in expanded schedule row */
+    .ca-dp-time-bubble {
+      display: inline-block; font-family: 'Inter', sans-serif;
+      font-size: 12px; font-weight: 500; color: #1861f2;
+      background: #eef3fe; border: 1px solid #bcd0fc;
+      border-radius: 6px; padding: 1px 8px; white-space: nowrap;
+    }
+
+    /* Status change buttons */
+    .ca-dp-task-status-row { align-items: center; }
+    .ca-dp-status-btns {
+      display: flex; gap: 6px; flex-wrap: wrap; flex: 1;
+    }
+    .ca-dp-status-btn {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 3px 10px 3px 6px;
+      background: #fff; border: 1px solid #cbcccd; border-radius: 20px;
+      cursor: pointer; font-family: 'Inter', sans-serif; font-size: 12px;
+      color: #64676a; white-space: nowrap;
+      transition: border-color 0.12s, background 0.12s, color 0.12s;
+    }
+    .ca-dp-status-btn:hover { border-color: #1861f2; color: #1861f2; background: #f0f4ff; }
+    .ca-dp-status-btn--active { background: #1861f2; border-color: #1861f2; color: #fff; }
+    .ca-dp-status-btn--active .icon { color: #fff !important; }
+    .ca-dp-status-btn .icon-status-ongoing { color: #1861f2; }
+    .ca-dp-status-btn .icon-status-success { color: #1a7f3c; }
+    .ca-dp-status-btn .icon-status-pending { color: #64676a; }
+    .ca-dp-status-btn .icon-status-fail    { color: #bc2426; }
+    .ca-dp-status-btn .icon-status-warning { color: #b45309; }
+    .ca-dp-status-btn-label { font-size: 12px; }
+
+    /* Comment field (not-performed / deferred) */
+    .ca-dp-task-comment-row { align-items: flex-start; margin-top: 2px; }
+    .ca-dp-comment-field { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+    .ca-dp-comment-label {
+      font-family: 'Inter', sans-serif; font-size: 12px; font-weight: 600;
+      color: #64676a;
+    }
+    .ca-dp-comment-textarea {
+      width: 100%; font-family: 'Inter', sans-serif; font-size: 13px;
+      color: #282c2f; border: 1px solid #cbcccd; border-radius: 6px;
+      padding: 6px 8px; resize: vertical; min-height: 52px;
+      line-height: 1.5; outline: none;
+      transition: border-color 0.12s;
+    }
+    .ca-dp-comment-textarea:focus { border-color: #1861f2; }
+    .ca-dp-comment-textarea::placeholder { color: #9ea1a3; font-style: italic; }
+    .ca-dp-comment-actions { display: flex; justify-content: flex-end; margin-top: 4px; }
+
+    /* Actions dropdown */
+    .ca-dp-actions-wrap { position: relative; flex-shrink: 0; }
+    .ca-dp-actions-menu {
+      position: absolute; top: calc(100% + 4px); right: 0; z-index: 120;
+      background: #fff; border: 1px solid #edeeee; border-radius: 8px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.12); min-width: 168px; padding: 4px 0;
+    }
+    .ca-dp-actions-item {
+      display: flex; align-items: center; gap: 8px; width: 100%;
+      padding: 8px 14px; background: none; border: none; cursor: pointer;
+      font-family: 'Inter', sans-serif; font-size: 13px; color: #282c2f;
+      text-align: left;
+    }
+    .ca-dp-actions-item:hover { background: #f0f4ff; }
+    .ca-dp-actions-item--danger { color: #bc2426; }
+    .ca-dp-actions-item--danger:hover { background: #fff5f5; }
+    .ca-dp-actions-divider { height: 1px; background: #edeeee; margin: 3px 0; }
+
+    /* Cancel confirmation — Figma DS_Dialog modal overlay */
+    .ca-cancel-backdrop {
+      position: fixed; inset: 0; z-index: 1050;
+      background: rgba(48, 52, 55, 0.45);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .ca-cancel-dialog {
+      background: #fff; border-radius: 16px;
+      box-shadow: 0px 3px 18px rgba(48, 52, 55, 0.25);
+      width: 400px; max-width: calc(100vw - 32px);
+      padding: 0; overflow: hidden;
+    }
+    .ca-cancel-header {
+      display: flex; align-items: flex-start; gap: 12px;
+      padding: 24px 20px 16px;
+    }
+    .ca-cancel-header-icon {
+      flex-shrink: 0; width: 36px; height: 36px; border-radius: 50%;
+      background: #fff3cd; display: flex; align-items: center; justify-content: center;
+      color: #b45309;
+    }
+    .ca-cancel-header-text { flex: 1; min-width: 0; }
+    .ca-cancel-title {
+      font-family: 'Inter', sans-serif; font-size: 17px; font-weight: 600;
+      color: #282c2f; margin: 0 0 6px; line-height: 1.3;
+    }
+    .ca-cancel-body {
+      font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 400;
+      color: #4a4f53; margin: 0; line-height: 1.55;
+    }
+    .ca-cancel-close {
+      flex-shrink: 0; width: 32px; height: 32px; border: none; background: none;
+      cursor: pointer; border-radius: 8px; display: flex; align-items: center;
+      justify-content: center; color: #64676a; padding: 0;
+      transition: background 0.12s;
+    }
+    .ca-cancel-close:hover { background: #f0f2f3; }
+    .ca-cancel-footer {
+      display: flex; gap: 10px; padding: 12px 20px 20px;
+      justify-content: flex-end;
+    }
+    .ca-cancel-btn {
+      height: 40px; border-radius: 8px; border: none; cursor: pointer;
+      font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 500;
+      padding: 0 20px; transition: opacity 0.12s, background 0.12s;
+    }
+    .ca-cancel-btn--primary {
+      background: #c53030; color: #fff;
+    }
+    .ca-cancel-btn--primary:hover { background: #a52525; }
+    .ca-cancel-btn--secondary {
+      background: #f0f2f3; color: #282c2f;
+    }
+    .ca-cancel-btn--secondary:hover { background: #e0e3e5; }
+
+    /* Billing code row */
+    .ca-dp-billing-chip {
+      display: inline-flex; align-items: center;
+      background: #eef3fe; color: #1861f2; border-radius: 6px;
+      font-family: 'Inter', sans-serif; font-size: 12px; font-weight: 600;
+      padding: 2px 8px; letter-spacing: 0.3px;
+    }
+    .ca-dp-billing-duration {
+      font-weight: 400; color: #4a4f53; font-size: 11px;
+    }
+
+    /* Time spent row */
+    .ca-dp-task-time-row { align-items: center; }
+    .ca-dp-time-spent-field {
+      display: flex; align-items: center; gap: 6px;
+    }
+    .ca-dp-time-input {
+      width: 64px; height: 28px; border: 1px solid #cbcccd; border-radius: 6px;
+      font-family: 'Inter', sans-serif; font-size: 13px; color: #282c2f;
+      padding: 0 8px; text-align: right; outline: none;
+      transition: border-color 0.12s;
+    }
+    .ca-dp-time-input:focus { border-color: #1861f2; }
+    .ca-dp-time-input::placeholder { color: #9ea1a3; text-align: center; }
+    .ca-dp-time-unit {
+      font-family: 'Inter', sans-serif; font-size: 12px; color: #64676a;
+    }
+
+    /* Occurrence list */
+    .ca-dp-occurrence-list { display: flex; flex-direction: column; }
+    .ca-dp-occurrence-item { border-bottom: 1px solid #f0f2f3; }
+    .ca-dp-occurrence-item:last-child { border-bottom: none; }
+    .ca-dp-occ-count {
+      margin-left: auto; font-family: 'Inter', sans-serif;
+      font-size: 12px; font-weight: 400; color: #64676a;
+    }
+    .ca-dp-occ-datetime {
+      font-family: 'Inter', sans-serif; font-size: 13px; font-weight: 500; color: #282c2f;
+    }
+    .ca-dp-occ-executor {
+      font-family: 'Inter', sans-serif; font-size: 12px; color: #64676a;
+    }
+    .ca-dp-footer {
+      display: flex; flex-direction: column; gap: 8px;
+      padding: 10px 16px 12px;
+      border-top: 1px solid #edeeee;
+      flex-shrink: 0; background: #fafafa;
+    }
+    .ca-dp-approval-radios {
+      display: flex; align-items: center; gap: 20px;
+    }
+    .ca-dp-radio-label {
+      display: flex; align-items: center; gap: 6px;
+      font-family: 'Inter', sans-serif; font-size: 14px;
+      color: #282c2f; cursor: pointer;
+    }
+    .ca-dp-radio-label input[type="radio"] {
+      width: 16px; height: 16px; cursor: pointer; accent-color: #1861f2;
+      flex-shrink: 0;
+    }
+    .ca-dp-footer-actions {
+      display: flex; align-items: center; justify-content: flex-end; gap: 8px;
+    }
 
     /* ======================================================
        SCHEDULE VIEW
@@ -719,7 +1495,15 @@ export interface OrderRow {
     .ca-exec-close:hover { color: #282c2f; }
   `
 })
-export class CareActions {
+export class CareActions implements OnChanges {
+  /** When true, renders without the outer card and title row (for use inside a host module-card) */
+  @Input() embedded = false;
+  /** When set, all tabs/tables/schedule filter to this single patient */
+  @Input() patientFilter?: { name: string; pid: string };
+
+  private ordersService = inject(OrdersService);
+  private modalService  = inject(NgbModal);
+
   activeTab = 'orders';
   showColumnConfig = false;
 
@@ -741,50 +1525,54 @@ export class CareActions {
   };
 
   togglePatientGroup(pid: string): void {
-    this.expandedPatients[pid] = !this.expandedPatients[pid];
+    this.expandedPatients[pid] = !(this.expandedPatients[pid] ?? true);
   }
 
-  schedPatients: SchedulePatient[] = [
-    { name: 'Anna Müller',    pid: '123455-9001', hasIfNeeded: true,  severity: 'critical' },
-    { name: 'Lars Hansen',    pid: '123456-9002', hasIfNeeded: false, severity: 'critical' },
-    { name: 'Annika Müller',  pid: '123457-9003', hasIfNeeded: true  },
-    { name: 'Matteo Bianchi', pid: '123458-9004', hasIfNeeded: false },
-    { name: 'Klara Svensson', pid: '123459-9005', hasIfNeeded: false },
-    { name: 'Clara Hoffmann', pid: '123460-9006', hasIfNeeded: false },
-  ];
+  ngOnChanges(): void {
+    if (this.patientFilter) {
+      // In single-patient mode: always use patient view on the schedule
+      this.schedView = 'patient';
+      this.selectedPatientPid = this.patientFilter.pid;
+      this.expandedPatients[this.patientFilter.pid] = true;
+    }
+  }
 
-  schedTasks: ScheduleTask[] = [
-    // Anna Müller (critical)
-    { id:'s1',  patient:'Anna Müller',    pid:'123455-9001', task:'Morning Medication',      source:'Order 213',    hour:7,  minute:0,  duration:20, status:'completed',     severity:'critical' },
-    { id:'s2',  patient:'Anna Müller',    pid:'123455-9001', task:'Blood Pressure Check',    source:'Care Plan',    hour:10, minute:0,  duration:15, status:'completed',     severity:'critical' },
-    { id:'s3',  patient:'Anna Müller',    pid:'123455-9001', task:'IV Antibiotics',          source:'Order 213',    hour:14, minute:0,  duration:30, status:'planned',       severity:'critical' },
-    { id:'s4',  patient:'Anna Müller',    pid:'123455-9001', task:'Evening Medication',      source:'Order 213',    hour:19, minute:0,  duration:20, status:'planned',       severity:'critical' },
-    { id:'s5',  patient:'Anna Müller',    pid:'123455-9001', task:'Pain Medication (PRN)',   source:'Order 215',    hour:0,  minute:0,  duration:15, status:'planned', severity:'critical', ifNeeded:true },
-    // Lars Hansen (critical)
-    { id:'s6',  patient:'Lars Hansen',    pid:'123456-9002', task:'Administer Injection',    source:'Order 214',    hour:8,  minute:0,  duration:15, status:'overdue',       severity:'critical' },
-    { id:'s7',  patient:'Lars Hansen',    pid:'123456-9002', task:'Wound Dressing',          source:'Nursing task', hour:12, minute:0,  duration:25, status:'not-performed', severity:'critical' },
-    { id:'s8',  patient:'Lars Hansen',    pid:'123456-9002', task:'Observation Round',       source:'Care Plan',    hour:16, minute:0,  duration:20, status:'planned',       severity:'critical' },
-    { id:'s9',  patient:'Lars Hansen',    pid:'123456-9002', task:'Night Medication',        source:'Order 214',    hour:21, minute:0,  duration:15, status:'planned',       severity:'critical' },
-    // Annika Müller
-    { id:'s10', patient:'Annika Müller',  pid:'123457-9003', task:'Morning Care',            source:'Nursing task', hour:7,  minute:30, duration:30, status:'completed' },
-    { id:'s11', patient:'Annika Müller',  pid:'123457-9003', task:'Physiotherapy',           source:'Order 217',    hour:11, minute:0,  duration:45, status:'completed' },
-    { id:'s12', patient:'Annika Müller',  pid:'123457-9003', task:'Afternoon Medication',    source:'Order 217',    hour:15, minute:0,  duration:20, status:'planned'   },
-    { id:'s13', patient:'Annika Müller',  pid:'123457-9003', task:'Anti-nausea (PRN)',       source:'Order 218',    hour:0,  minute:0,  duration:10, status:'planned', ifNeeded:true },
-    // Matteo Bianchi
-    { id:'s14', patient:'Matteo Bianchi', pid:'123458-9004', task:'Blood Test',              source:'Order 219',    hour:9,  minute:0,  duration:20, status:'completed' },
-    { id:'s15', patient:'Matteo Bianchi', pid:'123458-9004', task:'Doctor Round',            source:'Care Plan',    hour:11, minute:30, duration:30, status:'completed' },
-    { id:'s16', patient:'Matteo Bianchi', pid:'123458-9004', task:'IV Fluids',               source:'Order 219',    hour:14, minute:30, duration:60, status:'planned'   },
-    { id:'s17', patient:'Matteo Bianchi', pid:'123458-9004', task:'Evening Observation',     source:'Nursing task', hour:18, minute:0,  duration:20, status:'planned'   },
-    // Klara Svensson
-    { id:'s18', patient:'Klara Svensson', pid:'123459-9005', task:'Morning Round',           source:'Care Plan',    hour:8,  minute:30, duration:20, status:'completed' },
-    { id:'s19', patient:'Klara Svensson', pid:'123459-9005', task:'Discharge Prep',          source:'Order 220',    hour:13, minute:0,  duration:45, status:'planned'   },
-    { id:'s20', patient:'Klara Svensson', pid:'123459-9005', task:'Final Medication Check',  source:'Order 220',    hour:17, minute:0,  duration:15, status:'planned'   },
-    // Clara Hoffmann
-    { id:'s21', patient:'Clara Hoffmann', pid:'123460-9006', task:'Post-op Check',           source:'Order 221',    hour:6,  minute:30, duration:20, status:'completed' },
-    { id:'s22', patient:'Clara Hoffmann', pid:'123460-9006', task:'Pain Assessment',         source:'Nursing task', hour:10, minute:30, duration:15, status:'overdue'   },
-    { id:'s23', patient:'Clara Hoffmann', pid:'123460-9006', task:'Rehab Exercise',          source:'Order 221',    hour:14, minute:0,  duration:40, status:'planned'   },
-    { id:'s24', patient:'Clara Hoffmann', pid:'123460-9006', task:'Evening Observation',     source:'Care Plan',    hour:20, minute:0,  duration:20, status:'planned'   },
-  ];
+  // ── Filtered / display getters ────────────────────────────────────────────────
+  // Use 'Anna Müller' rows as the mock base for any single-patient view, remapping name/pid.
+
+  get orders():        OrderRow[]       { return this.ordersService.caOrders(); }
+  get taskRows():      TaskRow[]        { return this.ordersService.caTaskRows(); }
+  get schedPatients(): SchedulePatient[]{ return this.ordersService.caSchedPatients(); }
+  get schedTasks():    ScheduleTask[]   { return this.ordersService.caSchedTasks(); }
+
+  get displayOrders(): OrderRow[] {
+    if (!this.patientFilter) return this.orders;
+    return this.orders
+      .filter(o => o.patient === 'Anna Müller')
+      .map(o => ({ ...o, patient: this.patientFilter!.name, pid: this.patientFilter!.pid }));
+  }
+
+  get displayTaskRows(): TaskRow[] {
+    if (!this.patientFilter) return this.taskRows;
+    return this.taskRows
+      .filter(t => t.patient === 'Anna Müller')
+      .map(t => ({ ...t, patient: this.patientFilter!.name, pid: this.patientFilter!.pid }));
+  }
+
+  get displaySchedTasks(): ScheduleTask[] {
+    if (!this.patientFilter) return this.schedTasks;
+    return this.schedTasks
+      .filter(t => t.patient === 'Anna Müller')
+      .map(t => ({ ...t, patient: this.patientFilter!.name, pid: this.patientFilter!.pid }));
+  }
+
+  get displayVisibleSchedPatients(): SchedulePatient[] {
+    if (this.patientFilter) {
+      return [{ name: this.patientFilter.name, pid: this.patientFilter.pid, hasIfNeeded: true, severity: undefined }];
+    }
+    if (this.schedView === 'unit') return this.schedPatients;
+    return this.schedPatients.filter(p => p.pid === this.selectedPatientPid);
+  }
 
   get visibleSchedPatients(): SchedulePatient[] {
     if (this.schedView === 'unit') return this.schedPatients;
@@ -796,11 +1584,11 @@ export class CareActions {
   }
 
   getPatientSchedTasks(pid: string): ScheduleTask[] {
-    return this.schedTasks.filter(t => t.pid === pid && !t.ifNeeded);
+    return this.displaySchedTasks.filter(t => t.pid === pid && !t.ifNeeded);
   }
 
   getPatientIfNeededTasks(pid: string): ScheduleTask[] {
-    return this.schedTasks.filter(t => t.pid === pid && t.ifNeeded === true);
+    return this.displaySchedTasks.filter(t => t.pid === pid && t.ifNeeded === true);
   }
 
   taskLeft(task: ScheduleTask): number {
@@ -852,10 +1640,115 @@ export class CareActions {
   openExecPanel(task: ScheduleTask): void { this.activeSchedTask = { ...task }; }
   closeExecPanel(): void { this.activeSchedTask = null; }
 
+  // ── Order detail panel ────────────────────────────────────────────────────
+  selectedOrder:       OrderRow   | null = null;
+  selectedOrderDetail: OrderDetail | null = null;
+
+  // ── Task row detail panel ────────────────────────────────────────────────
+  selectedTaskRow:           TaskRow | null = null;
+  taskCommentSaved           = false;
+  expandedOccurrenceIdx:     number | null  = null;
+  savedOccurrenceCommentIdx: number | null  = null;
+
+  openTaskDetail(task: TaskRow): void {
+    this.selectedTaskRow           = task;
+    this.taskCommentSaved          = false;
+    this.expandedOccurrenceIdx     = null;
+    this.savedOccurrenceCommentIdx = null;
+  }
+
+  closeTaskDetail(): void {
+    this.selectedTaskRow           = null;
+    this.taskCommentSaved          = false;
+    this.expandedOccurrenceIdx     = null;
+    this.savedOccurrenceCommentIdx = null;
+  }
+
+  setTaskRowStatus(task: TaskRow, status: TaskRow['status']): void {
+    task.status           = status;
+    this.taskCommentSaved = false;
+  }
+
+  occurrenceRecordedCount(task: TaskRow): number {
+    return (task.occurrences ?? []).filter(o => o.status !== 'planned').length;
+  }
+
+  openOrderDetail(order: OrderRow): void {
+    this.selectedOrder       = order;
+    this.selectedOrderDetail = this.ordersService.getOrderDetail(order);
+    this.expandedTaskIdx     = null;
+    this.savedCommentTaskIdx = null;
+    this.actionsMenuOpen     = false;
+    this.cancelConfirmOpen   = false;
+  }
+
+  closeOrderDetail(): void {
+    this.selectedOrder       = null;
+    this.selectedOrderDetail = null;
+    this.expandedTaskIdx     = null;
+    this.savedCommentTaskIdx = null;
+    this.actionsMenuOpen     = false;
+    this.cancelConfirmOpen   = false;
+  }
+
+  actionsMenuOpen   = false;
+  cancelConfirmOpen = false;
+
+  openCancelConfirm(): void {
+    this.cancelConfirmOpen = true;
+  }
+
+  confirmCancelOrder(): void {
+    if (!this.selectedOrder) return;
+    this.ordersService.cancelOrder(this.selectedOrder.id);
+    this.cancelConfirmOpen = false;
+    this.closeOrderDetail();
+  }
+
+  openEditOrder(): void {
+    if (!this.selectedOrder || !this.selectedOrderDetail) return;
+    const ref = this.modalService.open(CreateOrderModal, {
+      size: 'xl',
+      scrollable: true,
+      centered: true,
+    });
+    const detail = this.selectedOrderDetail;
+    ref.componentInstance.editMode      = true;
+    ref.componentInstance.editingDetail = detail;
+    ref.componentInstance.patient = {
+      name: this.selectedOrder.patient,
+      pid:  this.selectedOrder.pid,
+    };
+    ref.closed.subscribe((result: CreatedOrder) => {
+      if (!this.selectedOrder) return;
+      this.ordersService.updateOrderDetail(this.selectedOrder.id, result, detail);
+      // Refresh the panel from the service
+      this.selectedOrderDetail = this.ordersService.getOrderDetail(this.selectedOrder);
+      this.expandedTaskIdx     = null;
+    });
+  }
+
+  expandedTaskIdx: number | null = null;
+
+  toggleTaskExpand(idx: number): void {
+    this.expandedTaskIdx = this.expandedTaskIdx === idx ? null : idx;
+  }
+
+  setDetailTaskStatus(task: import('../orders.service').OrderDetailTask, status: 'planned' | 'completed' | 'overdue' | 'not-performed' | 'deferred'): void {
+    task.status = status;
+    // Clear saved indicator when status changes
+    this.savedCommentTaskIdx = null;
+  }
+
+  savedCommentTaskIdx: number | null = null;
+
+  saveTaskComment(idx: number): void {
+    this.savedCommentTaskIdx = idx;
+  }
+
   markSchedTask(newStatus: 'completed' | 'not-performed' | 'overdue'): void {
     if (!this.activeSchedTask) return;
-    const t = this.schedTasks.find(x => x.id === this.activeSchedTask!.id);
-    if (t) t.status = newStatus;
+    this.ordersService.updateSchedTaskStatus(this.activeSchedTask.id, newStatus);
     this.closeExecPanel();
   }
 
@@ -867,15 +1760,6 @@ export class CareActions {
     this.activeTab = tab;
     this.showColumnConfig = false;
   }
-
-  taskRows: TaskRow[] = [
-    { assigned: '20.2.2024 11:35', patient: 'Anna Müller',    pid: '123455-9001', severity: 'critical', task: 'Prepare Medication',   source: 'order',   sourceLabel: 'Order 213',    execution: 'Every other day at 13:30', status: 'new',         unit: '2102Y', nurse: 'Sonja Weber',    assignedBy: 'Dr. Erik Lund'    },
-    { assigned: '20.2.2024 11:35', patient: 'Anna Müller',    pid: '123455-9001', severity: 'critical', task: 'Give Medication',       source: 'plan',    sourceLabel: 'Care Plan',    execution: 'Every other day at 13:30', status: 'new',         unit: '2102Y', nurse: 'Sonja Weber',    assignedBy: 'Dr. Erik Lund'    },
-    { assigned: '21.2.2024 09:00', patient: 'Markus Schmidt', pid: '123456-9002', severity: 'critical', task: 'Administer Injection',  source: 'nursing', sourceLabel: 'Nursing task', execution: 'Daily at 10:00',           status: 'pending',     unit: '2103Y', nurse: 'Julia Fischer',  assignedBy: 'Dr. Anna Becker'  },
-    { assigned: '20.2.2024 11:35', patient: 'Anna Müller',    pid: '123455-9001',                       task: 'Prepare Medication',   source: 'nursing', sourceLabel: 'Nursing task', execution: 'Every other day at 13:30', status: 'in-progress', unit: '2102Y', nurse: 'Sonja Weber',    assignedBy: 'Dr. Erik Lund'    },
-    { assigned: '23.2.2024 14:30', patient: 'Felix Bauer',    pid: '123458-9004',                       task: 'Change Dressings',     source: 'nursing', sourceLabel: 'Nursing task', execution: 'Every four hours',         status: 'in-progress', unit: '2105Y', nurse: 'Miriam Hoffmann',assignedBy: 'Dr. Lisa Krug'    },
-    { assigned: '22.2.2024 08:15', patient: 'Laura Klein',    pid: '123457-9003',                       task: 'Monitor Vital Signs',  source: 'nursing', sourceLabel: 'Nursing task', execution: 'Every four hours',         status: 'in-progress', unit: '2104Y', nurse: 'Peter Schneider',assignedBy: 'Dr. Hans Meyer'   },
-  ];
 
   columnDefs = [
     { key: 'created',    label: 'Created date' },
@@ -907,31 +1791,11 @@ export class CareActions {
     this.visibleColumns[key] = !this.visibleColumns[key];
   }
 
-  orders: OrderRow[] = [
-    { created: '20.2.2024 11:35', patient: 'Anna Müller',    pid: '123455-9001', severity: 'critical', orderType: 'Ward order',     orderName: 'Post-op monitoring',        status: 'new',         tasks: '0/2',  deadline: '28.2.2024', unit: '2102Y', assignedTo: 'Dr. Sonja Weber',           createdBy: 'Dr. Erik Lund'        },
-    { created: '20.2.2024 11:35', patient: 'Lars Hansen',    pid: '123455-9001', severity: 'critical', orderType: 'Referral order', orderName: 'Cardiology referral',       status: 'in-progress', tasks: '2/4',  deadline: '01.3.2024', unit: '2102Y', assignedTo: 'Jonas Berg',                createdBy: 'Nurse Maria Nilsson'  },
-    { created: '20.2.2024 11:35', patient: 'Emilia Rossi',   pid: '123455-9001',                       orderType: 'Phone order',    orderName: 'Blood work',                status: 'new',         tasks: '0/1',  deadline: '02.3.2024', unit: '3101Y', assignedTo: 'Karin Virtanen',            createdBy: 'Dr. Lukas Schneider'  },
-    { created: '20.2.2024 11:35', patient: 'Annika Müller',  pid: '123455-9001',                       orderType: 'Ward order',     orderName: 'Rehabilitation plan',       status: 'in-progress', tasks: '2/5',  deadline: '05.3.2024', unit: '2102Y', assignedTo: 'Kingston-Kupiainen Maria', createdBy: 'Dr. Petra Novak'      },
-    { created: '20.2.2024 11:35', patient: 'Lea Fischer',    pid: '123455-9001',                       orderType: 'Referral order', orderName: 'Orthopedic follow-up',      status: 'in-progress', tasks: '1/2',  deadline: '03.3.2024', unit: '4203B', assignedTo: 'Dr. Markus Keller',         createdBy: 'Nurse Hanna Koskinen' },
-    { created: '20.2.2024 11:35', patient: 'Mikkel Jensen',  pid: '123455-9001',                       orderType: 'Ward order',     orderName: 'Wound care protocol',       status: 'in-progress', tasks: '2/5',  deadline: '04.3.2024', unit: '3101Y', assignedTo: 'Daniel Sørensen',           createdBy: 'Dr. Elena Petrova'    },
-    { created: '20.2.2024 11:35', patient: 'Sonja Lindberg', pid: '123455-9001',                       orderType: 'Phone order',    orderName: 'Medication review',         status: 'new',         tasks: '0/3',  deadline: '06.3.2024', unit: '1104A', assignedTo: 'Dr. Anne Weber',             createdBy: 'Dr. Thomas Bauer'     },
-    { created: '20.2.2024 11:35', patient: 'Matteo Bianchi', pid: '123455-9001',                       orderType: 'Referral order', orderName: 'Neurology referral',        status: 'in-progress', tasks: '4/6',  deadline: '07.3.2024', unit: '2102Y', assignedTo: 'Mika Laine',                createdBy: 'Nurse Ingrid Dahl'    },
-    { created: '20.2.2024 11:35', patient: 'Nora Johansson', pid: '123455-9001',                       orderType: 'Ward order',     orderName: 'Discharge planning',        status: 'new',         tasks: '0/2',  deadline: '08.3.2024', unit: '4203B', assignedTo: 'Laura Nieminen',            createdBy: 'Dr. Karl Hoffmann'    },
-    { created: '20.2.2024 11:35', patient: 'Daniel Schmidt', pid: '123455-9001',                       orderType: 'Ward order',     orderName: 'Pain management plan',      status: 'in-progress', tasks: '1/4',  deadline: '09.3.2024', unit: '3101Y', assignedTo: 'Sanne Lindholm',            createdBy: 'Dr. Eva Lundqvist'    },
-    { created: '20.2.2024 11:35', patient: 'Klara Svensson', pid: '123455-9001',                       orderType: 'Phone order',    orderName: 'Post-discharge check',      status: 'completed',   tasks: '2/2',  deadline: '10.3.2024', unit: '2102Y', assignedTo: 'Jonas Aaltonen',            createdBy: 'Nurse Lena Weber'     },
-    { created: '20.2.2024 11:35', patient: 'Oliver Wagner',  pid: '123455-9001',                       orderType: 'Ward order',     orderName: 'Fluid balance monitoring',  status: 'in-progress', tasks: '2/3',  deadline: '11.3.2024', unit: '1104A', assignedTo: 'Dr. Daniel Novak',          createdBy: 'Dr. Antti Korhonen'   },
-    { created: '20.2.2024 11:35', patient: 'Elisa Conti',    pid: '123455-9001',                       orderType: 'Referral order', orderName: 'Physiotherapy referral',    status: 'in-progress', tasks: '1/2',  deadline: '12.3.2024', unit: '4203B', assignedTo: 'Anna Bergström',            createdBy: 'Dr. Martin Keller'    },
-    { created: '20.2.2024 11:35', patient: 'Hendrik Olsen',  pid: '123455-9001',                       orderType: 'Ward order',     orderName: 'Vital signs protocol',      status: 'pending',     tasks: '1/5',  deadline: '13.3.2024', unit: '2102Y', assignedTo: 'Erik Schneider',            createdBy: 'Nurse Sara Niemi'     },
-    { created: '20.2.2024 11:35', patient: 'Mia Becker',     pid: '123455-9001',                       orderType: 'Phone order',    orderName: 'Lab results follow-up',     status: 'cancelled',   tasks: '2/5',  deadline: '14.3.2024', unit: '3101Y', assignedTo: 'Stefan Meier',              createdBy: 'Dr. Lukas Bergmann'   },
-    { created: '20.2.2024 11:35', patient: 'Tobias Eriksen', pid: '123455-9001',                       orderType: 'Referral order', orderName: 'Endocrinology referral',    status: 'completed',   tasks: '2/2',  deadline: '15.3.2024', unit: '1104A', assignedTo: 'Petra Lind',                createdBy: 'Dr. Hanna Weber'      },
-    { created: '20.2.2024 11:35', patient: 'Clara Hoffmann', pid: '123455-9001',                       orderType: 'Ward order',     orderName: 'Nutrition assessment',      status: 'completed',   tasks: '3/3',  deadline: '16.3.2024', unit: '2102Y', assignedTo: 'Elena Virtanen',            createdBy: 'Nurse Elin Saarinen'  },
-    { created: '20.2.2024 11:35', patient: 'Laura Petersen', pid: '123455-9001',                       orderType: 'Phone order',    orderName: 'GP handover summary',       status: 'completed',   tasks: '1/1',  deadline: '17.3.2024', unit: '3101Y', assignedTo: 'Anna Novak',                createdBy: 'Dr. Matteo Ricci'     },
-  ];
-
   statusBadgeClass(status: string): string {
     const map: Record<string, string> = {
       'new': 'ca-badge-new', 'in-progress': 'ca-badge-inprogress',
       'completed': 'ca-badge-completed', 'pending': 'ca-badge-pending', 'cancelled': 'ca-badge-cancelled',
+      'not-performed': 'ca-badge-cancelled', 'deferred': 'ca-badge-pending',
     };
     return map[status] ?? '';
   }
@@ -940,6 +1804,7 @@ export class CareActions {
     const map: Record<string, string> = {
       'new': 'New', 'in-progress': 'In progress', 'completed': 'Completed',
       'pending': 'Pending', 'cancelled': 'Cancelled',
+      'not-performed': 'Not performed', 'deferred': 'Deferred',
     };
     return map[status] ?? status;
   }

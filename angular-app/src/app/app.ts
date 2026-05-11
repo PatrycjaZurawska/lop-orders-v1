@@ -10,12 +10,13 @@ import { SideNav } from './side-nav/side-nav';
 import { Dashboard } from './dashboard/dashboard';
 import { CareActions } from './care-actions/care-actions';
 import { PatientContext } from './patient-context/patient-context';
+import { SpineToastsContainer } from '@spine/web-theme';
 import type { Patient } from './recent-patients/recent-patients';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [AppHeader, SideNav, Dashboard, CareActions, PatientContext],
+  imports: [AppHeader, SideNav, Dashboard, CareActions, PatientContext, SpineToastsContainer],
   template: `
     <div class="app-shell">
       <app-app-header />
@@ -37,6 +38,7 @@ import type { Patient } from './recent-patients/recent-patients';
           <app-care-actions />
         }
       </div>
+      <spine-toasts-container />
     </div>
   `,
   styles: `

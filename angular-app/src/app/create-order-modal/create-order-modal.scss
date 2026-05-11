@@ -1,0 +1,1060 @@
+/* ── Layout-only styles — no visual overrides of Spine/Bootstrap theme ── */
+
+/* Task table: border container */
+.com-task-table {
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--bs-border-radius);
+  overflow: hidden;
+}
+
+/* Shared grid for header and task rows: chevron | name | assignee | schedule | billing | del */
+.com-task-head,
+.com-task-row {
+  display: grid;
+  grid-template-columns: 20px 1fr 108px 108px 108px 32px;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 10px;
+}
+
+.com-task-head {
+  background: var(--container-bg-1);
+}
+
+.com-th {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--bs-secondary-color);
+}
+
+.com-th-badge {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--bs-secondary-color);
+}
+
+.com-th-del {
+  width: 32px;
+  flex-shrink: 0;
+}
+
+/* Empty state */
+.com-empty {
+  padding: 16px;
+  text-align: center;
+  font-size: 14px;
+}
+
+/* Task row: inherits grid from .com-task-head/.com-task-row shared rule above */
+.com-task-row {
+  padding: 7px 10px;
+  cursor: pointer;
+  border-top: 1px solid var(--bs-border-color);
+  transition: background 0.1s;
+  &:hover { background: var(--container-bg-1); }
+}
+
+.com-task-row-expanded {
+  background-color: var(--bs-primary-bg-subtle) !important;
+}
+
+.com-task-chevron {
+  flex-shrink: 0;
+  width: 16px;
+}
+
+.com-task-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fontsize_XSS);
+  font-family: var(--OpenSans);
+  color: var(--text-primary);
+}
+
+/* ── Task badges ──────────────────────────────────────────────────────────── */
+
+.com-tbadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  font-family: var(--OpenSans);
+  border-radius: var(--borderradius_one);
+  padding: 2px 7px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 108px;
+  line-height: 1.4;
+}
+
+/* Inherited: muted gray style */
+.com-tbadge-inh {
+  color: var(--text-secondary);
+  background: var(--container-bg-1);
+  border: 1px solid var(--light-border);
+}
+
+/* Overridden: prominent blue style */
+.com-tbadge-ovr {
+  color: #1861f2;
+  background: color-mix(in srgb, #1861f2 10%, white);
+  border: 1px solid color-mix(in srgb, #1861f2 30%, white);
+  font-weight: var(--fontweight_medium);
+}
+
+/* Billing: auto-suggested (amber) */
+.com-tbadge-bill-auto {
+  color: #92400e;
+  background: #fef3c7;
+  border: 1px solid #fde68a;
+}
+
+/* Billing: confirmed (green) */
+.com-tbadge-bill-confirmed {
+  color: #065f46;
+  background: #d1fae5;
+  border: 1px solid #6ee7b7;
+}
+
+/* Billing: not coded (empty/italic) */
+.com-tbadge-bill-empty {
+  color: var(--text-secondary);
+  background: transparent;
+  border: 1px dashed var(--light-border);
+  font-style: italic;
+}
+
+/* "inh." marker inside badge */
+.com-inh-mark {
+  font-style: normal;
+  font-size: 10px;
+  opacity: 0.7;
+  margin-left: 1px;
+}
+
+/* Remove Bootstrap's default button border and background from urgency chips */
+.com-urgency-chips button,
+.com-urgency-chips button:hover,
+.com-urgency-chips button:focus,
+.com-urgency-chips button:active {
+  border: none !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+}
+
+.com-task-del {
+  flex-shrink: 0;
+  width: 32px;
+}
+
+/* ── 4-column task expand panel ──────────────────────────────────────────── */
+
+.com-task-expand {
+  border-top: 1px solid var(--bs-border-color);
+  padding: 14px 16px;
+  background: var(--container-bg-1);
+}
+
+.com-task-expand-grid {
+  display: grid;
+  grid-template-columns: 2fr 1.5fr 1.5fr 2fr;
+  gap: 16px;
+  align-items: start;
+}
+
+.com-expand-col {
+  min-width: 0;
+}
+
+.com-expand-col-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  gap: 6px;
+}
+
+/* "Using order default" italic label */
+.com-inh-status {
+  font-size: 11px;
+  font-family: var(--OpenSans);
+  color: var(--text-secondary);
+  font-style: italic;
+  flex-shrink: 0;
+}
+
+/* Inherited value preview box */
+.com-inh-ctx {
+  font-size: 12px;
+  font-family: var(--OpenSans);
+  color: var(--text-secondary);
+  background: var(--container-bg-0);
+  border: 1px solid var(--light-border);
+  border-radius: var(--borderradius_half);
+  padding: 4px 8px;
+  margin-bottom: 8px;
+}
+
+/* Reset link */
+.com-reset-link {
+  background: none;
+  border: none;
+  font-size: 11px;
+  font-family: var(--OpenSans);
+  color: #1861f2;
+  cursor: pointer;
+  padding: 0;
+  text-decoration: underline;
+  flex-shrink: 0;
+  &:hover { opacity: 0.8; }
+}
+
+.com-expand-textarea {
+  resize: vertical;
+  min-height: 80px;
+  font-size: 13px;
+  font-family: var(--OpenSans);
+}
+
+/* Field that shows inherited value — lighter background */
+.com-field-inherited {
+  background: var(--container-bg-0) !important;
+  color: var(--text-secondary) !important;
+  border-style: dashed !important;
+}
+
+/* ── Billing column UI ────────────────────────────────────────────────────── */
+
+.com-bill-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  font-family: var(--OpenSans);
+  font-weight: var(--fontweight_medium);
+  padding: 2px 8px;
+  border-radius: var(--borderradius_one);
+  border: 1px solid transparent;
+}
+
+.com-bill-chip-auto {
+  color: #92400e;
+  background: #fef3c7;
+  border-color: #fde68a;
+}
+
+.com-bill-chip-confirmed {
+  color: #065f46;
+  background: #d1fae5;
+  border-color: #6ee7b7;
+}
+
+.com-bill-unconfirmed-mark {
+  font-style: normal;
+  font-size: 11px;
+  opacity: 0.8;
+}
+
+.com-bill-clear {
+  background: none;
+  border: none;
+  padding: 0 4px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  line-height: 1;
+  &:hover { color: var(--bs-danger); }
+}
+
+.com-bill-results {
+  border: 1px solid var(--light-border);
+  border-radius: var(--borderradius_half);
+  overflow: hidden;
+  max-height: 140px;
+  overflow-y: auto;
+}
+
+.com-bill-result {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 8px;
+  background: none;
+  border: none;
+  border-bottom: 1px solid var(--container-bg-2);
+  text-align: left;
+  cursor: pointer;
+  font-size: 12px;
+  font-family: var(--OpenSans);
+  &:last-child { border-bottom: none; }
+  &:hover { background: color-mix(in srgb, #1861f2 8%, white); }
+}
+
+.com-bill-result-code {
+  font-weight: var(--fontweight_medium);
+  color: var(--text-primary);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.com-bill-result-label {
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+
+.com-bill-result-dur {
+  color: var(--text-secondary);
+  font-size: 11px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.com-bill-noresults {
+  padding: 8px;
+  font-size: 12px;
+  font-family: var(--OpenSans);
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+/* ── Catalogue suggestions list ──────────────────────────────────────────── */
+
+.com-catalogue-list {
+  border-top: 1px solid var(--light-border);
+  background: var(--container-bg-0);
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.com-cat-hint {
+  padding: 5px 12px 3px;
+  font-size: 11px;
+  font-weight: 600;
+  font-family: var(--OpenSans);
+  color: var(--text-secondary);
+  background: var(--container-bg-1);
+  border-bottom: 1px solid var(--light-border);
+  letter-spacing: 0.02em;
+}
+
+.com-cat-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 7px 12px;
+  background: none;
+  border: none;
+  border-bottom: 1px solid var(--container-bg-2);
+  text-align: left;
+  cursor: pointer;
+  &:last-child { border-bottom: none; }
+  &:hover { background: color-mix(in srgb, #1861f2 8%, white); }
+}
+
+.com-cat-item-name {
+  font-size: var(--fontsize_XSS);
+  font-family: var(--OpenSans);
+  color: var(--text-primary);
+  font-weight: var(--fontweight_medium);
+}
+
+.com-cat-item-sub {
+  font-size: 12px;
+  font-family: var(--OpenSans);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+/* Frequency pills: flex-wrap layout */
+.com-freq-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Quick picks: flex-wrap layout */
+.com-quick-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Task add row */
+.com-task-add-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--bs-border-color);
+}
+
+.com-task-input {
+  flex: 1;
+  border: none;
+  background: transparent;
+  outline: none;
+  font-size: 14px;
+  color: var(--bs-body-color);
+}
+
+.com-task-input::placeholder {
+  color: var(--bs-secondary-color);
+}
+
+/* Locked tasks (edit mode) */
+.com-locked-tasks-header {
+  display: flex; align-items: center; gap: 6px;
+  padding: 8px 10px 6px;
+  border-top: 1px solid var(--bs-border-color);
+  font-size: 12px; font-weight: 600; color: #64676a;
+  background: #f8f9fa;
+}
+.com-locked-task-row {
+  display: flex; align-items: center; gap: 8px;
+  padding: 7px 10px;
+  background: #f8f9fa;
+  border-top: 1px solid var(--bs-border-color);
+  opacity: 0.75;
+}
+.com-locked-task-name {
+  flex: 1; font-size: 13px; color: #282c2f;
+}
+.com-locked-task-badge {
+  font-size: 11px; font-weight: 500; color: #64676a;
+  background: #edeeee; border-radius: 10px; padding: 1px 8px;
+  text-transform: capitalize; white-space: nowrap;
+}
+
+.com-enter-hint {
+  flex-shrink: 0;
+  font-size: 12px;
+}
+
+/* 2-column row for Type + Order Name */
+.com-row-2col {
+  display: flex;
+  gap: 12px;
+  align-items: flex-end;
+}
+
+.com-field {
+  display: flex;
+  flex-direction: column;
+}
+
+.com-type-select {
+  max-width: 140px;
+}
+
+/* Labels — Figma: Inter Medium 16px, color #282c2f */
+.com-label-sm {
+  font-size: var(--fontsize_S);
+  font-weight: var(--fontweight_medium);
+  font-family: var(--OpenSans);
+  line-height: var(--lineHeight_M);
+  color: var(--text-primary);
+  display: inline-block;
+}
+
+.com-label-required::after {
+  content: ' *';
+  color: var(--bs-danger);
+}
+
+.com-editor-label {
+  font-size: var(--fontsize_XSS);
+  font-weight: var(--fontweight_medium);
+  font-family: var(--OpenSans);
+  color: var(--text-primary);
+}
+
+.com-hint-sm {
+  font-size: var(--fontsize_XSS);
+  font-family: var(--OpenSans);
+  color: var(--text-secondary);
+}
+
+/* Schedule preview bar — layout only, visual via Bootstrap border */
+.com-preview-bar {
+  position: relative;
+  height: 28px;
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--bs-border-radius-sm);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+}
+
+.com-preview-hour {
+  position: absolute;
+  font-size: 10px;
+  color: var(--bs-secondary-color);
+}
+
+/* Position hours evenly: 0=0%, 4=16.7%, 8=33.3%, 12=50%, 16=66.7%, 20=83.3% */
+.com-preview-hour:nth-child(1) { left: 0%; }
+.com-preview-hour:nth-child(2) { left: 16.7%; }
+.com-preview-hour:nth-child(3) { left: 33.3%; }
+.com-preview-hour:nth-child(4) { left: 50%; }
+.com-preview-hour:nth-child(5) { left: 66.7%; }
+.com-preview-hour:nth-child(6) { left: 83.3%; }
+
+.com-preview-dot {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--bs-primary);
+  transform: translateX(-50%);
+  top: 50%;
+  margin-top: -4px;
+}
+
+/* Time input sizing */
+.com-time-input {
+  max-width: 110px;
+}
+
+/* Duration inputs */
+.com-dur-input {
+  max-width: 72px;
+}
+
+.com-dur-unit {
+  max-width: 130px;
+}
+
+/* Responsible section card — compact */
+.com-responsible-card {
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--bs-border-radius);
+}
+
+/* Inline label — doesn't push the row taller */
+.com-resp-label {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Picker constraint — grows but doesn't dominate the row */
+.com-resp-picker {
+  min-width: 180px;
+  max-width: 280px;
+  flex: 1;
+}
+
+/* Secondary "specific person" label */
+.com-resp-sub-label {
+  font-size: var(--fontsize_XSS);
+  font-family: var(--OpenSans);
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+/* ── Default schedule simple row ─────────────────────────────────────────── */
+
+.com-sched-select { max-width: 150px; }
+
+.com-sched-time { width: 120px !important; }
+
+.com-sched-row { flex-wrap: nowrap; }
+
+/* Summary text (when advanced configured) */
+.com-adv-summary-text {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fontsize_XSS);
+  color: var(--text-primary);
+  font-family: var(--OpenSans);
+  flex-shrink: 0;
+}
+
+/* "Advanced..." / "Edit advanced" link */
+.com-adv-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: var(--fontsize_XSS);
+  font-family: var(--OpenSans);
+  color: #1861f2;
+  text-decoration: underline;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  &:hover { opacity: 0.8; }
+}
+
+/* ── Advanced schedule panel (full-width) ────────────────────────────────── */
+
+.com-advanced-sched {
+  border: 1px solid var(--light-border);
+  border-radius: var(--borderradius_one-and-half);
+  padding: 16px 20px;
+  background: var(--container-bg-0);
+}
+
+/* Small section labels (Frequency, Start date, Active days, etc.) */
+.com-adv-section-label {
+  font-size: var(--fontsize_XS);
+  font-weight: var(--fontweight_semibold);
+  letter-spacing: 0.01em;
+  color: var(--text-secondary);
+  font-family: var(--OpenSans);
+  display: block;
+}
+
+/* Panel header row */
+.com-adv-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.com-adv-close {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: var(--fontsize_XSS);
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-family: var(--OpenSans);
+  &:hover { color: var(--text-primary); }
+}
+
+/* ── Frequency chips ─────────────────────────────────────────────────────── */
+
+.com-freq-chips-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.com-fchip {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 14px;
+  border-radius: var(--borderradius_two-and-half);
+  border: 1px solid var(--light-border);
+  background: var(--container-bg-0);
+  font-size: var(--fontsize_XSS);
+  font-family: var(--OpenSans);
+  font-weight: var(--fontweight_regular);
+  color: var(--text-primary);
+  cursor: pointer;
+  line-height: var(--lineHeight_SM);
+  transition: background 0.1s, color 0.1s, border-color 0.1s;
+  &:hover:not(.com-fchip-on) { background: var(--gray50); }
+}
+
+.com-fchip-on {
+  background: #1861f2;
+  border-color: #1861f2;
+  color: var(--white);
+  font-weight: var(--fontweight_semibold);
+}
+
+.com-freq-sep {
+  width: 1px;
+  height: 24px;
+  background: var(--light-border);
+  flex-shrink: 0;
+  align-self: center;
+}
+
+/* ── Time bubble pill ────────────────────────────────────────────────────── */
+
+.com-bubble-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  background: #1861f2;
+  border-radius: var(--borderradius_two-and-half);
+  padding: 6px 18px;
+  flex-wrap: wrap;
+}
+
+.com-bubble-wrapper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.com-bubble-remove {
+  background: none;
+  border: none;
+  padding: 0;
+  width: 16px;
+  height: 16px;
+  line-height: 16px;
+  text-align: center;
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.7);
+  cursor: pointer;
+  border-radius: 50%;
+  flex-shrink: 0;
+  &:hover { color: var(--white); background: rgba(0,0,0,0.2); }
+}
+
+.com-bubble-time {
+  font-size: var(--fontsize_XSS);
+  font-weight: var(--fontweight_bold);
+  font-family: var(--OpenSans);
+  color: var(--white);
+  cursor: pointer;
+  white-space: nowrap;
+  &:hover { text-decoration: underline; }
+}
+
+.com-bubble-edit {
+  width: 110px !important;
+  height: 32px !important;
+  font-size: var(--fontsize_XSS);
+  font-family: var(--OpenSans);
+  padding: 4px 8px;
+}
+
+/* ── Start / End 3-column layout ─────────────────────────────────────────── */
+
+.com-adv-three-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr 2fr;
+  gap: 16px;
+  align-items: start;
+}
+
+/* keep 2-col fallback for Once (only 2 cells rendered) */
+.com-adv-two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+.com-adv-hint {
+  font-size: var(--fontsize_XS);
+  font-family: var(--OpenSans);
+  color: var(--text-secondary);
+  line-height: var(--lineHeight_M);
+}
+
+.com-adv-hint-warn { color: var(--signal-danger); }
+
+.com-dur-dash {
+  width: 48px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--fontsize_SSM);
+  color: var(--gray600);
+  border: 1px solid var(--gray600);
+  border-radius: var(--borderradius_threequarter);
+  flex-shrink: 0;
+}
+
+/* Small number inputs */
+.com-adv-num-input {
+  width: 72px !important;
+  text-align: center;
+  padding-inline: 8px;
+}
+
+/* Custom interval unit select */
+.com-custom-unit-select { max-width: 120px; }
+
+/* Custom interval block */
+.com-custom-interval {
+  background: var(--container-bg-1);
+  border: 1px solid var(--light-border);
+  border-radius: var(--borderradius_one);
+  padding: 12px 14px;
+}
+
+/* ── Schedule preview timeline ───────────────────────────────────────────── */
+
+.com-preview-section {
+  border: 1px solid var(--light-border);
+  border-radius: var(--borderradius_threequarter);
+  padding: 10px 12px;
+  background: var(--container-bg-1);
+}
+
+.com-preview-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.com-preview-day-labels {
+  display: flex;
+  gap: 8px;
+  font-size: var(--fontsize_XS);
+  color: var(--text-secondary);
+  font-family: var(--OpenSans);
+}
+
+.com-preview-sep { color: var(--light-border); }
+
+.com-tl-hours {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 2px;
+  margin-bottom: 3px;
+}
+
+.com-tl-hour {
+  font-size: 10px;
+  color: var(--gray600);
+  font-family: var(--OpenSans);
+  width: 16.67%;
+  text-align: left;
+}
+
+.com-tl-strip {
+  display: flex;
+  height: 36px;
+  border: 1px solid var(--light-border);
+  border-radius: var(--borderradius_half);
+  overflow: hidden;
+}
+
+.com-tl-half {
+  position: relative;
+  flex: 1;
+  height: 100%;
+  background: var(--container-bg-0);
+}
+
+.com-tl-tomorrow { border-left: 1px solid var(--light-border); }
+
+.com-tl-dot {
+  position: absolute;
+  top: 50%;
+  transform: translateX(-50%) translateY(-50%);
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #1861f2;
+}
+
+/* ── Active days collapsible ─────────────────────────────────────────────── */
+
+.com-active-days {
+  border-top: 1px solid var(--light-border);
+  padding-top: 10px;
+  margin-top: 4px;
+}
+
+.com-days-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  background: none;
+  border: none;
+  padding: 4px 0;
+  cursor: pointer;
+  font-family: var(--OpenSans);
+  &:hover .com-days-summary-text { color: #1861f2; }
+}
+
+.com-days-summary-text {
+  font-size: var(--fontsize_XSS);
+  color: var(--text-primary);
+  font-family: var(--OpenSans);
+}
+
+.com-days-body {
+  padding-top: 4px;
+  .form-check-label {
+    font-size: var(--fontsize_XSS);
+    font-family: var(--OpenSans);
+    color: var(--text-primary);
+  }
+}
+
+.com-day-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 14px;
+  border-radius: var(--borderradius_two);
+  border: 1px solid var(--light-border);
+  background: var(--container-bg-0);
+  font-size: var(--fontsize_XSS);
+  font-family: var(--OpenSans);
+  color: var(--text-primary);
+  cursor: pointer;
+  line-height: var(--lineHeight_SM);
+  &:hover:not(.com-day-btn-on) { background: var(--gray50); }
+}
+
+.com-day-btn-on {
+  background: #1861f2;
+  border-color: #1861f2;
+  color: var(--white);
+  font-weight: var(--fontweight_semibold);
+}
+
+/* Description textarea: fill available height */
+.com-desc-textarea {
+  min-height: 100px;
+  resize: vertical;
+}
+
+/* ng-select: sized by context; picker variant fills available row space */
+.com-ng-select {
+  min-width: 160px;
+}
+
+.com-ng-select.com-resp-picker {
+  min-width: 180px;
+  max-width: 300px;
+  flex: 1 1 180px;
+}
+
+/* On behalf of: inline compact select in footer */
+.com-on-behalf {
+  min-width: 180px;
+}
+
+.com-on-behalf-select {
+  min-width: 180px;
+}
+
+/* Header text layout */
+.com-header-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* Optional label suffix: lowercase, lighter weight */
+.com-optional {
+  font-weight: var(--fontweight_regular);
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: var(--fontsize_XSS);
+  color: var(--text-secondary);
+}
+
+/* Creator avatar: visual is intentionally custom (initials badge) */
+/* ASSUMPTION: RJ initials avatar is a small decorative element with no Spine equivalent. */
+.com-creator-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--bs-primary);
+  color: var(--bs-white);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+/* ── Figma DS token alignment ──────────────────────────────────────────────────
+   Node 124:262800 — Inter Medium 18px header, px-24 body, 32px inputs,
+   border #86888b, border-radius 6px, 16px labels.
+   These override Bootstrap defaults within the component scope.
+   ─────────────────────────────────────────────────────────────────────────── */
+
+/* Modal header: min-height 64px, 24px top+sides, no bottom padding (body provides the gap below) */
+.modal-header {
+  min-height: 64px;
+  padding: 24px 24px 0 24px;
+  align-items: center;
+}
+
+.modal-title {
+  font-size: 18px;
+  font-weight: 500;
+  font-family: 'Inter', sans-serif;
+  line-height: 28px;
+  color: #282c2f;
+}
+
+/* Modal body: 24px all-around padding */
+.modal-body {
+  padding: 24px;
+}
+
+/* Modal footer: px-24 */
+.modal-footer {
+  padding: 12px 24px;
+}
+
+/* Form labels (Bootstrap .form-label): Inter Medium 16px */
+.form-label {
+  font-size: 16px;
+  font-weight: 500;
+  font-family: 'Inter', sans-serif;
+  line-height: 24px;
+  color: #282c2f;
+  margin-bottom: 4px;
+}
+
+/* All text inputs & controls: h-32, border #86888b, radius 6px, font 16px */
+.form-control,
+.form-control-sm {
+  height: 32px;
+  min-height: auto;
+  box-sizing: border-box;
+  border: 1px solid #86888b;
+  border-radius: 6px;
+  font-size: 16px;
+  font-family: 'Inter', sans-serif;
+  padding: 3px 8px;
+  line-height: 24px;
+  color: #282c2f;
+
+  &::placeholder {
+    color: #a9aaac;
+    font-size: 16px;
+  }
+
+  &:focus {
+    border-color: #1861f2;
+    box-shadow: 0 0 0 2px rgba(24, 97, 242, 0.15);
+  }
+}
+
+/* Textarea: auto height, no 32px constraint */
+textarea.form-control,
+textarea.form-control-sm {
+  height: auto;
+  min-height: 80px;
+  resize: vertical;
+}
+
+/* Selects: same h-32, border, radius, font */
+.form-select,
+.form-select-sm {
+  height: 32px;
+  min-height: auto;
+  box-sizing: border-box;
+  border: 1px solid #86888b;
+  border-radius: 6px;
+  font-size: 16px;
+  font-family: 'Inter', sans-serif;
+  padding-block: 3px;
+  padding-inline-start: 8px;
+  color: #282c2f;
+
+  &:focus {
+    border-color: #1861f2;
+    box-shadow: 0 0 0 2px rgba(24, 97, 242, 0.15);
+  }
+}
