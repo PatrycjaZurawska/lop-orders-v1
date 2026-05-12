@@ -17,38 +17,39 @@ import { CreateOrderModal } from '../create-order-modal/create-order-modal';
 import type { CreatedOrder } from '../create-order-modal/create-order-modal';
 import { OrdersService } from '../orders.service';
 
-// ── Fresh Figma asset URLs — fetched 7 May 2026 (expire after 7 days) ─────────
+// ── Figma asset URLs — refreshed 12 May 2026 (expire ~19 May 2026) ──────────────
 // Banner
-// ── Asset URLs refreshed 7 May 2026 (expire 14 May 2026) ───────────────────────
-const IMG_ARROW_RIGHT      = 'https://www.figma.com/api/mcp/asset/0a3f4fb6-052b-46ca-a07e-62e6e1519f07'; // imgIconPaths10 — Arrow small right
-const IMG_PATIENT_ICON     = 'https://www.figma.com/api/mcp/asset/c8f8feeb-f797-4450-8fbc-66835c673a24'; // imgDsPatientIcon — patient avatar
-const IMG_WARNING_DIAMOND  = 'https://www.figma.com/api/mcp/asset/2560b7dd-7fb7-4fe5-832f-90c600daa8f4'; // imgVector — DS_Status-Badge diamond
-const IMG_WARNING_EXCLAIM  = 'https://www.figma.com/api/mcp/asset/6bf3c19e-72be-4789-a439-d1bb89439009'; // imgUnion3896 — exclamation
-const IMG_OVERFLOW         = 'https://www.figma.com/api/mcp/asset/12f732c1-3b76-489b-aa71-4c3248e09c69'; // imgVector1 — Overflow ⋮
+const IMG_PATIENT_ICON     = 'https://www.figma.com/api/mcp/asset/0b7f86f3-236d-48c6-acda-bb86e4b9e365'; // DS-patient-icon 32×32
+const IMG_WARNING_DIAMOND  = 'https://www.figma.com/api/mcp/asset/3ef55837-f188-42e0-9254-e469cadf0278'; // DS_Status-Badge diamond shape
+const IMG_WARNING_EXCLAIM  = 'https://www.figma.com/api/mcp/asset/e197d270-383b-4be7-9c85-7c56322e6e95'; // DS_Status-Badge exclamation
+const IMG_OVERFLOW         = 'https://www.figma.com/api/mcp/asset/842ab825-79b4-4be3-8c2e-f4e454c9ed31'; // Overflow ⋮ 3-dots
 // Left nav
-const IMG_HOME             = 'https://www.figma.com/api/mcp/asset/c226ba7f-24de-41c2-a083-5b39fdfc0b0b'; // imgIconPaths2 — Dashboard
-const IMG_JOURNAL          = 'https://www.figma.com/api/mcp/asset/8b8f8b0a-6f3f-4f31-8691-95c0ef71e2c9'; // imgIconPaths3 — Journal view
-const IMG_OBSERVATIONS     = 'https://www.figma.com/api/mcp/asset/92ed2b16-0229-4b14-9b05-2725506a42df'; // imgIconPaths4 — Observations
-const IMG_CARE_ACTIONS     = 'https://www.figma.com/api/mcp/asset/a9717a31-3fe5-419b-b7e4-4d0b2565feb2'; // imgIconPaths5 — Item 3
-const IMG_ITEM4            = 'https://www.figma.com/api/mcp/asset/42d34000-b896-4dae-b214-2e27bf8c2ad3'; // imgIconPaths6 — Item 4
-const IMG_ITEM5            = 'https://www.figma.com/api/mcp/asset/130e4beb-7ea0-412a-b816-223b1e0a687b'; // imgIconPaths7 — Item 5
-const IMG_ITEM6            = 'https://www.figma.com/api/mcp/asset/e74b637e-762f-48b9-a592-03461b25a4e1'; // imgIconPaths8 — Item 6
-const IMG_ITEM7            = 'https://www.figma.com/api/mcp/asset/7ab9dc07-4260-451c-bae3-d9c3944eb139'; // imgIconPaths9 — Item 7
+const IMG_HOME             = 'https://www.figma.com/api/mcp/asset/54618264-577c-44da-bbea-82bff47b7354'; // Home icon
+const IMG_JOURNAL          = 'https://www.figma.com/api/mcp/asset/8ae994dc-9cf6-45d6-9444-7d61f53788aa'; // Book 2 / Journal view
+const IMG_OBSERVATIONS     = 'https://www.figma.com/api/mcp/asset/9036cd1d-da8f-4d46-b318-8ec4c0c9ab2e'; // Graph 2 / Observations
+const IMG_CARE_ACTIONS     = 'https://www.figma.com/api/mcp/asset/1b5a728d-de1f-460f-abbb-8d4d49f53f8c'; // Folder / Task Management
+const IMG_ITEM4            = 'https://www.figma.com/api/mcp/asset/4b0436d6-3537-4b77-a608-e17915b5f2a2'; // Orders (Better)
+const IMG_ITEM5            = 'https://www.figma.com/api/mcp/asset/b111e2f2-71c4-4ba1-b2f8-a461556d24c3'; // Medication (Better)
+const IMG_ITEM6            = 'https://www.figma.com/api/mcp/asset/68886a6c-51ee-41f4-af57-40d700ca3de3'; // MedStandards
+const IMG_ITEM7            = 'https://www.figma.com/api/mcp/asset/9e977326-2ab1-4120-b775-d222e66b1938'; // Statistics
 // Module container header
-const IMG_POPOUT           = 'https://www.figma.com/api/mcp/asset/bab68e64-d66c-4776-8139-3853f3bba8b8'; // imgIconPaths11 — pop-out
-const IMG_CLOSE            = 'https://www.figma.com/api/mcp/asset/c6e2985d-f95d-469f-bac9-0952a4eefb90'; // imgIconPaths12 — close ×
+const IMG_POPOUT           = 'https://www.figma.com/api/mcp/asset/496dd3d9-a17d-46ba-af79-175e6a1d550d'; // Settings gear (pop-out placeholder)
+const IMG_CLOSE            = 'https://www.figma.com/api/mcp/asset/d32f72e1-2d4c-4a3f-9c8a-f82e35557d80'; // close X
 // Side-panel
-const IMG_ADDINFO          = 'https://www.figma.com/api/mcp/asset/698de245-946f-45fe-84df-d8913837700a'; // imgIconPaths13 — Signature
+const IMG_ADDINFO          = 'https://www.figma.com/api/mcp/asset/f4d4d0d0-2008-4144-b6fd-b3bdc0b56f9e'; // Eq / Settings as Add info placeholder
 
 interface PatientDetail {
   age: number;
   sex: string;
   unit: string;
   chips: { label: string; kind: 'red' | 'orange' | 'green' }[];
+  address?: string;
+  city?: string;
+  phone?: string;
 }
 
 const MOCKED_DETAILS: PatientDetail[] = [
-  { age: 79, sex: 'Mann',   unit: 'KAD-avdeling institusjon, Raum 234, TD Laura 88643, SD Corinne 88630', chips: [{ label: 'Reanimation: Nein', kind: 'red' }, { label: 'IPS: Nein', kind: 'red' }, { label: 'Allergi: Penicillin', kind: 'red' }, { label: 'Mangelernährung', kind: 'orange' }, { label: 'Sturzrisiko', kind: 'orange' }, { label: 'Patientenverfügung', kind: 'green' }] },
+  { age: 79, sex: 'Mann',   unit: 'KAD-avdeling institusjon, Raum 234, TD Laura 88643, SD Corinne 88630', address: 'Dornacherstrasse 192', city: '4053 Basel', phone: '+41 61 281 23 45', chips: [{ label: 'Reanimation: Nein', kind: 'red' }, { label: 'IPS: Nein', kind: 'red' }, { label: 'Allergi: Penicillin', kind: 'red' }, { label: 'Mangelernährung', kind: 'orange' }, { label: 'Sturzrisiko', kind: 'orange' }, { label: 'Patientenverfügung', kind: 'green' }] },
   { age: 63, sex: 'Kvinne', unit: 'Sengepost, Raum 112',                                                 chips: [] },
   { age: 55, sex: 'Mann',   unit: 'Kirurg, Raum 307, TD Lars 88643',                                    chips: [{ label: 'Allergi: Penicillin', kind: 'red' }, { label: 'Sturzrisiko', kind: 'orange' }] },
   { age: 81, sex: 'Kvinne', unit: 'Geriatri, Raum 215',                                                  chips: [{ label: 'HLR-', kind: 'red' }, { label: 'Dekubitusrisiko', kind: 'orange' }, { label: 'Patientenverfügung', kind: 'green' }] },
@@ -142,16 +143,44 @@ const PATIENT_MODULES = [
               </div>
             </div><!-- /Basic info -->
 
-            <!-- Chips: Red = critical, Orange = warning, Green = info -->
+            <!-- Chips: Red = critical (with DS_Status-Badge icon), Orange = warning, Green = info -->
             <div class="pc-chips" *ngIf="detail.chips.length > 0">
-              <div *ngFor="let c of detail.chips" [ngClass]="'pc-chip pc-chip-' + c.kind">{{ c.label }}</div>
+              <div *ngFor="let c of detail.chips" [ngClass]="'pc-chip pc-chip-' + c.kind">
+                <!-- DS_Status-Badge icons — shown for red alert chips only -->
+                <span *ngIf="c.kind === 'red'" class="pc-badge-icon">
+                  <img [src]="warnDiamondImg" alt="" class="pc-badge-diamond" />
+                  <img [src]="warnExclaimImg" alt="" class="pc-badge-exclaim" />
+                </span>
+                {{ c.label }}
+              </div>
+            </div>
+
+            <!-- Address/Zip/Phone section — Figma banner shows these after chips -->
+            <div class="pc-banner-addr" *ngIf="detail.address">
+              <div class="pc-addr-col">
+                <p class="pc-addr-label">Address</p>
+                <p class="pc-addr-value">{{ detail.address }}</p>
+              </div>
+              <div class="pc-addr-divider"></div>
+              <div class="pc-addr-col">
+                <p class="pc-addr-label">Zip, City</p>
+                <p class="pc-addr-value">{{ detail.city }}</p>
+              </div>
+              <div class="pc-addr-divider"></div>
+              <div class="pc-addr-col">
+                <p class="pc-addr-label">Phone</p>
+                <p class="pc-addr-value">{{ detail.phone }}</p>
+              </div>
             </div>
 
           </div><!-- /Banner left -->
 
-          <!-- RIGHT: + New order button (Figma top-right corner of banner) -->
+          <!-- RIGHT: overflow ⋮ icon button — Figma shows only this, no "+ New order" text button -->
+          <!-- ASSUMPTION: "+ New order" replaced with overflow ⋮ icon per Figma 193-37547 -->
           <div class="pc-banner-right">
-            <button type="button" class="btn btn-primary pc-new-order-btn" (click)="openCreateOrder()">+ New order</button>
+            <button type="button" class="pc-icon-btn-32" aria-label="More options">
+              <img [src]="overflowImg" alt="" class="pc-icon-24" />
+            </button>
           </div>
 
         </div><!-- /DS_context-banner -->
@@ -296,14 +325,43 @@ const PATIENT_MODULES = [
       font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 400;
       color: #282c2f; white-space: nowrap; flex-shrink: 0;
     }
-    /* Red chip — critical alerts: bg #ff9c9c */
-    .pc-chip-red    { background: #ff9c9c; }
-    /* Orange chip — warnings: bg #ffca7f */
-    .pc-chip-orange { background: #ffca7f; }
+    /* Red chip — critical alerts: bg #ffced3 (Figma DS_Status-Badge red) */
+    .pc-chip-red    { background: #ffced3; }
+    /* Orange chip — warnings: bg #ffd8ae (Figma signal-warning-bg) */
+    .pc-chip-orange { background: #ffd8ae; }
     /* Green chip — informational: bg #94e4b3 */
     .pc-chip-green  { background: #94e4b3; }
 
-    /* [— address / badge-icon styles removed (not in Figma banner) —] */
+    /* DS_Status-Badge inline icon (two overlapping images) */
+    .pc-badge-icon {
+      position: relative; display: inline-flex;
+      width: 16px; height: 16px; flex-shrink: 0; vertical-align: middle;
+    }
+    .pc-badge-diamond, .pc-badge-exclaim {
+      position: absolute; top: 0; left: 0;
+      width: 16px; height: 16px; object-fit: contain;
+    }
+
+    /* Address section in banner */
+    .pc-banner-addr {
+      display: flex; align-items: center; gap: 8px; flex-shrink: 0;
+    }
+    .pc-addr-col {
+      display: flex; flex-direction: column; gap: 0;
+    }
+    .pc-addr-label {
+      font-family: 'Inter', sans-serif; font-size: 10px; font-weight: 400;
+      line-height: 14px; color: #64676a; margin: 0; white-space: nowrap;
+    }
+    .pc-addr-value {
+      font-family: 'Inter', sans-serif; font-size: 12px; font-weight: 400;
+      line-height: 16px; color: #282c2f; margin: 0; white-space: nowrap;
+    }
+    .pc-addr-divider {
+      width: 1px; height: 28px; background: #d1d4df; flex-shrink: 0;
+    }
+
+    /* [— removed old address/badge-icon styles comment —] */
 
     /* ── DS_Main-menu (left column, full height) ────────────────────────── */
     .pc-main-menu {
@@ -412,7 +470,6 @@ export class PatientContext {
   activeModule = signal('Journal view');
 
   // Banner icons
-  readonly arrowRightImg   = IMG_ARROW_RIGHT;
   readonly patientIconImg  = IMG_PATIENT_ICON;
   readonly warnDiamondImg  = IMG_WARNING_DIAMOND;
   readonly warnExclaimImg  = IMG_WARNING_EXCLAIM;

@@ -24,6 +24,8 @@ export interface DashTask {
   taskName: string;
   status: 'new' | 'in-progress' | 'pending' | 'completed';
   severity?: 'critical';
+  unit?: string;
+  assignedBy?: string;
 }
 
 // ── Care Actions interfaces (moved here to avoid circular imports) ──────────
@@ -46,6 +48,8 @@ export interface SchedulePatient {
   pid: string;
   hasIfNeeded: boolean;
   severity?: 'critical';
+  unit?: string;                 // e.g. '2102Y'
+  hasOverdueOtherDays?: boolean; // patient has overdue tasks on dates ≠ today
 }
 
 export interface TaskRow {
@@ -134,16 +138,16 @@ const INITIAL_DASH_ORDERS: DashOrder[] = [
 ];
 
 const INITIAL_DASH_TASKS: DashTask[] = [
-  { patient: 'Anna Müller',    pid: '123455-9001', time: '08:00', taskName: 'Morning Medication',        status: 'completed',   severity: 'critical' },
-  { patient: 'Anna Müller',    pid: '123455-9001', time: '13:30', taskName: 'Give Medication',            status: 'new',         severity: 'critical' },
-  { patient: 'Markus Schmidt', pid: '123456-9002', time: '10:00', taskName: 'Administer Injection',       status: 'new',         severity: 'critical' },
-  { patient: 'Laura Klein',    pid: '123457-9003', time: '08:30', taskName: 'Blood Pressure Check',       status: 'completed' },
-  { patient: 'Laura Klein',    pid: '123457-9003', time: '12:00', taskName: 'Monitor Vital Signs',        status: 'in-progress' },
-  { patient: 'Felix Bauer',    pid: '123458-9004', time: '12:00', taskName: 'Change Dressings',           status: 'in-progress' },
-  { patient: 'Sophie Lange',   pid: '123459-9005', time: '14:00', taskName: 'Physiotherapy Exercises',    status: 'new' },
-  { patient: 'Klaus Mayer',    pid: '123460-9006', time: '15:00', taskName: 'Blood Pressure Check',       status: 'new' },
-  { patient: 'Hans Vogel',     pid: '123462-9008', time: '13:30', taskName: 'Catheter Flush',             status: 'pending' },
-  { patient: 'Ingrid Braun',   pid: '123463-9009', time: '16:00', taskName: 'Nebuliser Treatment',        status: 'new' },
+  { patient: 'Anna Müller',    pid: '123455-9001', time: '08:00', taskName: 'Morning Medication',        status: 'completed',   severity: 'critical', unit: '2102Y', assignedBy: 'Dr. Erik Lund'       },
+  { patient: 'Anna Müller',    pid: '123455-9001', time: '13:30', taskName: 'Give Medication',            status: 'new',         severity: 'critical', unit: '2102Y', assignedBy: 'Dr. Erik Lund'       },
+  { patient: 'Markus Schmidt', pid: '123456-9002', time: '10:00', taskName: 'Administer Injection',       status: 'new',         severity: 'critical', unit: '3101Y', assignedBy: 'Dr. Anna Becker'     },
+  { patient: 'Laura Klein',    pid: '123457-9003', time: '08:30', taskName: 'Blood Pressure Check',       status: 'completed',                         unit: '2104Y', assignedBy: 'Dr. Hans Meyer'      },
+  { patient: 'Laura Klein',    pid: '123457-9003', time: '12:00', taskName: 'Monitor Vital Signs',        status: 'in-progress',                       unit: '2104Y', assignedBy: 'Dr. Hans Meyer'      },
+  { patient: 'Felix Bauer',    pid: '123458-9004', time: '12:00', taskName: 'Change Dressings',           status: 'in-progress',                       unit: '2105Y', assignedBy: 'Dr. Lisa Krug'       },
+  { patient: 'Sophie Lange',   pid: '123459-9005', time: '14:00', taskName: 'Physiotherapy Exercises',    status: 'new',                               unit: '3101Y', assignedBy: 'Dr. Paul Müller'     },
+  { patient: 'Klaus Mayer',    pid: '123460-9006', time: '15:00', taskName: 'Blood Pressure Check',       status: 'new',                               unit: '2102Y', assignedBy: 'Nurse Sonja Weber'   },
+  { patient: 'Hans Vogel',     pid: '123462-9008', time: '13:30', taskName: 'Catheter Flush',             status: 'pending',                           unit: '2103Y', assignedBy: 'Nurse Julia Fischer' },
+  { patient: 'Ingrid Braun',   pid: '123463-9009', time: '16:00', taskName: 'Nebuliser Treatment',        status: 'new',                               unit: '4203B', assignedBy: 'Dr. Karl Schmidt'    },
 ];
 
 const INITIAL_CA_ORDERS: OrderRow[] = [
@@ -322,12 +326,15 @@ const INITIAL_CA_TASK_ROWS: TaskRow[] = [
 ];
 
 const INITIAL_SCHED_PATIENTS: SchedulePatient[] = [
-  { name: 'Anna Müller',    pid: '123455-9001', hasIfNeeded: true,  severity: 'critical' },
-  { name: 'Lars Hansen',    pid: '123456-9002', hasIfNeeded: false, severity: 'critical' },
-  { name: 'Annika Müller',  pid: '123457-9003', hasIfNeeded: true  },
-  { name: 'Matteo Bianchi', pid: '123458-9004', hasIfNeeded: false },
-  { name: 'Klara Svensson', pid: '123459-9005', hasIfNeeded: false },
-  { name: 'Clara Hoffmann', pid: '123460-9006', hasIfNeeded: false },
+  // Unit 2102Y
+  { name: 'Anna Müller',    pid: '123455-9001', hasIfNeeded: true,  severity: 'critical', unit: '2102Y' },
+  { name: 'Lars Hansen',    pid: '123456-9002', hasIfNeeded: false, severity: 'critical', unit: '2102Y', hasOverdueOtherDays: true },
+  { name: 'Annika Müller',  pid: '123457-9003', hasIfNeeded: true,  unit: '2102Y' },
+  // Unit 3101Y
+  { name: 'Matteo Bianchi', pid: '123458-9004', hasIfNeeded: false, unit: '3101Y' },
+  { name: 'Klara Svensson', pid: '123459-9005', hasIfNeeded: false, unit: '3101Y' },
+  // Unit 4203B
+  { name: 'Clara Hoffmann', pid: '123460-9006', hasIfNeeded: false, unit: '4203B', hasOverdueOtherDays: true },
 ];
 
 const INITIAL_SCHED_TASKS: ScheduleTask[] = [

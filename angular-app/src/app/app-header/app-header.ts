@@ -6,10 +6,8 @@
 // ============================================================
 import { Component, signal } from '@angular/core';
 import { NgFor, NgIf } from '@angular/common';
-const LOGO    = 'https://www.figma.com/api/mcp/asset/dfb8b49c-55b6-4acf-b40c-141af7ceaeba';
-const CLOSE   = 'https://www.figma.com/api/mcp/asset/46bdcc04-278d-45fb-b67f-29522a56895c';
-const SEARCH  = 'https://www.figma.com/api/mcp/asset/6961ec10-e686-482b-beb7-5b7d1a023bad';
-const USER    = 'https://www.figma.com/api/mcp/asset/82d6e15f-a276-4760-a80b-6cc05206a745';
+const LOGO    = 'https://www.figma.com/api/mcp/asset/f28f7b14-d5ee-4dcc-9b92-6390d205ee04'; // Lifecare text logo 96.25×20px
+const CLOSE   = 'https://www.figma.com/api/mcp/asset/d32f72e1-2d4c-4a3f-9c8a-f82e35557d80'; // chip close X 10.5×14.5px
 
 export interface PatientChip {
   id: string;
@@ -48,21 +46,28 @@ export interface PatientChip {
 
       <!-- Right: Add patient + clinician info -->
       <div class="header-right">
-        <!-- Figma: DS_Basic button Type=Link secondary — transparent, border transparent -->
-        <button type="button" class="add-patient-btn" (click)="addPatient()">
-          <img [src]="searchIcon" alt="" class="btn-icon-img" />
-          <span>Add patient</span>
+        <!-- Figma: thin-line outline search icon, ~18px, no button chrome -->
+        <button type="button" class="search-btn" (click)="addPatient()" aria-label="Search / Add patient">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M19.6094 17.7951L17.1449 15.4077C17.9359 14.2878 18.4 12.9343 18.4 11.475C18.4 7.62273 15.1764 4.5 11.2 4.5C7.22357 4.5 4 7.62273 4 11.475C4 15.3273 7.22357 18.45 11.2 18.45C12.7063 18.45 14.1036 18.0004 15.2595 17.2342L17.7239 19.6216C17.9843 19.8738 18.325 20 18.6666 20C19.0083 20 19.3489 19.8738 19.6094 19.6216C20.1302 19.117 20.1302 18.2997 19.6094 17.7951ZM6.66666 11.475C6.66666 9.05349 8.70037 7.08333 11.2 7.08333C13.6996 7.08333 15.7333 9.05349 15.7333 11.475C15.7333 13.8965 13.6996 15.8667 11.2 15.8667C8.70037 15.8667 6.66666 13.8965 6.66666 11.475Z" fill="#64676A"/>
+          </svg>
         </button>
 
-        <!-- Figma: Patient info — user icon | name | role | location | chevron -->
+        <!-- Figma: circular grey avatar before clinician name -->
         <div class="patient-info">
-          <img [src]="userIcon" alt="" class="user-icon" />
+          <span class="user-avatar" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 22 22" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="11" cy="11" r="11" fill="#c8cad0"/>
+              <circle cx="11" cy="8.5" r="3" fill="#86888b"/>
+              <path d="M4.5 18.5C4.5 15.0 7.46 12.5 11 12.5C14.54 12.5 17.5 15.0 17.5 18.5" stroke="#86888b" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+            </svg>
+          </span>
           <span class="patient-text">
-            Robert Johan Jutukainen
+            Dr. Sabine Keller
             <span class="separator">  |   </span>
-            Neurologist
+            Emergency Doctor
             <span class="separator">  |   </span>
-            JTH 317, esh, 2102Y
+            Notfallzentrum
           </span>
           <!-- Inline SVG chevron — Figma PNG asset has bounding-box rendering issue at 24px -->
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" class="chevron-icon" aria-hidden="true">
@@ -75,7 +80,7 @@ export interface PatientChip {
   styles: `
     :host { display: block; flex-shrink: 0; }
 
-    /* DS_Header exact Figma values */
+    /* DS_Header — Figma: rgba(134,136,139,0.05) over body texture, grey bottom border */
     .iphc-header {
       height: 40px;
       display: flex;
@@ -83,19 +88,8 @@ export interface PatientChip {
       justify-content: space-between;
       padding: 0 24px 0 26px;
       position: relative;
-      /* Transparent so page background shows through */
-      background: transparent;
-      border-bottom: 1px solid #cbcccd;
-    }
-
-    /* Figma: aria-hidden overlay rgba(134,136,139,0.05) mix-blend-multiply */
-    .iphc-header::before {
-      content: '';
-      position: absolute;
-      inset: 0;
       background: rgba(134, 136, 139, 0.05);
-      mix-blend-mode: multiply;
-      pointer-events: none;
+      border-bottom: 1px solid #cbcccd;
     }
 
     /* Left */
@@ -107,7 +101,7 @@ export interface PatientChip {
     }
 
     .header-logo {
-      width: 20px; height: 20px; object-fit: contain; flex-shrink: 0;
+      width: 96.25px; height: 20px; object-fit: contain; flex-shrink: 0;
     }
 
     /* Chips — Figma: DS_Chips, h-28px, px-13px, py-3px, rounded-16px, border white */
@@ -126,7 +120,7 @@ export interface PatientChip {
     .chip-unselected { background: #edeeee; color: #64676a; }
 
     .chip-close {
-      width: 12px; height: 16px; object-fit: contain; cursor: pointer; flex-shrink: 0;
+      width: 10.5px; height: 14.5px; object-fit: contain; cursor: pointer; flex-shrink: 0;
     }
 
     /* Right */
@@ -134,23 +128,21 @@ export interface PatientChip {
       display: flex; align-items: center; gap: 24px; flex-shrink: 0;
     }
 
-    /* Add patient — Figma: DS_Basic button Link secondary — transparent, h-32px, px-9px, rounded-6px */
-    .add-patient-btn {
-      display: inline-flex; align-items: center; gap: 4px;
-      height: 32px; padding: 1px 9px;
-      background: transparent; border: 1px solid transparent;
-      border-radius: 6px; cursor: pointer;
-      font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 500;
-      line-height: 20px; color: #282c2f; white-space: nowrap;
+    /* Search button — Figma: thin-line outline magnifying glass, no border, transparent bg */
+    .search-btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 32px; height: 32px;
+      background: transparent; border: none;
+      border-radius: 6px; cursor: pointer; padding: 0; flex-shrink: 0;
     }
-    .add-patient-btn:hover { background: rgba(134,136,139,0.08); }
-    .btn-icon-img { width: 24px; height: 24px; object-fit: contain; flex-shrink: 0; }
+    .search-btn:hover { background: rgba(134,136,139,0.08); }
 
     /* Patient info — Figma: gap-9px, Inter Regular 14px #64676a */
     .patient-info {
       display: flex; align-items: center; gap: 9px; cursor: pointer;
     }
-    .user-icon   { width: 24px; height: 24px; object-fit: contain; flex-shrink: 0; }
+    /* User avatar — 22px inline SVG circle, flex-shrink 0 */
+    .user-avatar { display: inline-flex; flex-shrink: 0; }
     .chevron-icon { width: 24px; height: 24px; object-fit: contain; flex-shrink: 0; }
     .patient-text {
       font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 400;
@@ -162,12 +154,9 @@ export interface PatientChip {
 export class AppHeader {
   logo      = LOGO;
   closeIcon = CLOSE;
-  searchIcon = SEARCH;
-  userIcon  = USER;
 
   chips = signal<PatientChip[]>([
-    { id: 'troy',  name: 'Troy Karlsson',  selected: true,  closeable: true  },
-    { id: 'danny', name: 'Danny Kennedy', selected: false, closeable: false },
+    { id: 'ursula', name: 'Ursula Meier', selected: true,  closeable: true  },
   ]);
 
   selectChip(id: string) {

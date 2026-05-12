@@ -1,5 +1,5 @@
 import { Component, Output, EventEmitter } from '@angular/core';
-import { NgFor } from '@angular/common';
+import { NgFor, NgClass } from '@angular/common';
 
 export interface Patient {
   personalNumber: string;
@@ -11,92 +11,159 @@ export interface Patient {
 @Component({
   selector: 'app-recent-patients',
   standalone: true,
-  imports: [NgFor],
+  imports: [NgFor, NgClass],
   template: `
-    <!-- Spine card — uses var(--softshadow), var(--bg-card-default), var(--borderradius_one-and-half) -->
-    <div class="card rp-card">
-      <div class="card-body p-0 rp-body">
+    <!-- IPHC-Patient list — matches Figma node 195:1247 exactly -->
+    <div class="rp-card">
 
-        <!-- Card title row — Spine card-title gives correct font-weight/size -->
-        <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom flex-shrink-0">
-          <span class="fw-medium">Tidligere pasienter</span>
+      <!-- Title: Default/H3 — Inter Medium 18px/28px -->
+      <div class="rp-title">Previous patients</div>
+
+      <!-- .Patient list table — flex column, no HTML <table> to match Figma div rows -->
+      <div class="rp-table-wrap">
+
+        <!-- Header row: rounded top, bg #edeeee, right borders between columns -->
+        <div class="rp-header-row">
+          <div class="rp-header-cell rp-cell-border-r">Social security number</div>
+          <div class="rp-header-cell rp-cell-border-r">First name</div>
+          <div class="rp-header-cell">Last name</div>
         </div>
 
-        <div class="rp-scroll">
-        <!--
-          Spine .table:
-           - extends .table-hover (built-in, no extra class needed)
-           - sets --bs-table-striped-bg: var(--table-row-alt, #f6f6f7) for odd rows
-           - sets row height: var(--spacing_five, 40px)
-           - thead th gets right-border via var(--light-border, #cbcccd)
-           table-layout overridden to auto so Personnummer column gets more space
-        -->
-        <table class="table table-striped mb-0" style="table-layout:auto">
-          <colgroup>
-            <col />                          <!-- Personnummer: auto (widest content) -->
-            <col style="width:64px" />       <!-- Action: exactly 64px (Figma DS_cell) -->
-            <col />                          <!-- Förnamn: auto -->
-            <col />                          <!-- Efternamn: auto -->
-            <col />                          <!-- SFM changes: auto -->
-          </colgroup>
-          <thead>
-            <tr>
-              <th scope="col">Personnummer</th>
-              <th scope="col" class="col-action">Sende</th>
-              <th scope="col">Förnamn</th>
-              <th scope="col">Efternamn</th>
-              <th scope="col">SFM changes</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr *ngFor="let p of patients; let i = index" tabindex="0"
-                class="rp-row-clickable"
-                (click)="patientSelected.emit({ patient: p, index: i })"
-                (keydown.enter)="patientSelected.emit({ patient: p, index: i })">
-              <td>{{ p.personalNumber }}</td>
-              <td class="col-action">
-                <!-- Spine DS_Icon button: btn btn-secondary btn-icon, icon-more from Spine icon set -->
-                <button type="button" class="btn btn-secondary btn-icon btn-sm"
-                        [attr.aria-label]="'More for ' + p.firstName + ' ' + p.lastName">
-                  <i class="icon icon-more icon-size-3"></i>
-                </button>
-              </td>
-              <td>{{ p.firstName }}</td>
-              <td>{{ p.lastName }}</td>
-              <td>{{ p.date }}</td>
-            </tr>
-          </tbody>
-        </table>
+        <!-- Data rows: alternating white / #f6f6f7, h-48px, 16px Regular text -->
+        <div *ngFor="let p of patients; let i = index"
+             class="rp-row"
+             [ngClass]="{ 'rp-row-alt': i % 2 === 1 }"
+             tabindex="0"
+             (click)="patientSelected.emit({ patient: p, index: i })"
+             (keydown.enter)="patientSelected.emit({ patient: p, index: i })">
+          <div class="rp-cell">{{ p.personalNumber }}</div>
+          <div class="rp-cell">{{ p.firstName }}</div>
+          <div class="rp-cell">{{ p.lastName }}</div>
+        </div>
 
-        </div><!-- /rp-scroll -->
       </div>
     </div>
   `,
   styles: `
-    :host { display: block; height: 100%; }
-    .rp-card { height: 100%; display: flex; flex-direction: column; overflow: hidden; max-width: 900px; }
-    .rp-body { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
-    .rp-scroll { flex: 1; overflow-y: auto; min-height: 0; }
+    :host { display: block; }
 
-    /* Action column: 64px wide, centred — matches Figma DS_cell w-[64px] */
-    .rp-row-clickable { cursor: pointer; }
-    .rp-row-clickable:hover td { background: #f0f4ff !important; }
+    /* Card — uses Spine tokens: --bg-card-default, --borderradius_two, --softshadow */
+    .rp-card {
+      background: var(--bg-card-default, #ffffff);
+      border-radius: var(--borderradius_two, 16px);
+      box-shadow: var(--softshadow, 0 3px 6px 0 rgba(48, 52, 55, 0.10));
+      width: 552px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    /* Title — Default/H3: Inter Medium 18px/28px, --text-primary */
+    .rp-title {
+      font-family: 'Inter', sans-serif;
+      font-size: 18px;
+      font-weight: 500;
+      line-height: 28px;
+      color: var(--text-primary, #282c2f);
+    }
+
+    /* Table wrapper — flex column, full width */
+    .rp-table-wrap {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+    }
+
+    /* Header row — h-48px, rounded top --borderradius_one, overflow hidden */
+    .rp-header-row {
+      display: flex;
+      height: 48px;
+      align-items: center;
+      border-radius: var(--borderradius_one, 8px) var(--borderradius_one, 8px) 0 0;
+      overflow: hidden;
+      flex-shrink: 0;
+      width: 100%;
+    }
+
+    /* Header cells — --table-header bg, --text-primary, Inter Medium 16px */
+    .rp-header-cell {
+      flex: 1 0 0;
+      min-width: 64px;
+      height: 48px;
+      display: flex;
+      align-items: center;
+      padding: 0 var(--spacing_one, 8px);
+      background: var(--table-header, #edeeee);
+      font-family: 'Inter', sans-serif;
+      font-size: 16px;
+      font-weight: 500;
+      line-height: 24px;
+      color: var(--text-primary, #282c2f);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Right border between header columns — uses --gray200 = #cbcccd */
+    .rp-cell-border-r {
+      border-right: 1px solid var(--gray200, #cbcccd);
+    }
+
+    /* Data rows — h-48px, --table-row (white) default */
+    .rp-row {
+      display: flex;
+      height: 48px;
+      align-items: center;
+      background: var(--table-row, #ffffff);
+      flex-shrink: 0;
+      width: 100%;
+      cursor: pointer;
+      transition: background 120ms ease;
+    }
+
+    /* Alt rows — --table-row-alt = #f6f6f7 */
+    .rp-row-alt {
+      background: var(--table-row-alt, #f6f6f7);
+    }
+
+    /* Hover — --table-row-hover = --gray150 = #ddddde (both row types) */
+    .rp-row:hover {
+      background: var(--table-row-hover, #ddddde) !important;
+    }
+
+    /* Data cells — flex-1, --spacing_one padding, Inter Regular 16px/24px, --text-primary */
+    .rp-cell {
+      flex: 1 0 0;
+      min-width: 64px;
+      height: 48px;
+      display: flex;
+      align-items: center;
+      padding: 0 var(--spacing_one, 8px);
+      font-family: 'Inter', sans-serif;
+      font-size: 16px;
+      font-weight: 400;
+      line-height: 24px;
+      color: var(--text-primary, #282c2f);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
   `
 })
 export class RecentPatients {
   @Output() patientSelected = new EventEmitter<{ patient: Patient; index: number }>();
 
-  // Exact patient data from the Figma / screenshot reference
   patients: Patient[] = [
-    { personalNumber: '011298-12345', firstName: 'Eirik',   lastName: 'Haugen',   date: '07.02.2025' },
-    { personalNumber: '280177-12368', firstName: 'Kristina', lastName: 'Strand',  date: '07.02.2025' },
-    { personalNumber: '150595-67832', firstName: 'Lars',    lastName: 'Nilsen',   date: '07.02.2025' },
-    { personalNumber: '210481-65450', firstName: 'Johanne', lastName: 'Dahl',     date: '07.02.2025' },
-    { personalNumber: '070789-34515', firstName: 'Olivia',  lastName: 'Helle',    date: '07.02.2025' },
-    { personalNumber: '240884-54387', firstName: 'Henrik',  lastName: 'Østby',    date: '07.02.2025' },
-    { personalNumber: '050502-45619', firstName: 'Anders',  lastName: 'Solberg',  date: '07.02.2025' },
-    { personalNumber: '231202-78924', firstName: 'Emilie',  lastName: 'Berge',    date: '07.02.2025' },
-    { personalNumber: '120492-09876', firstName: 'Ingrid',  lastName: 'Eriksen',  date: '07.02.2025' },
-    { personalNumber: '130303-98742', firstName: 'Morten',  lastName: 'Johansen', date: '07.02.2025' },
+    { personalNumber: '011298-12345', firstName: 'Eirik',    lastName: 'Haugen',   date: '07.02.2025' },
+    { personalNumber: '280177-12368', firstName: 'Kristina', lastName: 'Strand',   date: '07.02.2025' },
+    { personalNumber: '150595-67832', firstName: 'Lars',     lastName: 'Nilsen',   date: '07.02.2025' },
+    { personalNumber: '210481-65450', firstName: 'Johanne',  lastName: 'Dahl',     date: '07.02.2025' },
+    { personalNumber: '070789-34515', firstName: 'Olivia',   lastName: 'Helle',    date: '07.02.2025' },
+    { personalNumber: '240884-54387', firstName: 'Henrik',   lastName: 'Østby',    date: '07.02.2025' },
+    { personalNumber: '050502-45619', firstName: 'Anders',   lastName: 'Solberg',  date: '07.02.2025' },
+    { personalNumber: '231202-78924', firstName: 'Emilie',   lastName: 'Berge',    date: '07.02.2025' },
+    { personalNumber: '120492-09876', firstName: 'Ingrid',   lastName: 'Eriksen',  date: '07.02.2025' },
+    { personalNumber: '130303-98742', firstName: 'Morten',   lastName: 'Johansen', date: '07.02.2025' },
   ];
 }

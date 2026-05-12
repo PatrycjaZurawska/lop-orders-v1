@@ -10,10 +10,10 @@
   - Filter chips have × close buttons but no remove logic (prototype).
   - Data (patient names, PIDs) mocked from Figma screenshot.
 */
-import { Component, Input, OnChanges, inject } from '@angular/core';
+import { Component, Input, Output, EventEmitter, OnChanges, inject } from '@angular/core';
 import { NgFor, NgIf, NgTemplateOutlet, LowerCasePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
+import { NgbModal, NgbAccordionModule } from '@ng-bootstrap/ng-bootstrap';
 import { OrdersService } from '../orders.service';
 import type { ScheduleTask, SchedulePatient, TaskRow, OrderRow, OrderDetail } from '../orders.service';
 import { CreateOrderModal } from '../create-order-modal/create-order-modal';
@@ -22,17 +22,17 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
 @Component({
   selector: 'app-care-actions',
   standalone: true,
-  imports: [NgFor, NgIf, NgTemplateOutlet, LowerCasePipe, FormsModule],
+  imports: [NgFor, NgIf, NgTemplateOutlet, LowerCasePipe, FormsModule, NgbAccordionModule],
   template: `
     <div class="ca-outer" *ngIf="!embedded">
       <div class="card ca-card">
         <div class="card-body p-0 d-flex flex-column h-100">
 
-          <!-- Title row + settings icon (Spine btn-icon) -->
-          <div class="d-flex align-items-center justify-content-between px-3 pt-3 pb-2 flex-shrink-0">
+          <!-- Title row -->
+          <div class="px-3 pt-3 pb-2 flex-shrink-0 d-flex align-items-center justify-content-between">
             <h2 class="ca-title mb-0">Care Actions</h2>
-            <button type="button" class="btn btn-secondary btn-icon btn-sm" aria-label="Module settings">
-              <span class="icon icon-settings icon-size-3"></span>
+            <button type="button" class="ca-module-close" aria-label="Close module" (click)="closeModule()">
+              <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M17.0606 16L21.5303 11.5303C21.8233 11.2376 21.8233 10.7625 21.5303 10.4697C21.2374 10.1768 20.7627 10.1768 20.4698 10.4697L16 14.9395L11.5303 10.4697C11.2373 10.1768 10.7627 10.1768 10.4697 10.4697C10.1768 10.7624 10.1768 11.2375 10.4697 11.5303L14.9395 16L10.4697 20.4698C10.1768 20.7625 10.1768 21.2376 10.4697 21.5303C10.6162 21.6768 10.8081 21.7501 11 21.7501C11.1918 21.7501 11.3838 21.6768 11.5302 21.5303L16 17.0606L20.4697 21.5303C20.6162 21.6768 20.8081 21.7501 21 21.7501C21.1918 21.7501 21.3838 21.6768 21.5302 21.5303C21.8232 21.2376 21.8232 20.7625 21.5302 20.4698L17.0606 16Z" fill="#282C2F"/></svg>
             </button>
           </div>
 
@@ -41,12 +41,12 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
       </div>
     </div>
 
-    <!-- Embedded mode: same title + settings row as standalone, no outer card -->
+    <!-- Embedded mode -->
     <div class="ca-embedded" *ngIf="embedded">
-      <div class="d-flex align-items-center justify-content-between px-3 pt-3 pb-2 flex-shrink-0">
+      <div class="px-3 pt-3 pb-2 flex-shrink-0 d-flex align-items-center justify-content-between">
         <h2 class="ca-title mb-0">Care Actions</h2>
-        <button type="button" class="btn btn-secondary btn-icon btn-sm" aria-label="Module settings">
-          <span class="icon icon-settings icon-size-3"></span>
+        <button type="button" class="ca-module-close" aria-label="Close module" (click)="closeModule()">
+          <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M17.0606 16L21.5303 11.5303C21.8233 11.2376 21.8233 10.7625 21.5303 10.4697C21.2374 10.1768 20.7627 10.1768 20.4698 10.4697L16 14.9395L11.5303 10.4697C11.2373 10.1768 10.7627 10.1768 10.4697 10.4697C10.1768 10.7624 10.1768 11.2375 10.4697 11.5303L14.9395 16L10.4697 20.4698C10.1768 20.7625 10.1768 21.2376 10.4697 21.5303C10.6162 21.6768 10.8081 21.7501 11 21.7501C11.1918 21.7501 11.3838 21.6768 11.5302 21.5303L16 17.0606L20.4697 21.5303C20.6162 21.6768 20.8081 21.7501 21 21.7501C21.1918 21.7501 21.3838 21.6768 21.5302 21.5303C21.8232 21.2376 21.8232 20.7625 21.5302 20.4698L17.0606 16Z" fill="#282C2F"/></svg>
         </button>
       </div>
       <ng-container *ngTemplateOutlet="caContent"></ng-container>
@@ -69,69 +69,20 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
             <div class="ca-tab ca-tab-filler"></div>
           </div>
 
-          <!-- Filter row 1: search + filter + chips + action buttons -->
-          <div *ngIf="activeTab !== 'schedule'" class="d-flex align-items-center justify-content-between gap-2 px-3 py-2 flex-shrink-0 flex-wrap">
-            <div class="d-flex align-items-center gap-2 flex-wrap">
+          <!-- Filter row 1: search + filter + action buttons -->
+          <div *ngIf="activeTab !== 'schedule'" class="d-flex align-items-center gap-2 px-3 py-2 flex-shrink-0">
+            <div class="ca-search-wrap">
               <input type="text" class="form-control form-control-sm ca-search"
-                     placeholder="Søk" aria-label="Search" />
-              <button type="button" class="btn btn-secondary btn-icon btn-sm" aria-label="Show filters">
-                <span class="icon icon-filter icon-size-3"></span>
-              </button>
-              <ng-container *ngIf="activeTab === 'orders'">
-                <span class="ca-chip ca-chip-gray">My orders</span>
-                <span class="ca-chip ca-chip-green">
-                  My open orders
-                  <button type="button" class="chip-close" aria-label="Remove">×</button>
-                </span>
-                <span class="ca-chip ca-chip-gray">Referrals</span>
-              </ng-container>
-              <ng-container *ngIf="activeTab === 'tasks'">
-                <span class="ca-chip ca-chip-gray">My tasks</span>
-                <span class="ca-chip ca-chip-green">
-                  My open tasks
-                  <button type="button" class="chip-close" aria-label="Remove">×</button>
-                </span>
-                <span class="ca-chip ca-chip-gray">Referrals</span>
-              </ng-container>
+                     placeholder="Søk" aria-label="Search" #searchInput />
+              <button type="button" class="ca-search-clear" aria-label="Clear search"
+                      (click)="searchInput.value = ''">×</button>
             </div>
-            <div class="d-flex align-items-center gap-2 flex-shrink-0">
-              <button type="button" class="btn btn-secondary btn-sm">Clear filters</button>
-              <button type="button" class="btn btn-primary btn-sm">+ New order</button>
-            </div>
-          </div>
-
-          <!-- Filter row 2: view chips + count + icons -->
-          <div *ngIf="activeTab !== 'schedule'" class="d-flex align-items-center justify-content-between gap-2 px-3 pb-2 flex-shrink-0 flex-wrap">
-            <div class="d-flex align-items-center gap-2 flex-wrap">
-              <span class="ca-chip ca-chip-blue">2102Y <button type="button" class="chip-close" aria-label="Remove">×</button></span>
-              <span class="ca-chip ca-chip-blue">2102Y <button type="button" class="chip-close" aria-label="Remove">×</button></span>
-              <span class="ca-chip ca-chip-blue">Ward order <button type="button" class="chip-close" aria-label="Remove">×</button></span>
-              <span class="ca-chip ca-chip-blue">Referral order <button type="button" class="chip-close" aria-label="Remove">×</button></span>
-              <span class="ca-chip ca-chip-blue">Phone order <button type="button" class="chip-close" aria-label="Remove">×</button></span>
-              <span class="ca-chip ca-chip-blue">New <button type="button" class="chip-close" aria-label="Remove">×</button></span>
-              <span class="ca-chip ca-chip-blue">In progress <button type="button" class="chip-close" aria-label="Remove">×</button></span>
-            </div>
-            <div class="d-flex align-items-center gap-2 flex-shrink-0">
-              <span class="ca-order-count">{{ activeTab === 'tasks' ? displayTaskRows.length + ' rivä' : displayOrders.length + ' orders' }}</span>
-              <button type="button" class="btn btn-secondary btn-icon btn-sm" aria-label="Print">
-                <span class="icon icon-printer icon-size-3"></span>
-              </button>
-              <div class="ca-col-config-wrapper">
-                <button type="button" class="btn btn-secondary btn-icon btn-sm" aria-label="Configure columns"
-                        (click)="showColumnConfig = !showColumnConfig">
-                  <span class="icon icon-settings icon-size-3"></span>
-                </button>
-                <div class="ca-col-config-panel" *ngIf="showColumnConfig">
-                  <div class="ca-col-config-title">Visible columns</div>
-                  <div *ngFor="let col of columnDefs" class="ca-col-config-item"
-                       (click)="toggleColumn(col.key)">
-                    <input type="checkbox" [checked]="visibleColumns[col.key]" readonly
-                           class="form-check-input" style="pointer-events:none" />
-                    <span>{{ col.label }}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <button type="button" class="btn btn-secondary btn-icon btn-sm" aria-label="Show filters">
+              <span class="icon icon-filter icon-size-3"></span>
+            </button>
+            <div class="flex-grow-1"></div>
+            <button type="button" class="btn btn-secondary btn-sm flex-shrink-0">Clear filters</button>
+            <button type="button" class="btn btn-primary btn-sm flex-shrink-0">+ New order</button>
           </div>
 
           <!-- Orders table — Spine .table, no .table-striped = all-white rows -->
@@ -140,22 +91,81 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
             <table class="table mb-0" style="table-layout:auto">
               <thead>
                 <tr>
-                  <th *ngIf="visibleColumns['created']" scope="col">Created</th>
-                  <th *ngIf="visibleColumns['patient']" scope="col">Patient</th>
-                  <th *ngIf="visibleColumns['orderType']" scope="col">Order type</th>
-                  <th *ngIf="visibleColumns['orderName']" scope="col">Order name</th>
-                  <th *ngIf="visibleColumns['tasks']" scope="col">Tasks status</th>
-                  <th *ngIf="visibleColumns['status']" scope="col">Order status</th>
-                  <th *ngIf="visibleColumns['deadline']" scope="col">Deadline</th>
-                  <th *ngIf="visibleColumns['unit']" scope="col">Executing unit</th>
-                  <th *ngIf="visibleColumns['assignedTo']" scope="col">Assigned to</th>
-                  <th *ngIf="visibleColumns['createdBy']" scope="col">Created by</th>
+                  <th *ngIf="visibleColumns['created']" scope="col" class="ca-th-sort" (click)="sortOrdersBy('created')">
+                    <span>Time</span>
+                    <span class="ca-sort-icons">
+                      <svg class="ca-sort-arrow" [class.ca-sort-active]="orderSortCol==='created' && orderSortDir==='asc'" width="8" height="5" viewBox="0 0 8 5"><path d="M4 0L8 5H0L4 0Z" fill="currentColor"/></svg>
+                      <svg class="ca-sort-arrow" [class.ca-sort-active]="orderSortCol==='created' && orderSortDir==='desc'" width="8" height="5" viewBox="0 0 8 5"><path d="M4 5L0 0H8L4 5Z" fill="currentColor"/></svg>
+                    </span>
+                  </th>
+                  <th *ngIf="visibleColumns['patient']" scope="col" class="ca-th-sort" (click)="sortOrdersBy('patient')">
+                    <span>Patient</span>
+                    <span class="ca-sort-icons ca-sort-icons--hover">
+                      <svg class="ca-sort-arrow" [class.ca-sort-active]="orderSortCol==='patient' && orderSortDir==='asc'" width="8" height="5" viewBox="0 0 8 5"><path d="M4 0L8 5H0L4 0Z" fill="currentColor"/></svg>
+                      <svg class="ca-sort-arrow" [class.ca-sort-active]="orderSortCol==='patient' && orderSortDir==='desc'" width="8" height="5" viewBox="0 0 8 5"><path d="M4 5L0 0H8L4 5Z" fill="currentColor"/></svg>
+                    </span>
+                  </th>
+                  <th *ngIf="visibleColumns['orderType']" scope="col" class="ca-th-sort" (click)="sortOrdersBy('orderType')">
+                    <span>Order type</span>
+                    <span class="ca-sort-icons ca-sort-icons--hover">
+                      <svg class="ca-sort-arrow" [class.ca-sort-active]="orderSortCol==='orderType' && orderSortDir==='asc'" width="8" height="5" viewBox="0 0 8 5"><path d="M4 0L8 5H0L4 0Z" fill="currentColor"/></svg>
+                      <svg class="ca-sort-arrow" [class.ca-sort-active]="orderSortCol==='orderType' && orderSortDir==='desc'" width="8" height="5" viewBox="0 0 8 5"><path d="M4 5L0 0H8L4 5Z" fill="currentColor"/></svg>
+                    </span>
+                  </th>
+                  <th *ngIf="visibleColumns['orderName']" scope="col" class="ca-th-sort" (click)="sortOrdersBy('orderName')">
+                    <span>Order name</span>
+                    <span class="ca-sort-icons ca-sort-icons--hover">
+                      <svg class="ca-sort-arrow" [class.ca-sort-active]="orderSortCol==='orderName' && orderSortDir==='asc'" width="8" height="5" viewBox="0 0 8 5"><path d="M4 0L8 5H0L4 0Z" fill="currentColor"/></svg>
+                      <svg class="ca-sort-arrow" [class.ca-sort-active]="orderSortCol==='orderName' && orderSortDir==='desc'" width="8" height="5" viewBox="0 0 8 5"><path d="M4 5L0 0H8L4 5Z" fill="currentColor"/></svg>
+                    </span>
+                  </th>
+                  <th *ngIf="visibleColumns['tasks']" scope="col" class="ca-th-sort" (click)="sortOrdersBy('tasks')">
+                    <span>Tasks/orders</span>
+                    <span class="ca-sort-icons ca-sort-icons--hover">
+                      <svg class="ca-sort-arrow" [class.ca-sort-active]="orderSortCol==='tasks' && orderSortDir==='asc'" width="8" height="5" viewBox="0 0 8 5"><path d="M4 0L8 5H0L4 0Z" fill="currentColor"/></svg>
+                      <svg class="ca-sort-arrow" [class.ca-sort-active]="orderSortCol==='tasks' && orderSortDir==='desc'" width="8" height="5" viewBox="0 0 8 5"><path d="M4 5L0 0H8L4 5Z" fill="currentColor"/></svg>
+                    </span>
+                  </th>
+                  <th *ngIf="visibleColumns['status']" scope="col" class="ca-th-sort" (click)="sortOrdersBy('status')">
+                    <span>Status</span>
+                    <span class="ca-sort-icons ca-sort-icons--hover">
+                      <svg class="ca-sort-arrow" [class.ca-sort-active]="orderSortCol==='status' && orderSortDir==='asc'" width="8" height="5" viewBox="0 0 8 5"><path d="M4 0L8 5H0L4 0Z" fill="currentColor"/></svg>
+                      <svg class="ca-sort-arrow" [class.ca-sort-active]="orderSortCol==='status' && orderSortDir==='desc'" width="8" height="5" viewBox="0 0 8 5"><path d="M4 5L0 0H8L4 5Z" fill="currentColor"/></svg>
+                    </span>
+                  </th>
+                  <th *ngIf="visibleColumns['deadline']" scope="col" class="ca-th-sort" (click)="sortOrdersBy('deadline')">
+                    <span>Deadline</span>
+                    <span class="ca-sort-icons ca-sort-icons--hover">
+                      <svg class="ca-sort-arrow" [class.ca-sort-active]="orderSortCol==='deadline' && orderSortDir==='asc'" width="8" height="5" viewBox="0 0 8 5"><path d="M4 0L8 5H0L4 0Z" fill="currentColor"/></svg>
+                      <svg class="ca-sort-arrow" [class.ca-sort-active]="orderSortCol==='deadline' && orderSortDir==='desc'" width="8" height="5" viewBox="0 0 8 5"><path d="M4 5L0 0H8L4 5Z" fill="currentColor"/></svg>
+                    </span>
+                  </th>
+                  <th *ngIf="visibleColumns['unit']" scope="col" class="ca-th-sort" (click)="sortOrdersBy('unit')">
+                    <span>Executing unit</span>
+                    <span class="ca-sort-icons ca-sort-icons--hover">
+                      <svg class="ca-sort-arrow" [class.ca-sort-active]="orderSortCol==='unit' && orderSortDir==='asc'" width="8" height="5" viewBox="0 0 8 5"><path d="M4 0L8 5H0L4 0Z" fill="currentColor"/></svg>
+                      <svg class="ca-sort-arrow" [class.ca-sort-active]="orderSortCol==='unit' && orderSortDir==='desc'" width="8" height="5" viewBox="0 0 8 5"><path d="M4 5L0 0H8L4 5Z" fill="currentColor"/></svg>
+                    </span>
+                  </th>
+                  <th *ngIf="visibleColumns['assignedTo']" scope="col" class="ca-th-sort" (click)="sortOrdersBy('assignedTo')">
+                    <span>Responsible clinician</span>
+                    <span class="ca-sort-icons ca-sort-icons--hover">
+                      <svg class="ca-sort-arrow" [class.ca-sort-active]="orderSortCol==='assignedTo' && orderSortDir==='asc'" width="8" height="5" viewBox="0 0 8 5"><path d="M4 0L8 5H0L4 0Z" fill="currentColor"/></svg>
+                      <svg class="ca-sort-arrow" [class.ca-sort-active]="orderSortCol==='assignedTo' && orderSortDir==='desc'" width="8" height="5" viewBox="0 0 8 5"><path d="M4 5L0 0H8L4 5Z" fill="currentColor"/></svg>
+                    </span>
+                  </th>
+                  <th *ngIf="visibleColumns['createdBy']" scope="col" class="ca-th-sort" (click)="sortOrdersBy('createdBy')">
+                    <span>Assigned by</span>
+                    <span class="ca-sort-icons ca-sort-icons--hover">
+                      <svg class="ca-sort-arrow" [class.ca-sort-active]="orderSortCol==='createdBy' && orderSortDir==='asc'" width="8" height="5" viewBox="0 0 8 5"><path d="M4 0L8 5H0L4 0Z" fill="currentColor"/></svg>
+                      <svg class="ca-sort-arrow" [class.ca-sort-active]="orderSortCol==='createdBy' && orderSortDir==='desc'" width="8" height="5" viewBox="0 0 8 5"><path d="M4 5L0 0H8L4 5Z" fill="currentColor"/></svg>
+                    </span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
-                <tr *ngFor="let order of displayOrders; let i = index"
-                    [class.ca-row-critical]="order.severity === 'critical'"
-                    [class.ca-row-critical-last]="order.severity === 'critical' && !displayOrders[i+1]?.severity"
+                <ng-container *ngFor="let order of displayOrders; let i = index">
+                <tr [class.ca-row-critical]="order.severity === 'critical'"
                     [class.ca-row-selected]="selectedOrder?.id === order.id"
                     style="cursor:pointer"
                     (click)="openOrderDetail(order)">
@@ -166,7 +176,7 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
                   </td>
                   <td *ngIf="visibleColumns['orderType']">{{ order.orderType }}</td>
                   <td *ngIf="visibleColumns['orderName']">{{ order.orderName }}</td>
-                  <td *ngIf="visibleColumns['tasks']"><strong>{{ order.tasks }}</strong> tasks completed <span class="ca-info">&#9432;</span></td>
+                  <td *ngIf="visibleColumns['tasks']"><strong>{{ order.tasks }}</strong> tasks completed <span class="ca-info"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M8.66667 5.5C8.66667 5.86819 8.36819 6.16667 8 6.16667C7.63181 6.16667 7.33333 5.86819 7.33333 5.5C7.33333 5.13181 7.63181 4.83334 8 4.83334C8.36819 4.83334 8.66667 5.13181 8.66667 5.5Z" fill="#1861F2"/><path d="M7.33333 11.1667C7.20073 11.1667 7.07355 11.114 6.97978 11.0202C6.88601 10.9265 6.83333 10.7993 6.83333 10.6667C6.83333 10.5341 6.88601 10.4069 6.97978 10.3131C7.07355 10.2193 7.20073 10.1667 7.33333 10.1667H7.5V8.16667H7.33333C7.20073 8.16667 7.07355 8.11399 6.97978 8.02022C6.88601 7.92645 6.83333 7.79928 6.83333 7.66667C6.83333 7.53406 6.88601 7.40688 6.97978 7.31312C7.07355 7.21935 7.20073 7.16667 7.33333 7.16667H7.83333C8.01014 7.16667 8.17971 7.23691 8.30474 7.36193C8.42976 7.48696 8.5 7.65652 8.5 7.83334V10.1667H8.66667C8.79928 10.1667 8.92645 10.2193 9.02022 10.3131C9.11399 10.4069 9.16667 10.5341 9.16667 10.6667C9.16667 10.7993 9.11399 10.9265 9.02022 11.0202C8.92645 11.114 8.79928 11.1667 8.66667 11.1667H7.33333Z" fill="#1861F2"/><path fill-rule="evenodd" clip-rule="evenodd" d="M4.3888 13.4046C5.45772 14.1188 6.71442 14.5 8 14.5C9.7231 14.4974 11.3749 13.8117 12.5933 12.5933C13.8117 11.3749 14.4974 9.7231 14.5 8C14.5 6.71442 14.1188 5.45772 13.4046 4.3888C12.6903 3.31988 11.6752 2.48676 10.4874 1.99479C9.29973 1.50282 7.99279 1.37409 6.73192 1.6249C5.47104 1.8757 4.31285 2.49477 3.40381 3.40381C2.49477 4.31285 1.8757 5.47104 1.6249 6.73192C1.37409 7.99279 1.50282 9.29973 1.99479 10.4874C2.48676 11.6752 3.31988 12.6903 4.3888 13.4046ZM4.94437 3.42692C5.84884 2.82257 6.91221 2.5 8 2.5C9.45815 2.50177 10.8561 3.0818 11.8871 4.11286C12.9182 5.14393 13.4982 6.54185 13.5 8C13.5 9.0878 13.1774 10.1512 12.5731 11.0556C11.9687 11.9601 11.1098 12.6651 10.1048 13.0813C9.09977 13.4976 7.9939 13.6065 6.92701 13.3943C5.86011 13.1821 4.8801 12.6583 4.11092 11.8891C3.34173 11.1199 2.8179 10.1399 2.60568 9.073C2.39347 8.0061 2.50238 6.90024 2.91867 5.89524C3.33495 4.89025 4.0399 4.03127 4.94437 3.42692Z" fill="#1861F2"/></svg></span></td>
                   <td *ngIf="visibleColumns['status']" class="ca-td-status">
                     <div class="ca-status-inner">
                       <span *ngIf="order.severity === 'critical'"
@@ -185,6 +195,12 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
                   <td *ngIf="visibleColumns['assignedTo']">{{ order.assignedTo }}</td>
                   <td *ngIf="visibleColumns['createdBy']">{{ order.createdBy }}</td>
                 </tr>
+                <!-- Grey spacer row after the last Critical row -->
+                <tr *ngIf="order.severity === 'critical' && !displayOrders[i+1]?.severity"
+                    class="ca-critical-separator" aria-hidden="true">
+                  <td colspan="100"></td>
+                </tr>
+                </ng-container>
               </tbody>
             </table>
             </div><!-- /.ca-table-scroll -->
@@ -194,7 +210,7 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
               <!-- Header -->
               <div class="ca-dp-header">
                 <span class="ca-dp-title">{{ selectedOrder.orderName }}</span>
-                <button type="button" class="ca-dp-close" aria-label="Close" (click)="closeOrderDetail()">&#x2715;</button>
+                <button type="button" class="ca-dp-close" aria-label="Close" (click)="closeOrderDetail()"><svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M17.0606 16L21.5303 11.5303C21.8233 11.2376 21.8233 10.7625 21.5303 10.4697C21.2374 10.1768 20.7627 10.1768 20.4698 10.4697L16 14.9395L11.5303 10.4697C11.2373 10.1768 10.7627 10.1768 10.4697 10.4697C10.1768 10.7624 10.1768 11.2375 10.4697 11.5303L14.9395 16L10.4697 20.4698C10.1768 20.7625 10.1768 21.2376 10.4697 21.5303C10.6162 21.6768 10.8081 21.7501 11 21.7501C11.1918 21.7501 11.3838 21.6768 11.5302 21.5303L16 17.0606L20.4697 21.5303C20.6162 21.6768 20.8081 21.7501 21 21.7501C21.1918 21.7501 21.3838 21.6768 21.5302 21.5303C21.8232 21.2376 21.8232 20.7625 21.5302 20.4698L17.0606 16Z" fill="#282C2F"/></svg></button>
               </div>
               <div class="ca-dp-meta">
                 <span class="ca-dp-meta-date">{{ selectedOrderDetail.createdAt }}</span>
@@ -461,8 +477,8 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
                 </tr>
               </thead>
               <tbody>
-                <tr *ngFor="let t of displayTaskRows; let i = index"
-                    [class.ca-row-critical]="t.severity === 'critical'"
+                <ng-container *ngFor="let t of displayTaskRows; let i = index">
+                <tr [class.ca-row-critical]="t.severity === 'critical'"
                     [class.ca-row-critical-last]="t.severity === 'critical' && !displayTaskRows[i+1]?.severity"
                     [class.ca-row-selected]="selectedTaskRow === t"
                     style="cursor:pointer"
@@ -475,7 +491,7 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
                   <td>{{ t.task }}</td>
                   <td>
                     <a href="#" class="ca-source-link" (click)="$event.preventDefault()">{{ t.sourceLabel }}</a>
-                    <span class="ca-info ms-1" title="Source info">&#9432;</span>
+                    <span class="ca-info ms-1"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M8.66667 5.5C8.66667 5.86819 8.36819 6.16667 8 6.16667C7.63181 6.16667 7.33333 5.86819 7.33333 5.5C7.33333 5.13181 7.63181 4.83334 8 4.83334C8.36819 4.83334 8.66667 5.13181 8.66667 5.5Z" fill="#1861F2"/><path d="M7.33333 11.1667C7.20073 11.1667 7.07355 11.114 6.97978 11.0202C6.88601 10.9265 6.83333 10.7993 6.83333 10.6667C6.83333 10.5341 6.88601 10.4069 6.97978 10.3131C7.07355 10.2193 7.20073 10.1667 7.33333 10.1667H7.5V8.16667H7.33333C7.20073 8.16667 7.07355 8.11399 6.97978 8.02022C6.88601 7.92645 6.83333 7.79928 6.83333 7.66667C6.83333 7.53406 6.88601 7.40688 6.97978 7.31312C7.07355 7.21935 7.20073 7.16667 7.33333 7.16667H7.83333C8.01014 7.16667 8.17971 7.23691 8.30474 7.36193C8.42976 7.48696 8.5 7.65652 8.5 7.83334V10.1667H8.66667C8.79928 10.1667 8.92645 10.2193 9.02022 10.3131C9.11399 10.4069 9.16667 10.5341 9.16667 10.6667C9.16667 10.7993 9.11399 10.9265 9.02022 11.0202C8.92645 11.114 8.79928 11.1667 8.66667 11.1667H7.33333Z" fill="#1861F2"/><path fill-rule="evenodd" clip-rule="evenodd" d="M4.3888 13.4046C5.45772 14.1188 6.71442 14.5 8 14.5C9.7231 14.4974 11.3749 13.8117 12.5933 12.5933C13.8117 11.3749 14.4974 9.7231 14.5 8C14.5 6.71442 14.1188 5.45772 13.4046 4.3888C12.6903 3.31988 11.6752 2.48676 10.4874 1.99479C9.29973 1.50282 7.99279 1.37409 6.73192 1.6249C5.47104 1.8757 4.31285 2.49477 3.40381 3.40381C2.49477 4.31285 1.8757 5.47104 1.6249 6.73192C1.37409 7.99279 1.50282 9.29973 1.99479 10.4874C2.48676 11.6752 3.31988 12.6903 4.3888 13.4046ZM4.94437 3.42692C5.84884 2.82257 6.91221 2.5 8 2.5C9.45815 2.50177 10.8561 3.0818 11.8871 4.11286C12.9182 5.14393 13.4982 6.54185 13.5 8C13.5 9.0878 13.1774 10.1512 12.5731 11.0556C11.9687 11.9601 11.1098 12.6651 10.1048 13.0813C9.09977 13.4976 7.9939 13.6065 6.92701 13.3943C5.86011 13.1821 4.8801 12.6583 4.11092 11.8891C3.34173 11.1199 2.8179 10.1399 2.60568 9.073C2.39347 8.0061 2.50238 6.90024 2.91867 5.89524C3.33495 4.89025 4.0399 4.03127 4.94437 3.42692Z" fill="#1861F2"/></svg></span>
                   </td>
                   <td class="ca-execution">{{ t.execution }}</td>
                   <td class="ca-td-status">
@@ -494,6 +510,12 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
                   <td>{{ t.nurse }}</td>
                   <td>{{ t.assignedBy }}</td>
                 </tr>
+                <!-- Grey spacer row after the last Critical task row -->
+                <tr *ngIf="t.severity === 'critical' && !displayTaskRows[i+1]?.severity"
+                    class="ca-critical-separator" aria-hidden="true">
+                  <td colspan="100"></td>
+                </tr>
+                </ng-container>
               </tbody>
             </table>
             </div><!-- /.ca-table-scroll -->
@@ -503,7 +525,7 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
               <!-- Header -->
               <div class="ca-dp-header">
                 <span class="ca-dp-title">{{ selectedTaskRow.task }}</span>
-                <button type="button" class="ca-dp-close" aria-label="Close" (click)="closeTaskDetail()">&#x2715;</button>
+                <button type="button" class="ca-dp-close" aria-label="Close" (click)="closeTaskDetail()"><svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M17.0606 16L21.5303 11.5303C21.8233 11.2376 21.8233 10.7625 21.5303 10.4697C21.2374 10.1768 20.7627 10.1768 20.4698 10.4697L16 14.9395L11.5303 10.4697C11.2373 10.1768 10.7627 10.1768 10.4697 10.4697C10.1768 10.7624 10.1768 11.2375 10.4697 11.5303L14.9395 16L10.4697 20.4698C10.1768 20.7625 10.1768 21.2376 10.4697 21.5303C10.6162 21.6768 10.8081 21.7501 11 21.7501C11.1918 21.7501 11.3838 21.6768 11.5302 21.5303L16 17.0606L20.4697 21.5303C20.6162 21.6768 20.8081 21.7501 21 21.7501C21.1918 21.7501 21.3838 21.6768 21.5302 21.5303C21.8232 21.2376 21.8232 20.7625 21.5302 20.4698L17.0606 16Z" fill="#282C2F"/></svg></button>
               </div>
               <div class="ca-dp-meta">
                 <span class="ca-dp-meta-date">{{ selectedTaskRow.assigned }}</span>
@@ -592,77 +614,133 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
                       </div>
                       <!-- Expanded detail -->
                       <div class="ca-dp-task-detail" *ngIf="expandedOccurrenceIdx === oi">
-                        <!-- Performed by row -->
-                        <div class="ca-dp-task-detail-row">
-                          <span class="ca-dp-detail-label">Performed by</span>
-                          <span class="ca-dp-detail-value">{{ occ.executor || '—' }}</span>
-                        </div>
-                        <!-- Status change row -->
-                        <div class="ca-dp-task-detail-row ca-dp-task-status-row">
-                          <span class="ca-dp-detail-label">Status</span>
-                          <div class="ca-dp-status-btns">
-                            <button type="button" class="ca-dp-status-btn"
-                                    [class.ca-dp-status-btn--active]="occ.status === 'planned'"
-                                    title="Planned"
-                                    (click)="occ.status = 'planned'; savedOccurrenceCommentIdx = null; $event.stopPropagation()">
-                              <span class="icon icon-status-ongoing icon-size-3"></span>
-                              <span class="ca-dp-status-btn-label">Planned</span>
-                            </button>
-                            <button type="button" class="ca-dp-status-btn"
-                                    [class.ca-dp-status-btn--active]="occ.status === 'completed'"
-                                    title="Completed"
-                                    (click)="occ.status = 'completed'; savedOccurrenceCommentIdx = null; $event.stopPropagation()">
-                              <span class="icon icon-status-success icon-size-3"></span>
-                              <span class="ca-dp-status-btn-label">Completed</span>
-                            </button>
-                            <button type="button" class="ca-dp-status-btn"
-                                    [class.ca-dp-status-btn--active]="occ.status === 'not-performed'"
-                                    title="Not performed"
-                                    (click)="occ.status = 'not-performed'; savedOccurrenceCommentIdx = null; $event.stopPropagation()">
-                              <span class="icon icon-status-fail icon-size-3"></span>
-                              <span class="ca-dp-status-btn-label">Not performed</span>
-                            </button>
-                            <button type="button" class="ca-dp-status-btn"
-                                    [class.ca-dp-status-btn--active]="occ.status === 'deferred'"
-                                    title="Deferred"
-                                    (click)="occ.status = 'deferred'; savedOccurrenceCommentIdx = null; $event.stopPropagation()">
-                              <span class="icon icon-status-warning icon-size-3"></span>
-                              <span class="ca-dp-status-btn-label">Deferred</span>
-                            </button>
+
+                        <!-- ══ ALREADY RECORDED (completed / not-performed / deferred) ══ READ-ONLY ══ -->
+                        <ng-container *ngIf="occ.status !== 'planned'">
+                          <div class="ca-dp-task-detail-row">
+                            <span class="ca-dp-detail-label">Performed by</span>
+                            <span class="ca-dp-detail-value">{{ occ.executor || '—' }}</span>
                           </div>
-                        </div>
-                        <!-- Comment row — not-performed / deferred -->
-                        <div class="ca-dp-task-detail-row ca-dp-task-comment-row"
-                             *ngIf="occ.status === 'not-performed' || occ.status === 'deferred'">
-                          <div class="ca-dp-comment-field">
-                            <label class="ca-dp-comment-label">
-                              {{ occ.status === 'not-performed' ? 'Reason not performed' : 'Reason for deferral' }}
-                            </label>
-                            <textarea class="ca-dp-comment-textarea" rows="2"
-                                      [placeholder]="occ.status === 'not-performed' ? 'Why was this task not performed?' : 'Why was this task deferred?'"
-                                      [(ngModel)]="occ.comment"
-                                      (ngModelChange)="savedOccurrenceCommentIdx = null"
-                                      (click)="$event.stopPropagation()"></textarea>
-                            <div class="ca-dp-comment-actions">
-                              <button type="button" class="btn btn-sm"
-                                      [class.btn-primary]="savedOccurrenceCommentIdx !== oi"
-                                      [class.btn-outline-success]="savedOccurrenceCommentIdx === oi"
-                                      [disabled]="!occ.comment || occ.comment.trim() === ''"
-                                      (click)="savedOccurrenceCommentIdx = oi; $event.stopPropagation()">
-                                {{ savedOccurrenceCommentIdx === oi ? 'Saved' : 'Save comment' }}
+                          <div class="ca-dp-task-detail-row">
+                            <span class="ca-dp-detail-label">Status</span>
+                            <span class="ca-dp-detail-value">
+                              <span class="ca-dp-status-readonly"
+                                    [class.ca-dp-status-readonly--completed]="occ.status === 'completed'"
+                                    [class.ca-dp-status-readonly--fail]="occ.status === 'not-performed'"
+                                    [class.ca-dp-status-readonly--deferred]="occ.status === 'deferred'">
+                                <span class="icon icon-size-3"
+                                      [class.icon-status-success]="occ.status === 'completed'"
+                                      [class.icon-status-fail]="occ.status === 'not-performed'"
+                                      [class.icon-status-warning]="occ.status === 'deferred'"></span>
+                                {{ occ.status === 'completed' ? 'Completed' : occ.status === 'not-performed' ? 'Not performed' : 'Deferred' }}
+                              </span>
+                            </span>
+                          </div>
+                          <div class="ca-dp-task-detail-row" *ngIf="occ.comment">
+                            <span class="ca-dp-detail-label">Comment</span>
+                            <span class="ca-dp-detail-value ca-dp-detail-muted">{{ occ.comment }}</span>
+                          </div>
+                          <div class="ca-dp-task-detail-row" *ngIf="occ.timeSpent">
+                            <span class="ca-dp-detail-label">Time spent</span>
+                            <span class="ca-dp-detail-value">{{ occ.timeSpent }} min</span>
+                          </div>
+                          <div class="ca-dp-occ-locked-notice">
+                            <span class="ca-dp-locked-icon">🔒</span>
+                            This occurrence has been recorded and cannot be edited.
+                          </div>
+                        </ng-container>
+
+                        <!-- ══ FUTURE PLANNED (not yet due) ══ VIEW-ONLY ══ -->
+                        <ng-container *ngIf="occ.status === 'planned' && isOccurrenceFuture(occ)">
+                          <div class="ca-dp-task-detail-row">
+                            <span class="ca-dp-detail-label">Planned for</span>
+                            <span class="ca-dp-detail-value ca-dp-detail-muted">{{ occ.scheduledAt }}</span>
+                          </div>
+                          <div class="ca-dp-task-detail-row" *ngIf="occ.executor">
+                            <span class="ca-dp-detail-label">Assigned to</span>
+                            <span class="ca-dp-detail-value ca-dp-detail-muted">{{ occ.executor }}</span>
+                          </div>
+                          <div class="ca-dp-occ-future-notice">
+                            <span class="ca-dp-locked-icon">🕐</span>
+                            Not yet due — recording will be possible on the scheduled date.
+                          </div>
+                        </ng-container>
+
+                        <!-- ══ PAST PLANNED (overdue / due today) ══ EDITABLE ══ -->
+                        <ng-container *ngIf="occ.status === 'planned' && !isOccurrenceFuture(occ)">
+                          <!-- Performed by row -->
+                          <div class="ca-dp-task-detail-row">
+                            <span class="ca-dp-detail-label">Performed by</span>
+                            <span class="ca-dp-detail-value">{{ occ.executor || '—' }}</span>
+                          </div>
+                          <!-- Status change row -->
+                          <div class="ca-dp-task-detail-row ca-dp-task-status-row">
+                            <span class="ca-dp-detail-label">Status</span>
+                            <div class="ca-dp-status-btns">
+                              <button type="button" class="ca-dp-status-btn"
+                                      [class.ca-dp-status-btn--active]="occ.status === 'planned'"
+                                      title="Planned"
+                                      (click)="occ.status = 'planned'; savedOccurrenceCommentIdx = null; $event.stopPropagation()">
+                                <span class="icon icon-status-ongoing icon-size-3"></span>
+                                <span class="ca-dp-status-btn-label">Planned</span>
+                              </button>
+                              <button type="button" class="ca-dp-status-btn"
+                                      [class.ca-dp-status-btn--active]="$any(occ.status) === 'completed'"
+                                      title="Completed"
+                                      (click)="occ.status = 'completed'; savedOccurrenceCommentIdx = null; $event.stopPropagation()">
+                                <span class="icon icon-status-success icon-size-3"></span>
+                                <span class="ca-dp-status-btn-label">Completed</span>
+                              </button>
+                              <button type="button" class="ca-dp-status-btn"
+                                      [class.ca-dp-status-btn--active]="$any(occ.status) === 'not-performed'"
+                                      title="Not performed"
+                                      (click)="occ.status = 'not-performed'; savedOccurrenceCommentIdx = null; $event.stopPropagation()">
+                                <span class="icon icon-status-fail icon-size-3"></span>
+                                <span class="ca-dp-status-btn-label">Not performed</span>
+                              </button>
+                              <button type="button" class="ca-dp-status-btn"
+                                      [class.ca-dp-status-btn--active]="$any(occ.status) === 'deferred'"
+                                      title="Deferred"
+                                      (click)="occ.status = 'deferred'; savedOccurrenceCommentIdx = null; $event.stopPropagation()">
+                                <span class="icon icon-status-warning icon-size-3"></span>
+                                <span class="ca-dp-status-btn-label">Deferred</span>
                               </button>
                             </div>
                           </div>
-                        </div>
-                        <!-- Time spent row -->
-                        <div class="ca-dp-task-detail-row ca-dp-task-time-row">
-                          <span class="ca-dp-detail-label">Time spent</span>
-                          <div class="ca-dp-time-spent-field" (click)="$event.stopPropagation()">
-                            <input type="number" min="0" max="999" class="ca-dp-time-input"
-                                   placeholder="—" [(ngModel)]="occ.timeSpent" />
-                            <span class="ca-dp-time-unit">min</span>
+                          <!-- Comment row — not-performed / deferred -->
+                          <div class="ca-dp-task-detail-row ca-dp-task-comment-row"
+                               *ngIf="$any(occ.status) === 'not-performed' || $any(occ.status) === 'deferred'">
+                            <div class="ca-dp-comment-field">
+                              <label class="ca-dp-comment-label">
+                                {{ $any(occ.status) === 'not-performed' ? 'Reason not performed' : 'Reason for deferral' }}
+                              </label>
+                              <textarea class="ca-dp-comment-textarea" rows="2"
+                                        [placeholder]="$any(occ.status) === 'not-performed' ? 'Why was this task not performed?' : 'Why was this task deferred?'"
+                                        [(ngModel)]="occ.comment"
+                                        (ngModelChange)="savedOccurrenceCommentIdx = null"
+                                        (click)="$event.stopPropagation()"></textarea>
+                              <div class="ca-dp-comment-actions">
+                                <button type="button" class="btn btn-sm"
+                                        [class.btn-primary]="savedOccurrenceCommentIdx !== oi"
+                                        [class.btn-outline-success]="savedOccurrenceCommentIdx === oi"
+                                        [disabled]="!occ.comment || occ.comment.trim() === ''"
+                                        (click)="savedOccurrenceCommentIdx = oi; $event.stopPropagation()">
+                                  {{ savedOccurrenceCommentIdx === oi ? 'Saved' : 'Save comment' }}
+                                </button>
+                              </div>
+                            </div>
                           </div>
-                        </div>
+                          <!-- Time spent row -->
+                          <div class="ca-dp-task-detail-row ca-dp-task-time-row">
+                            <span class="ca-dp-detail-label">Time spent</span>
+                            <div class="ca-dp-time-spent-field" (click)="$event.stopPropagation()">
+                              <input type="number" min="0" max="999" class="ca-dp-time-input"
+                                     placeholder="—" [(ngModel)]="occ.timeSpent" />
+                              <span class="ca-dp-time-unit">min</span>
+                            </div>
+                          </div>
+                        </ng-container>
+
                       </div>
                     </div>
                   </div>
@@ -679,18 +757,8 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
           <!-- ===== SCHEDULE VIEW ===== -->
           <div class="ca-schedule" *ngIf="activeTab === 'schedule'">
 
-            <!-- Toolbar: view toggle + day nav + legend -->
+            <!-- Toolbar: day nav + legend -->
             <div class="ca-sched-toolbar">
-              <!-- Spine-style segmented control: hidden in single-patient mode -->
-              <div class="ca-sched-toggle" role="group" aria-label="View mode" *ngIf="!patientFilter">
-                <button type="button" class="ca-sched-toggle-btn"
-                        [class.ca-sched-toggle-active]="schedView==='unit'"
-                        (click)="schedView='unit'">Unit view</button>
-                <button type="button" class="ca-sched-toggle-btn"
-                        [class.ca-sched-toggle-active]="schedView==='patient'"
-                        (click)="setPatientView()">Patient view</button>
-              </div>
-              <!-- Day navigation -->
               <div class="ca-sched-daynav">
                 <button type="button" class="btn btn-secondary btn-sm ca-sched-nav-btn" (click)="prevSchedDay()" aria-label="Previous day">&#8249;</button>
                 <span class="ca-sched-date">{{ formatSchedDate(schedDate) }}</span>
@@ -706,58 +774,201 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
               </div>
             </div>
 
-            <!-- Patient selector (patient view): hidden in single-patient mode since there is only one patient -->
-            <div class="ca-sched-patient-header" *ngIf="schedView==='patient' && !patientFilter">
-              <label style="font-size:14px;font-weight:500;white-space:nowrap">Patient:</label>
-              <select class="form-select form-select-sm" style="max-width:240px"
-                      [value]="selectedPatientPid"
-                      (change)="selectedPatientPid = $any($event.target).value">
-                <option *ngFor="let p of schedPatients" [value]="p.pid">{{ p.name }} — {{ p.pid }}</option>
-              </select>
-              <span *ngIf="getSelectedPatient()?.severity === 'critical'" class="badge ca-badge-critical ms-2">Critical</span>
-              <span *ngIf="getSelectedPatient()?.hasIfNeeded" class="ca-if-needed-tag ms-2">(vid behov)</span>
+            <!-- Filter bar: unit multiselect + patient filter -->
+            <div class="ca-sched-filters" *ngIf="!patientFilter">
+              <!-- Unit multiselect dropdown -->
+              <div class="ca-sched-filter-group" style="position:relative">
+                <label class="ca-sched-filter-label">Units</label>
+                <button type="button" class="btn btn-secondary btn-sm ca-sched-unit-dd-btn"
+                        (click)="unitDropdownOpen = !unitDropdownOpen">
+                  {{ selectedUnitsLabel }}
+                  <span class="ca-sched-dd-arrow">{{ unitDropdownOpen ? '▴' : '▾' }}</span>
+                </button>
+                <div class="ca-sched-unit-dd-panel" *ngIf="unitDropdownOpen">
+                  <label *ngFor="let u of allSchedUnits" class="ca-sched-dd-option">
+                    <input type="checkbox" class="form-check-input me-2"
+                           [checked]="isUnitSelected(u)"
+                           (change)="toggleUnitFilter(u)">
+                    {{ u }}
+                  </label>
+                </div>
+              </div>
+              <!-- Patient multiselect dropdown -->
+              <div class="ca-sched-filter-group" style="position:relative">
+                <label class="ca-sched-filter-label">Patient</label>
+                <button type="button" class="btn btn-secondary btn-sm ca-sched-unit-dd-btn"
+                        (click)="patientDropdownOpen = !patientDropdownOpen">
+                  {{ selectedPatientsLabel }}
+                  <span class="ca-sched-dd-arrow">{{ patientDropdownOpen ? '&#9652;' : '&#9662;' }}</span>
+                </button>
+                <div class="ca-sched-unit-dd-panel" *ngIf="patientDropdownOpen">
+                  <label *ngFor="let p of schedPatients" class="ca-sched-dd-option">
+                    <input type="checkbox" class="form-check-input me-2"
+                           [checked]="isPatientSelected(p.pid)"
+                           (change)="togglePatientFilter(p.pid)">
+                    {{ p.name }}
+                  </label>
+                </div>
+              </div>
+              <button *ngIf="selectedPatientPids.size > 0 || selectedUnitIds.size > 0" type="button"
+                      class="btn btn-secondary btn-sm align-self-end"
+                      (click)="clearSchedFilters()">Clear</button>
             </div>
 
-            <!-- Timeline grid (Observations-style: dot markers per task row, grouped by patient) -->
+            <!-- Timeline grid -->
             <div class="ca-sched-grid-wrapper">
               <!-- Sticky hour header -->
               <div class="ca-sched-header">
                 <div class="ca-sched-label-col" style="display:flex;align-items:center;width:240px;min-width:240px">
                   <span style="font-size:11px;font-weight:600;color:#64676a;text-transform:uppercase;letter-spacing:0.5px">
-                    {{ schedView === 'unit' ? 'Unit 2102Y' : 'Patient' }}
                   </span>
                 </div>
                 <div class="ca-sched-hours">
                   <div class="ca-sched-hour-label" *ngFor="let h of schedHours">{{ formatHour(h) }}</div>
                 </div>
               </div>
-              <!-- Patient groups -->
-              <div class="ca-sched-body" [style.--now-left]="nowLineCssPx()">
-                <!-- Single now-line spanning the full body height -->
+
+              <!-- ── Unit accordion (always shown when not single-patient embedded) ── -->
+              <div class="ca-sched-body ca-sched-body--units" *ngIf="!patientFilter" [style.--now-left]="nowLineCssPx()">
+                <div class="ca-sched-body-now-line" *ngIf="isSchedToday()"></div>
+                <div ngbAccordion [closeOthers]="false" class="ca-sched-accordion accordion-alt">
+                  <div [ngbAccordionItem]="unit" *ngFor="let unit of visibleSchedUnits" [collapsed]="false">
+
+                    <!-- Unit header: Spine accordion-alt style -->
+                    <div ngbAccordionHeader>
+                      <button ngbAccordionButton>UNIT {{ unit }}</button>
+                    </div>
+
+                    <div ngbAccordionCollapse>
+                      <div ngbAccordionBody class="ca-sched-unit-body">
+                        <ng-template>
+                          <ng-container *ngFor="let patient of getUnitPatients(unit)">
+
+                            <!-- Patient accordion header -->
+                            <div class="ca-sched-patient-row">
+                              <div class="ca-sched-patient-label"
+                                   [class.ca-sched-critical-accent]="patient.severity === 'critical'"
+                                   (click)="togglePatientGroup(patient.pid)">
+                                <span class="ca-sched-patient-chevron">{{ expandedPatients[patient.pid] !== false ? '&#8964;' : '&#8963;' }}</span>
+                                <div style="min-width:0;flex:1;overflow:hidden">
+                                  <div class="ca-sched-patient-name" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ patient.name }}</div>
+                                  <div style="display:flex;align-items:center;gap:4px;min-width:0">
+                                    <div class="ca-patient-pid" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0">{{ patient.pid }}</div>
+                                    <span *ngIf="patient.hasIfNeeded" class="ca-if-needed-tag">vid behov</span>
+                                  </div>
+                                </div>
+                                <span *ngIf="patient.severity === 'critical'" class="badge ca-badge-critical" style="font-size:10px;flex-shrink:0">Critical</span>
+                                <span *ngIf="patient.hasOverdueOtherDays" class="ca-sched-overdue-badge" title="This patient has overdue tasks on other dates">!</span>
+                              </div>
+                              <!-- Lane: dots shown when collapsed, gridlines only when expanded -->
+                              <div class="ca-sched-lane ca-sched-patient-summary-lane">
+                                <div class="ca-sched-gridline" *ngFor="let h of schedHours; let hi = index" [style.left.px]="hi * hourWidth"></div>
+                                <ng-container *ngIf="expandedPatients[patient.pid] === false">
+                                  <div class="ca-sched-dot-wrapper"
+                                       *ngFor="let task of getPatientSchedTasks(patient.pid)"
+                                       [style.left.px]="taskLeft(task)"
+                                       [title]="task.task + ' — ' + formatTime(task.hour, task.minute) + ' — ' + schedStatusLabel(task.status)"
+                                       (click)="openExecPanel(task); $event.stopPropagation()">
+                                    <div class="ca-sched-dot"
+                                         [class.ca-dot-planned]="task.status==='planned'"
+                                         [class.ca-dot-completed]="task.status==='completed'"
+                                         [class.ca-dot-not-performed]="task.status==='not-performed'"
+                                         [class.ca-dot-overdue]="task.status==='overdue'">
+                                      <span *ngIf="task.status==='completed'" class="ca-dot-icon">✓</span>
+                                      <span *ngIf="task.status==='overdue'" class="ca-dot-icon">!</span>
+                                      <span *ngIf="task.status==='not-performed'" class="ca-dot-icon">✕</span>
+                                    </div>
+                                  </div>
+                                </ng-container>
+                              </div>
+                            </div>
+
+                            <!-- Task sub-rows (expanded only) -->
+                            <ng-container *ngIf="expandedPatients[patient.pid] !== false">
+                              <div class="ca-sched-task-row" *ngFor="let task of getPatientSchedTasks(patient.pid)">
+                                <div class="ca-sched-task-label">
+                                  <span class="ca-sched-task-row-name">{{ task.task }}</span>
+                                  <span class="ca-sched-task-row-source">{{ task.source }}</span>
+                                </div>
+                                <div class="ca-sched-lane">
+                                  <div class="ca-sched-gridline" *ngFor="let h of schedHours; let hi = index" [style.left.px]="hi * hourWidth"></div>
+                                  <div class="ca-sched-dot-wrapper"
+                                       [style.left.px]="taskLeft(task)"
+                                       [title]="task.task + ' — ' + formatTime(task.hour, task.minute) + ' — ' + schedStatusLabel(task.status)"
+                                       (click)="openExecPanel(task)">
+                                    <div class="ca-sched-dot"
+                                         [class.ca-dot-planned]="task.status==='planned'"
+                                         [class.ca-dot-completed]="task.status==='completed'"
+                                         [class.ca-dot-not-performed]="task.status==='not-performed'"
+                                         [class.ca-dot-overdue]="task.status==='overdue'">
+                                      <span *ngIf="task.status==='completed'" class="ca-dot-icon">✓</span>
+                                      <span *ngIf="task.status==='overdue'" class="ca-dot-icon">!</span>
+                                      <span *ngIf="task.status==='not-performed'" class="ca-dot-icon">✕</span>
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                              <!-- If-needed sub-row -->
+                              <div class="ca-sched-task-row ca-sched-if-needed-task-row"
+                                   *ngIf="getPatientIfNeededTasks(patient.pid).length > 0">
+                                <div class="ca-sched-task-label">
+                                  <span class="ca-sched-task-row-name" style="font-style:italic;color:#64676a">If needed (vid behov)</span>
+                                </div>
+                                <div class="ca-sched-lane" style="display:flex;align-items:center;padding:0 10px;gap:6px;overflow:hidden">
+                                  <span class="ca-sched-if-needed-chip" *ngFor="let t of getPatientIfNeededTasks(patient.pid)">{{ t.task }}</span>
+                                </div>
+                              </div>
+                            </ng-container>
+
+                          </ng-container>
+                        </ng-template>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- ── Embedded single-patient view (patientFilter prop set) ── -->
+              <div class="ca-sched-body" *ngIf="patientFilter" [style.--now-left]="nowLineCssPx()">
                 <div class="ca-sched-body-now-line" *ngIf="isSchedToday()"></div>
                 <ng-container *ngFor="let patient of displayVisibleSchedPatients">
-
-                  <!-- Patient group header row -->
-                  <div class="ca-sched-patient-group-row"
-                       (click)="togglePatientGroup(patient.pid)">
-                    <div class="ca-sched-group-label"
-                         [class.ca-sched-critical-accent]="patient.severity === 'critical'">
-                      <span class="ca-sched-chevron">{{ (expandedPatients[patient.pid] !== false) ? '&#9660;' : '&#9658;' }}</span>
+                  <!-- Patient accordion header (embedded single-patient mode) -->
+                  <div class="ca-sched-patient-row">
+                    <div class="ca-sched-patient-label"
+                         [class.ca-sched-critical-accent]="patient.severity === 'critical'"
+                         (click)="togglePatientGroup(patient.pid)">
+                      <span class="ca-sched-patient-chevron">{{ expandedPatients[patient.pid] !== false ? '&#8964;' : '&#8963;' }}</span>
                       <div style="min-width:0;flex:1;overflow:hidden">
-                        <div class="ca-patient-name" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ patient.name }}</div>
+                        <div class="ca-sched-patient-name" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ patient.name }}</div>
                         <div style="display:flex;align-items:center;gap:4px;min-width:0">
                           <div class="ca-patient-pid" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0">{{ patient.pid }}</div>
                           <span *ngIf="patient.hasIfNeeded" class="ca-if-needed-tag">vid behov</span>
                         </div>
                       </div>
                       <span *ngIf="patient.severity === 'critical'" class="badge ca-badge-critical" style="font-size:10px;flex-shrink:0">Critical</span>
+                      <span *ngIf="patient.hasOverdueOtherDays" class="ca-sched-overdue-badge" title="This patient has overdue tasks on other dates">!</span>
                     </div>
-                    <div class="ca-sched-lane ca-sched-group-lane">
+                    <div class="ca-sched-lane ca-sched-patient-summary-lane">
                       <div class="ca-sched-gridline" *ngFor="let h of schedHours; let hi = index" [style.left.px]="hi * hourWidth"></div>
+                      <ng-container *ngIf="expandedPatients[patient.pid] === false">
+                        <div class="ca-sched-dot-wrapper"
+                             *ngFor="let task of getPatientSchedTasks(patient.pid)"
+                             [style.left.px]="taskLeft(task)"
+                             [title]="task.task + ' — ' + formatTime(task.hour, task.minute) + ' — ' + schedStatusLabel(task.status)"
+                             (click)="openExecPanel(task); $event.stopPropagation()">
+                          <div class="ca-sched-dot"
+                               [class.ca-dot-planned]="task.status==='planned'"
+                               [class.ca-dot-completed]="task.status==='completed'"
+                               [class.ca-dot-not-performed]="task.status==='not-performed'"
+                               [class.ca-dot-overdue]="task.status==='overdue'">
+                            <span *ngIf="task.status==='completed'" class="ca-dot-icon">✓</span>
+                            <span *ngIf="task.status==='overdue'" class="ca-dot-icon">!</span>
+                            <span *ngIf="task.status==='not-performed'" class="ca-dot-icon">✕</span>
+                          </div>
+                        </div>
+                      </ng-container>
                     </div>
                   </div>
-
-                  <!-- Task sub-rows -->
                   <ng-container *ngIf="expandedPatients[patient.pid] !== false">
                     <div class="ca-sched-task-row" *ngFor="let task of getPatientSchedTasks(patient.pid)">
                       <div class="ca-sched-task-label">
@@ -782,7 +993,6 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
                         </div>
                       </div>
                     </div>
-                    <!-- If-needed sub-row -->
                     <div class="ca-sched-task-row ca-sched-if-needed-task-row"
                          *ngIf="getPatientIfNeededTasks(patient.pid).length > 0">
                       <div class="ca-sched-task-label">
@@ -793,7 +1003,6 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
                       </div>
                     </div>
                   </ng-container>
-
                 </ng-container>
               </div>
             </div>
@@ -873,7 +1082,14 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
     .ca-tab-line-inactive { background: #ddddde; }
 
     /* ---- Search — Spine form-control, h-32px ---- */
-    .ca-search { max-width: 280px; min-width: 120px; height: 32px !important; font-size: 16px !important; border-radius: 8px !important; }
+    .ca-search-wrap { position: relative; max-width: 280px; min-width: 120px; flex-shrink: 0; }
+    .ca-search { width: 100%; height: 32px !important; font-size: 16px !important; border-radius: 8px !important; padding-right: 28px !important; }
+    .ca-search-clear {
+      position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+      background: none; border: none; padding: 0; line-height: 1;
+      font-size: 16px; color: #86888b; cursor: pointer;
+    }
+    .ca-search-clear:hover { color: #282c2f; }
 
     /* ---- Chips (Figma: DS_Chips) ---- */
     .ca-chip {
@@ -894,11 +1110,23 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
     .ca-order-count { font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 500; color: #282c2f; white-space: nowrap; }
 
     /* ---- Table scroll container ---- */
-    .ca-table-scroll { flex: 1; overflow-y: auto; overflow-x: auto; border-top: 1px solid #cbcccd; }
+    .ca-table-scroll { flex: 1; overflow-y: auto; overflow-x: auto; }
 
-    /* Critical row — left accent bar + group separator after last critical row */
+    /* Critical row — left accent bar */
     .ca-row-critical td:first-child { border-left: 3px solid #bc2426; }
-    .ca-row-critical-last td { border-bottom: 2px solid #e8c0c0 !important; }
+
+    /* Separator row between critical and normal groups */
+    .ca-critical-separator { height: 8px !important; background: transparent !important; }
+    .ca-critical-separator td { height: 8px !important; max-height: 8px !important; padding: 0 !important; border-top: none !important; border-bottom: 8px solid #e0e0e0 !important; line-height: 0 !important; font-size: 0 !important; overflow: hidden !important; }
+
+    /* Sort header */
+    .ca-th-sort { cursor: pointer; user-select: none; white-space: nowrap; }
+    .ca-th-sort:hover { background: #e4e5e6 !important; }
+    .ca-sort-icons { display: inline-flex; flex-direction: column; gap: 1px; margin-left: 6px; vertical-align: middle; color: #a9aaac; }
+    .ca-sort-icons--hover { opacity: 0; transition: opacity 120ms; }
+    .ca-th-sort:hover .ca-sort-icons--hover { opacity: 1; }
+    .ca-sort-arrow { display: block; transition: color 120ms; }
+    .ca-sort-arrow.ca-sort-active { color: #282c2f; }
 
     /* Patient cell — two lines */
     .ca-td-patient { white-space: normal !important; vertical-align: middle !important; }
@@ -917,7 +1145,9 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
     .ca-badge-pending    { background: #ddddde !important; color: #282c2f !important; }
     .ca-badge-cancelled  { background: #f5c6cb !important; color: #282c2f !important; }
 
-    .ca-info { margin-left: 4px; font-size: 13px; color: #64676a; cursor: help; }
+    .ca-info { margin-left: 4px; display: inline-flex; align-items: center; vertical-align: middle; cursor: help; }
+    .ca-module-close { background: none; border: none; padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; border-radius: 6px; opacity: 0.7; }
+    .ca-module-close:hover { opacity: 1; background: #f0f0f1; }
 
     /* Executing unit — Spine form-select */
     .ca-unit-select { height: 30px !important; padding: 2px 8px !important; font-size: 14px !important; }
@@ -956,7 +1186,7 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
       overflow: hidden;
     }
     .ca-orders-area .ca-table-scroll {
-      flex: 1; overflow-y: auto; overflow-x: auto; border-top: 1px solid #cbcccd;
+      flex: 1; overflow-y: auto; overflow-x: auto;
       min-width: 0;
     }
 
@@ -1118,7 +1348,7 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
     }
     .ca-dp-detail-label {
       font-family: 'Inter', sans-serif; font-size: 12px; font-weight: 600;
-      color: #64676a; white-space: nowrap; width: 68px; flex-shrink: 0; margin-top: 2px;
+      color: #64676a; white-space: nowrap; width: 90px; flex-shrink: 0; margin-top: 2px;
     }
     .ca-dp-detail-value {
       font-family: 'Inter', sans-serif; font-size: 13px; color: #282c2f;
@@ -1156,6 +1386,34 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
     .ca-dp-status-btn .icon-status-fail    { color: #bc2426; }
     .ca-dp-status-btn .icon-status-warning { color: #b45309; }
     .ca-dp-status-btn-label { font-size: 12px; }
+
+    /* Occurrence state notices (locked / future) */
+    .ca-dp-occ-locked-notice,
+    .ca-dp-occ-future-notice {
+      display: flex; align-items: center; gap: 6px;
+      font-family: 'Inter', sans-serif; font-size: 12px;
+      border-radius: 6px; padding: 6px 10px; margin-top: 4px;
+    }
+    .ca-dp-occ-locked-notice {
+      background: #f7f7f8; color: #64676a;
+      border: 1px solid #edeeee;
+    }
+    .ca-dp-occ-future-notice {
+      background: #fffbeb; color: #b45309;
+      border: 1px solid #fde68a;
+    }
+    .ca-dp-locked-icon { font-size: 13px; flex-shrink: 0; line-height: 1; }
+
+    /* Read-only status badge shown for locked occurrences */
+    .ca-dp-status-readonly {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-family: 'Inter', sans-serif; font-size: 12px; font-weight: 500;
+      border-radius: 20px; padding: 2px 10px 2px 6px;
+      border: 1px solid transparent;
+    }
+    .ca-dp-status-readonly--completed { background: #e6f9ed; color: #1a7f3c; border-color: #b0e5c4; }
+    .ca-dp-status-readonly--fail      { background: #fdf2f2; color: #bc2426; border-color: #f5b8b8; }
+    .ca-dp-status-readonly--deferred  { background: #fffbeb; color: #b45309; border-color: #fde68a; }
 
     /* Comment field (not-performed / deferred) */
     .ca-dp-task-comment-row { align-items: flex-start; margin-top: 2px; }
@@ -1317,21 +1575,6 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
        ====================================================== */
     .ca-schedule { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
 
-    /* Spine-style segmented toggle (Unit / Patient view) */
-    .ca-sched-toggle {
-      display: inline-flex; border: 1px solid #cbcccd; border-radius: 8px;
-      overflow: hidden; flex-shrink: 0; height: 32px;
-    }
-    .ca-sched-toggle-btn {
-      padding: 0 16px; height: 32px; border: none; background: #fff;
-      font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 400;
-      color: #64676a; cursor: pointer; white-space: nowrap;
-      transition: background 0.12s, color 0.12s;
-    }
-    .ca-sched-toggle-btn + .ca-sched-toggle-btn { border-left: 1px solid #cbcccd; }
-    .ca-sched-toggle-btn:hover:not(.ca-sched-toggle-active) { background: #f6f6f7; }
-    .ca-sched-toggle-active { background: #1861f2 !important; color: #fff !important; font-weight: 500; }
-
     /* Nav prev/next buttons */
     .ca-sched-nav-btn { width: 32px; padding: 0; font-size: 20px; line-height: 1; text-align: center; }
 
@@ -1357,6 +1600,61 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
     .ca-sched-patient-header {
       display: flex; align-items: center; gap: 8px; flex-shrink: 0;
       padding: 8px 12px; background: #f0f5ff; border-bottom: 1px solid #cbcccd;
+    }
+
+    /* Patient selector (patient view — kept for embedded use) */
+    .ca-sched-patient-header {
+      display: flex; align-items: center; gap: 8px; flex-shrink: 0;
+      padding: 8px 12px; background: #f0f5ff; border-bottom: 1px solid #cbcccd;
+    }
+
+    /* Unit filter bar */
+    .ca-sched-filters {
+      display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; flex-shrink: 0;
+      padding: 8px 12px; background: #fafafa; border-bottom: 1px solid #cbcccd;
+    }
+    .ca-sched-filter-group { display: flex; flex-direction: column; gap: 3px; }
+    .ca-sched-filter-label {
+      font-family: 'Inter', sans-serif; font-size: 11px; font-weight: 600;
+      color: #64676a; text-transform: uppercase; letter-spacing: 0.5px;
+    }
+    .ca-sched-unit-dd-btn { display: flex; align-items: center; gap: 6px; min-width: 120px; justify-content: space-between; }
+    .ca-sched-dd-arrow { font-size: 10px; color: #64676a; }
+    .ca-sched-unit-dd-panel {
+      position: absolute; top: 100%; left: 0; margin-top: 4px;
+      background: #fff; border: 1px solid #cbcccd; border-radius: 6px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.10); z-index: 200;
+      min-width: 140px; padding: 6px 0;
+    }
+    .ca-sched-dd-option {
+      display: flex; align-items: center; padding: 6px 12px;
+      font-size: 13px; font-weight: 500; cursor: pointer;
+      white-space: nowrap;
+    }
+    .ca-sched-dd-option:hover { background: #f0f5ff; }
+
+    /* Unit accordion — Spine accordion-alt style, sticky header */
+    .ca-sched-accordion { display: flex; flex-direction: column; }
+    .ca-sched-accordion .accordion-item { border-radius: 0 !important; border-left: none !important; border-right: none !important; }
+    .ca-sched-accordion .accordion-header {
+      position: sticky; top: 36px; z-index: 40;
+    }
+    .ca-sched-accordion .accordion-button {
+      font-family: 'Inter', sans-serif !important;
+      font-size: 12px !important; font-weight: 700 !important;
+      text-transform: uppercase !important; letter-spacing: 0.6px !important;
+      box-shadow: none !important;
+    }
+    .ca-sched-accordion .accordion-collapse { border: none; }
+    .ca-sched-accordion .accordion-body { padding: 0 !important; }
+
+    /* Overdue-on-other-days indicator badge */
+    .ca-sched-overdue-badge {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 18px; height: 18px; border-radius: 50%;
+      background: #bc2426; color: #fff;
+      font-size: 11px; font-weight: 700; flex-shrink: 0;
+      cursor: help;
     }
 
     /* Grid wrapper: horizontal+vertical scroll */
@@ -1399,21 +1697,28 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
       border-radius: 50%; background: #bc2426;
     }
 
-    /* Patient group header row */
-    .ca-sched-patient-group-row {
-      display: flex; min-height: 56px; height: auto; border-bottom: 1px solid #cbcccd;
-      cursor: pointer;
+    /* Patient accordion row — Spine Basic accordion style */
+    .ca-sched-patient-row {
+      display: flex; border-bottom: 1px solid #e4e5e7;
     }
-    .ca-sched-patient-group-row:hover .ca-sched-group-lane { background: rgba(24,97,242,0.04); }
-    .ca-sched-group-label {
+    .ca-sched-patient-row + .ca-sched-patient-row { margin-top: 4px; }
+    .ca-sched-patient-label {
       width: 240px; min-width: 240px; flex-shrink: 0;
-      display: flex; align-items: center; gap: 6px;
-      padding: 6px 10px; border-right: 1px solid #cbcccd;
-      background: #f6f6f7; position: sticky; left: 0; z-index: 30;
-      overflow: hidden;
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px 10px; border-right: 1px solid #cbcccd;
+      background: #f0f1f2; position: sticky; left: 0; z-index: 30;
+      cursor: pointer; overflow: hidden;
+      transition: background 120ms;
     }
-    .ca-sched-group-lane { background: #f9fafb; }
-    .ca-sched-chevron { font-size: 10px; color: #64676a; flex-shrink: 0; align-self: center; }
+    .ca-sched-patient-label:hover { background: #e6e7e9; }
+    .ca-sched-patient-chevron {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 20px; height: 20px; flex-shrink: 0;
+      font-size: 14px; color: #1861f2; font-weight: 700;
+    }
+    .ca-sched-patient-name { font-size: 13px; font-weight: 700; color: #1a1f24; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ca-sched-patient-summary-lane { background: #f9fafb; }
+    .ca-sched-patient-row:hover .ca-sched-patient-summary-lane { background: rgba(24,97,242,0.03); }
     .ca-sched-critical-accent { border-left: 3px solid #bc2426; padding-left: 7px !important; }
     .ca-if-needed-tag { font-size: 11px; font-style: italic; color: #64676a; white-space: nowrap; }
 
@@ -1500,6 +1805,12 @@ export class CareActions implements OnChanges {
   @Input() embedded = false;
   /** When set, all tabs/tables/schedule filter to this single patient */
   @Input() patientFilter?: { name: string; pid: string };
+  /** Emitted when the user clicks the close button */
+  @Output() closed = new EventEmitter<void>();
+
+  closeModule() {
+    this.closed.emit();
+  }
 
   private ordersService = inject(OrdersService);
   private modalService  = inject(NgbModal);
@@ -1508,13 +1819,17 @@ export class CareActions implements OnChanges {
   showColumnConfig = false;
 
   // ---- Schedule state ----
-  schedView: 'unit' | 'patient' = 'unit';
   schedDate: Date = new Date();
   schedHours: number[] = [6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21];
   schedStartHour = 6;
   hourWidth = 72;
-  selectedPatientPid = '123455-9001';
   activeSchedTask: ScheduleTask | null = null;
+  /** Units shown (empty = all). */
+  selectedUnitIds: Set<string> = new Set();
+  /** Patient filter PIDs (empty set = all). */
+  selectedPatientPids: Set<string> = new Set();
+  unitDropdownOpen = false;
+  patientDropdownOpen = false;
   expandedPatients: Record<string, boolean> = {
     '123455-9001': true,
     '123456-9002': true,
@@ -1524,15 +1839,88 @@ export class CareActions implements OnChanges {
     '123460-9006': true,
   };
 
+  get selectedUnitsLabel(): string {
+    if (this.selectedUnitIds.size === 0) return 'All units';
+    return [...this.selectedUnitIds].join(', ');
+  }
+
+  clearSchedFilters(): void {
+    this.selectedUnitIds = new Set();
+    this.selectedPatientPids = new Set();
+  }
+
+  get selectedPatientsLabel(): string {
+    if (this.selectedPatientPids.size === 0) return 'All patients';
+    const names = this.schedPatients
+      .filter(p => this.selectedPatientPids.has(p.pid))
+      .map(p => p.name.split(' ')[0]);
+    return names.join(', ');
+  }
+
+  isPatientSelected(pid: string): boolean {
+    return this.selectedPatientPids.size === 0 || this.selectedPatientPids.has(pid);
+  }
+
+  togglePatientFilter(pid: string): void {
+    if (this.selectedPatientPids.size === 0) {
+      this.selectedPatientPids = new Set(this.schedPatients.map(p => p.pid).filter(p => p !== pid));
+    } else {
+      const next = new Set(this.selectedPatientPids);
+      if (next.has(pid)) {
+        next.delete(pid);
+        if (next.size === 0) { this.selectedPatientPids = new Set(); return; }
+      } else {
+        next.add(pid);
+        if (next.size === this.schedPatients.length) { this.selectedPatientPids = new Set(); return; }
+      }
+      this.selectedPatientPids = next;
+    }
+  }
+
+  get allSchedUnits(): string[] {
+    const units = this.schedPatients.map(p => p.unit ?? '').filter(u => u);
+    return [...new Set(units)];
+  }
+
+  get visibleSchedUnits(): string[] {
+    if (this.selectedUnitIds.size === 0) return this.allSchedUnits;
+    return this.allSchedUnits.filter(u => this.selectedUnitIds.has(u));
+  }
+
+  isUnitSelected(unit: string): boolean {
+    return this.selectedUnitIds.size === 0 || this.selectedUnitIds.has(unit);
+  }
+
+  toggleUnitFilter(unit: string): void {
+    // Start from all-selected implicit state
+    if (this.selectedUnitIds.size === 0) {
+      // Deselect only this one unit (show all others)
+      this.selectedUnitIds = new Set(this.allSchedUnits.filter(u => u !== unit));
+    } else {
+      const next = new Set(this.selectedUnitIds);
+      if (next.has(unit)) {
+        next.delete(unit);
+        // If none left, go back to "all"
+        if (next.size === 0) { this.selectedUnitIds = new Set(); return; }
+      } else {
+        next.add(unit);
+        // If all selected again, go back to implicit "all"
+        if (next.size === this.allSchedUnits.length) { this.selectedUnitIds = new Set(); return; }
+      }
+      this.selectedUnitIds = next;
+    }
+  }
+
+  getUnitPatients(unit: string): SchedulePatient[] {
+    return this.displayVisibleSchedPatients.filter(p => p.unit === unit);
+  }
+
   togglePatientGroup(pid: string): void {
     this.expandedPatients[pid] = !(this.expandedPatients[pid] ?? true);
   }
 
   ngOnChanges(): void {
     if (this.patientFilter) {
-      // In single-patient mode: always use patient view on the schedule
-      this.schedView = 'patient';
-      this.selectedPatientPid = this.patientFilter.pid;
       this.expandedPatients[this.patientFilter.pid] = true;
     }
   }
@@ -1546,17 +1934,31 @@ export class CareActions implements OnChanges {
   get schedTasks():    ScheduleTask[]   { return this.ordersService.caSchedTasks(); }
 
   get displayOrders(): OrderRow[] {
-    if (!this.patientFilter) return this.orders;
-    return this.orders
-      .filter(o => o.patient === 'Anna Müller')
-      .map(o => ({ ...o, patient: this.patientFilter!.name, pid: this.patientFilter!.pid }));
+    const base = !this.patientFilter
+      ? [...this.orders]
+      : this.orders
+          .filter(o => o.patient === 'Anna Müller')
+          .map(o => ({ ...o, patient: this.patientFilter!.name, pid: this.patientFilter!.pid }));
+
+    const col = this.orderSortCol as keyof OrderRow;
+    const dir = this.orderSortDir === 'asc' ? 1 : -1;
+    const sortFn = (a: OrderRow, b: OrderRow) =>
+      String(a[col] ?? '').localeCompare(String(b[col] ?? '')) * dir;
+
+    const crit   = base.filter(r => r.severity === 'critical').sort(sortFn);
+    const normal = base.filter(r => r.severity !== 'critical').sort(sortFn);
+    return [...crit, ...normal];
   }
 
   get displayTaskRows(): TaskRow[] {
-    if (!this.patientFilter) return this.taskRows;
-    return this.taskRows
-      .filter(t => t.patient === 'Anna Müller')
-      .map(t => ({ ...t, patient: this.patientFilter!.name, pid: this.patientFilter!.pid }));
+    const base = !this.patientFilter
+      ? [...this.taskRows]
+      : this.taskRows
+          .filter(t => t.patient === 'Anna Müller')
+          .map(t => ({ ...t, patient: this.patientFilter!.name, pid: this.patientFilter!.pid }));
+    const crit   = base.filter(t => t.severity === 'critical');
+    const normal = base.filter(t => t.severity !== 'critical');
+    return [...crit, ...normal];
   }
 
   get displaySchedTasks(): ScheduleTask[] {
@@ -1570,17 +1972,11 @@ export class CareActions implements OnChanges {
     if (this.patientFilter) {
       return [{ name: this.patientFilter.name, pid: this.patientFilter.pid, hasIfNeeded: true, severity: undefined }];
     }
-    if (this.schedView === 'unit') return this.schedPatients;
-    return this.schedPatients.filter(p => p.pid === this.selectedPatientPid);
-  }
-
-  get visibleSchedPatients(): SchedulePatient[] {
-    if (this.schedView === 'unit') return this.schedPatients;
-    return this.schedPatients.filter(p => p.pid === this.selectedPatientPid);
-  }
-
-  getSelectedPatient(): SchedulePatient | undefined {
-    return this.schedPatients.find(p => p.pid === this.selectedPatientPid);
+    let patients = this.schedPatients;
+    if (this.selectedPatientPids.size > 0) {
+      patients = patients.filter(p => this.selectedPatientPids.has(p.pid));
+    }
+    return patients;
   }
 
   getPatientSchedTasks(pid: string): ScheduleTask[] {
@@ -1630,12 +2026,7 @@ export class CareActions implements OnChanges {
   nextSchedDay(): void { const d = new Date(this.schedDate); d.setDate(d.getDate()+1); this.schedDate = d; }
   goSchedToday(): void { this.schedDate = new Date(); }
 
-  setPatientView(): void {
-    this.schedView = 'patient';
-    if (!this.selectedPatientPid && this.schedPatients.length > 0) {
-      this.selectedPatientPid = this.schedPatients[0].pid;
-    }
-  }
+  // schedView removed — always unit accordion
 
   openExecPanel(task: ScheduleTask): void { this.activeSchedTask = { ...task }; }
   closeExecPanel(): void { this.activeSchedTask = null; }
@@ -1671,6 +2062,21 @@ export class CareActions implements OnChanges {
 
   occurrenceRecordedCount(task: TaskRow): number {
     return (task.occurrences ?? []).filter(o => o.status !== 'planned').length;
+  }
+
+  /** Parse "DD.MM.YYYY HH:MM" into a Date object */
+  private parseOccurrenceDate(scheduledAt: string): Date {
+    const [datePart, timePart = '00:00'] = scheduledAt.split(' ');
+    const [day, month, year] = datePart.split('.').map(Number);
+    const [hour, minute] = timePart.split(':').map(Number);
+    return new Date(year, month - 1, day, hour, minute);
+  }
+
+  /** True if the occurrence is scheduled strictly after end of today */
+  isOccurrenceFuture(occ: { scheduledAt: string }): boolean {
+    const endOfToday = new Date();
+    endOfToday.setHours(23, 59, 59, 999);
+    return this.parseOccurrenceDate(occ.scheduledAt) > endOfToday;
   }
 
   openOrderDetail(order: OrderRow): void {
@@ -1786,6 +2192,18 @@ export class CareActions implements OnChanges {
     assignedTo: true,
     createdBy:  true,
   };
+
+  orderSortCol = 'created';
+  orderSortDir: 'asc' | 'desc' = 'asc';
+
+  sortOrdersBy(col: string) {
+    if (this.orderSortCol === col) {
+      this.orderSortDir = this.orderSortDir === 'asc' ? 'desc' : 'asc';
+    } else {
+      this.orderSortCol = col;
+      this.orderSortDir = 'asc';
+    }
+  }
 
   toggleColumn(key: string) {
     this.visibleColumns[key] = !this.visibleColumns[key];
