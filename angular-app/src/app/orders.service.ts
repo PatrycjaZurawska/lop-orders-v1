@@ -13,7 +13,7 @@ export interface DashOrder {
   orderName: string;
   tasksStatus: string;
   assignee: string;
-  status: 'new' | 'in-progress' | 'completed' | 'pending';
+  status: 'new' | 'in-progress' | 'completed';
   severity?: 'critical';
 }
 
@@ -22,7 +22,7 @@ export interface DashTask {
   pid: string;
   time: string;
   taskName: string;
-  status: 'new' | 'in-progress' | 'pending' | 'completed';
+  status: 'new' | 'in-progress' | 'completed';
   severity?: 'critical';
   unit?: string;
   assignedBy?: string;
@@ -38,9 +38,10 @@ export interface ScheduleTask {
   hour: number;
   minute: number;
   duration: number;
-  status: 'planned' | 'completed' | 'not-performed' | 'overdue';
+  status: 'planned' | 'completed' | 'not-performed' | 'overdue' | 'new' | 'in-progress';
   severity?: 'critical';
   ifNeeded?: boolean;
+  label?: string;  // short text shown next to status icon in the schedule cell
 }
 
 export interface SchedulePatient {
@@ -50,6 +51,7 @@ export interface SchedulePatient {
   severity?: 'critical';
   unit?: string;                 // e.g. '2102Y'
   hasOverdueOtherDays?: boolean; // patient has overdue tasks on dates ≠ today
+  notes?: string;                // Notizen row text
 }
 
 export interface TaskRow {
@@ -61,7 +63,7 @@ export interface TaskRow {
   source: string;
   sourceLabel: string;
   execution: string;
-  status: 'new' | 'in-progress' | 'pending' | 'completed' | 'not-performed' | 'deferred';
+  status: 'new' | 'in-progress' | 'completed' | 'not-performed' | 'deferred' | 'cancelled';
   unit: string;
   nurse: string;
   assignedBy: string;
@@ -88,7 +90,7 @@ export interface OrderRow {
   severity?: 'critical';
   orderType: string;
   orderName: string;
-  status: 'new' | 'in-progress' | 'completed' | 'pending' | 'cancelled';
+  status: 'new' | 'in-progress' | 'completed' | 'cancelled';
   tasks: string;
   deadline: string;
   unit: string;
@@ -101,12 +103,14 @@ export interface OrderDetailTask {
   name: string;
   freq: string;                                    // e.g. 'Daily', 'If needed', 'Every 4h', 'Once'
   schedTimes?: string[];                           // e.g. ['08:00', '20:00'] — times shown in panel
-  status: 'planned' | 'completed' | 'overdue' | 'not-performed' | 'deferred';
+  status: 'new' | 'in-progress' | 'planned' | 'completed' | 'overdue' | 'not-performed' | 'deferred';
   assignee?: string;
   comment?: string;
   billingCode?: string;                            // e.g. 'AL.10.10' — from catalogue
   billingDuration?: number;                        // LEP minutes (Switzerland)
+  estimatedTime?: number;                          // estimated minutes
   timeSpent?: number;                              // minutes actually spent (recorded by executor)
+  responsibleClinician?: string;                   // person responsible for this specific task
 }
 
 export interface OrderDetail {
@@ -118,6 +122,7 @@ export interface OrderDetail {
   clinicalIntent: string;
   responsibleKind: 'Person' | 'Role' | 'Unit';
   responsibleValue: string;
+  speciality?: string;
   tasks: OrderDetailTask[];
   approvalStatus: 'draft' | 'unsigned' | 'approved';
 }
@@ -125,115 +130,151 @@ export interface OrderDetail {
 // ── Baseline mock data (previously inlined in each component) ───────────────
 
 const INITIAL_DASH_ORDERS: DashOrder[] = [
-  { patient: 'Anna Müller',    pid: '123455-9001', orderName: 'Blood Draw',                  tasksStatus: '2/3 completed', assignee: 'Sonja Weber',      status: 'in-progress', severity: 'critical' },
-  { patient: 'Anna Müller',    pid: '123455-9001', orderName: 'Administer Amoxicillin',       tasksStatus: '0/2 completed', assignee: 'Sonja Weber',      status: 'new',         severity: 'critical' },
-  { patient: 'Markus Schmidt', pid: '123456-9002', orderName: 'Administer Amoxicillin 500mg', tasksStatus: '1/3 completed', assignee: 'Julia Fischer',    status: 'in-progress', severity: 'critical' },
-  { patient: 'Laura Klein',    pid: '123457-9003', orderName: 'Wound Dressing Change',        tasksStatus: '1/1 completed', assignee: 'Peter Schneider',  status: 'completed' },
-  { patient: 'Felix Bauer',    pid: '123458-9004', orderName: 'Compression Stockings',        tasksStatus: '0/1 completed', assignee: 'Miriam Hoffmann',  status: 'pending' },
-  { patient: 'Sophie Lange',   pid: '123459-9005', orderName: 'Physiotherapy Session',        tasksStatus: '1/2 completed', assignee: 'Thomas Berger',    status: 'in-progress' },
-  { patient: 'Klaus Mayer',    pid: '123460-9006', orderName: 'Echocardiogram',               tasksStatus: '0/1 completed', assignee: 'Sonja Weber',      status: 'new' },
-  { patient: 'Eva Richter',    pid: '123461-9007', orderName: 'CT Head Scan',                 tasksStatus: '1/1 completed', assignee: 'Julia Fischer',    status: 'completed' },
-  { patient: 'Hans Vogel',     pid: '123462-9008', orderName: 'Bladder Catheterisation',      tasksStatus: '0/2 completed', assignee: 'Miriam Hoffmann',  status: 'new' },
-  { patient: 'Ingrid Braun',   pid: '123463-9009', orderName: 'Nebuliser Treatment',          tasksStatus: '1/3 completed', assignee: 'Thomas Berger',    status: 'in-progress' },
+  { patient: 'Margaret Collins',  pid: 'P-8801', orderName: 'Post-operative monitoring',       tasksStatus: '2/4 completed', assignee: 'Nurse Sarah Dawson',       status: 'in-progress', severity: 'critical' },
+  { patient: 'Margaret Collins',  pid: 'P-8801', orderName: 'IV cefuroxime course',             tasksStatus: '1/3 completed', assignee: 'Nurse Sarah Dawson',       status: 'in-progress', severity: 'critical' },
+  { patient: 'James Harrington',  pid: 'P-8802', orderName: 'Cardiac monitoring protocol',      tasksStatus: '2/5 completed', assignee: 'Nurse Claire Morton',      status: 'in-progress', severity: 'critical' },
+  { patient: 'Patricia Walsh',    pid: 'P-8803', orderName: 'Hip rehabilitation plan',           tasksStatus: '1/5 completed', assignee: 'Physiotherapist R. King',  status: 'in-progress' },
+  { patient: 'Robert Nolan',      pid: 'P-8804', orderName: 'Wound care protocol',               tasksStatus: '2/5 completed', assignee: 'Nurse Tom Bradley',        status: 'in-progress' },
+  { patient: 'Dorothy Simmons',   pid: 'P-8805', orderName: 'Nebuliser therapy',                 tasksStatus: '2/4 completed', assignee: 'Nurse Jane Abbott',        status: 'in-progress' },
+  { patient: 'William Fletcher',  pid: 'P-8806', orderName: 'Blood glucose monitoring',          tasksStatus: '2/3 completed', assignee: 'Nurse Angela Perry',       status: 'in-progress' },
+  { patient: 'Annika Larsson',    pid: 'P-8807', orderName: 'CT chest — radiologist review',     tasksStatus: '1/1 completed', assignee: 'Radiographer A. Ross',     status: 'completed'   },
+  { patient: 'Thomas Eriksen',    pid: 'P-8808', orderName: 'Compression stocking therapy',      tasksStatus: '0/1 completed', assignee: 'Nurse Tom Bradley',        status: 'new'         },
+  { patient: 'Sandra Torres',     pid: 'P-8809', orderName: 'Bladder catheterisation',            tasksStatus: '0/2 completed', assignee: 'Nurse Claire Morton',      status: 'new'         },
 ];
 
 const INITIAL_DASH_TASKS: DashTask[] = [
-  { patient: 'Anna Müller',    pid: '123455-9001', time: '08:00', taskName: 'Morning Medication',        status: 'completed',   severity: 'critical', unit: '2102Y', assignedBy: 'Dr. Erik Lund'       },
-  { patient: 'Anna Müller',    pid: '123455-9001', time: '13:30', taskName: 'Give Medication',            status: 'new',         severity: 'critical', unit: '2102Y', assignedBy: 'Dr. Erik Lund'       },
-  { patient: 'Markus Schmidt', pid: '123456-9002', time: '10:00', taskName: 'Administer Injection',       status: 'new',         severity: 'critical', unit: '3101Y', assignedBy: 'Dr. Anna Becker'     },
-  { patient: 'Laura Klein',    pid: '123457-9003', time: '08:30', taskName: 'Blood Pressure Check',       status: 'completed',                         unit: '2104Y', assignedBy: 'Dr. Hans Meyer'      },
-  { patient: 'Laura Klein',    pid: '123457-9003', time: '12:00', taskName: 'Monitor Vital Signs',        status: 'in-progress',                       unit: '2104Y', assignedBy: 'Dr. Hans Meyer'      },
-  { patient: 'Felix Bauer',    pid: '123458-9004', time: '12:00', taskName: 'Change Dressings',           status: 'in-progress',                       unit: '2105Y', assignedBy: 'Dr. Lisa Krug'       },
-  { patient: 'Sophie Lange',   pid: '123459-9005', time: '14:00', taskName: 'Physiotherapy Exercises',    status: 'new',                               unit: '3101Y', assignedBy: 'Dr. Paul Müller'     },
-  { patient: 'Klaus Mayer',    pid: '123460-9006', time: '15:00', taskName: 'Blood Pressure Check',       status: 'new',                               unit: '2102Y', assignedBy: 'Nurse Sonja Weber'   },
-  { patient: 'Hans Vogel',     pid: '123462-9008', time: '13:30', taskName: 'Catheter Flush',             status: 'pending',                           unit: '2103Y', assignedBy: 'Nurse Julia Fischer' },
-  { patient: 'Ingrid Braun',   pid: '123463-9009', time: '16:00', taskName: 'Nebuliser Treatment',        status: 'new',                               unit: '4203B', assignedBy: 'Dr. Karl Schmidt'    },
+  { patient: 'Margaret Collins',  pid: 'P-8801', time: '06:00', taskName: 'Vital signs — BP, HR, SpO₂, Temp',  status: 'completed',   severity: 'critical', unit: '2102Y', assignedBy: 'Dr. Rachel Webb'  },
+  { patient: 'Margaret Collins',  pid: 'P-8801', time: '10:00', taskName: 'IV cefuroxime 750mg',                status: 'in-progress', severity: 'critical', unit: '2102Y', assignedBy: 'Dr. Rachel Webb'  },
+  { patient: 'James Harrington',  pid: 'P-8802', time: '08:00', taskName: '12-lead ECG recording',              status: 'completed',   severity: 'critical', unit: '2102Y', assignedBy: 'Dr. Owen Clarke'  },
+  { patient: 'James Harrington',  pid: 'P-8802', time: '10:00', taskName: 'Blood glucose check',                status: 'new',         severity: 'critical', unit: '2102Y', assignedBy: 'Dr. Owen Clarke'  },
+  { patient: 'Patricia Walsh',    pid: 'P-8803', time: '07:00', taskName: 'Anti-thrombotic stockings',          status: 'completed',                         unit: '3101Y', assignedBy: 'Dr. Fiona Grant'  },
+  { patient: 'Patricia Walsh',    pid: 'P-8803', time: '10:00', taskName: 'Physiotherapy — gait training',      status: 'in-progress',                       unit: '3101Y', assignedBy: 'Dr. Fiona Grant'  },
+  { patient: 'Robert Nolan',      pid: 'P-8804', time: '09:00', taskName: 'Wound dressing change',              status: 'in-progress',                       unit: '3101Y', assignedBy: 'Dr. Ian Mackay'   },
+  { patient: 'Dorothy Simmons',   pid: 'P-8805', time: '08:00', taskName: 'Nebuliser treatment',                status: 'completed',                         unit: '4203B', assignedBy: 'Dr. Helen Shore'  },
+  { patient: 'Dorothy Simmons',   pid: 'P-8805', time: '10:00', taskName: 'SpO₂ monitoring',                    status: 'new',                               unit: '4203B', assignedBy: 'Dr. Helen Shore'  },
+  { patient: 'William Fletcher',  pid: 'P-8806', time: '07:00', taskName: 'Blood glucose check',                status: 'completed',                         unit: '4203B', assignedBy: 'Dr. Neil Frost'   },
 ];
 
 const INITIAL_CA_ORDERS: OrderRow[] = [
-  { id: 'o1',  created: '20.2.2024 11:35', patient: 'Anna Müller',    pid: '123455-9001', severity: 'critical', orderType: 'Ward order',     orderName: 'Post-op monitoring',        status: 'new',         tasks: '0/2',  deadline: '28.2.2024', unit: '2102Y', assignedTo: 'Dr. Sonja Weber',           createdBy: 'Dr. Erik Lund'        },
-  { id: 'o2',  created: '20.2.2024 11:35', patient: 'Lars Hansen',    pid: '123455-9001', severity: 'critical', orderType: 'Referral order', orderName: 'Cardiology referral',       status: 'in-progress', tasks: '2/4',  deadline: '01.3.2024', unit: '2102Y', assignedTo: 'Jonas Berg',                createdBy: 'Nurse Maria Nilsson'  },
-  { id: 'o3',  created: '20.2.2024 11:35', patient: 'Emilia Rossi',   pid: '123455-9001',                       orderType: 'Phone order',    orderName: 'Blood work',                status: 'new',         tasks: '0/1',  deadline: '02.3.2024', unit: '3101Y', assignedTo: 'Karin Virtanen',            createdBy: 'Dr. Lukas Schneider'  },
-  { id: 'o4',  created: '20.2.2024 11:35', patient: 'Annika Müller',  pid: '123455-9001',                       orderType: 'Ward order',     orderName: 'Rehabilitation plan',       status: 'in-progress', tasks: '2/5',  deadline: '05.3.2024', unit: '2102Y', assignedTo: 'Kingston-Kupiainen Maria', createdBy: 'Dr. Petra Novak'      },
-  { id: 'o5',  created: '20.2.2024 11:35', patient: 'Lea Fischer',    pid: '123455-9001',                       orderType: 'Referral order', orderName: 'Orthopedic follow-up',      status: 'in-progress', tasks: '1/2',  deadline: '03.3.2024', unit: '4203B', assignedTo: 'Dr. Markus Keller',         createdBy: 'Nurse Hanna Koskinen' },
-  { id: 'o6',  created: '20.2.2024 11:35', patient: 'Mikkel Jensen',  pid: '123455-9001',                       orderType: 'Ward order',     orderName: 'Wound care protocol',       status: 'in-progress', tasks: '2/5',  deadline: '04.3.2024', unit: '3101Y', assignedTo: 'Daniel Sørensen',           createdBy: 'Dr. Elena Petrova'    },
-  { id: 'o7',  created: '20.2.2024 11:35', patient: 'Sonja Lindberg', pid: '123455-9001',                       orderType: 'Phone order',    orderName: 'Medication review',         status: 'new',         tasks: '0/3',  deadline: '06.3.2024', unit: '1104A', assignedTo: 'Dr. Anne Weber',             createdBy: 'Dr. Thomas Bauer'     },
-  { id: 'o8',  created: '20.2.2024 11:35', patient: 'Matteo Bianchi', pid: '123455-9001',                       orderType: 'Referral order', orderName: 'Neurology referral',        status: 'in-progress', tasks: '4/6',  deadline: '07.3.2024', unit: '2102Y', assignedTo: 'Mika Laine',                createdBy: 'Nurse Ingrid Dahl'    },
-  { id: 'o9',  created: '20.2.2024 11:35', patient: 'Nora Johansson', pid: '123455-9001',                       orderType: 'Ward order',     orderName: 'Discharge planning',        status: 'new',         tasks: '0/2',  deadline: '08.3.2024', unit: '4203B', assignedTo: 'Laura Nieminen',            createdBy: 'Dr. Karl Hoffmann'    },
-  { id: 'o10', created: '20.2.2024 11:35', patient: 'Daniel Schmidt', pid: '123455-9001',                       orderType: 'Ward order',     orderName: 'Pain management plan',      status: 'in-progress', tasks: '1/4',  deadline: '09.3.2024', unit: '3101Y', assignedTo: 'Sanne Lindholm',            createdBy: 'Dr. Eva Lundqvist'    },
-  { id: 'o11', created: '20.2.2024 11:35', patient: 'Klara Svensson', pid: '123455-9001',                       orderType: 'Phone order',    orderName: 'Post-discharge check',      status: 'completed',   tasks: '2/2',  deadline: '10.3.2024', unit: '2102Y', assignedTo: 'Jonas Aaltonen',            createdBy: 'Nurse Lena Weber'     },
-  { id: 'o12', created: '20.2.2024 11:35', patient: 'Oliver Wagner',  pid: '123455-9001',                       orderType: 'Ward order',     orderName: 'Fluid balance monitoring',  status: 'in-progress', tasks: '2/3',  deadline: '11.3.2024', unit: '1104A', assignedTo: 'Dr. Daniel Novak',          createdBy: 'Dr. Antti Korhonen'   },
-  { id: 'o13', created: '20.2.2024 11:35', patient: 'Elisa Conti',    pid: '123455-9001',                       orderType: 'Referral order', orderName: 'Physiotherapy referral',    status: 'in-progress', tasks: '1/2',  deadline: '12.3.2024', unit: '4203B', assignedTo: 'Anna Bergström',            createdBy: 'Dr. Martin Keller'    },
-  { id: 'o14', created: '20.2.2024 11:35', patient: 'Hendrik Olsen',  pid: '123455-9001',                       orderType: 'Ward order',     orderName: 'Vital signs protocol',      status: 'pending',     tasks: '1/5',  deadline: '13.3.2024', unit: '2102Y', assignedTo: 'Erik Schneider',            createdBy: 'Nurse Sara Niemi'     },
-  { id: 'o15', created: '20.2.2024 11:35', patient: 'Mia Becker',     pid: '123455-9001',                       orderType: 'Phone order',    orderName: 'Lab results follow-up',     status: 'cancelled',   tasks: '2/5',  deadline: '14.3.2024', unit: '3101Y', assignedTo: 'Stefan Meier',              createdBy: 'Dr. Lukas Bergmann'   },
-  { id: 'o16', created: '20.2.2024 11:35', patient: 'Tobias Eriksen', pid: '123455-9001',                       orderType: 'Referral order', orderName: 'Endocrinology referral',    status: 'completed',   tasks: '2/2',  deadline: '15.3.2024', unit: '1104A', assignedTo: 'Petra Lind',                createdBy: 'Dr. Hanna Weber'      },
-  { id: 'o17', created: '20.2.2024 11:35', patient: 'Clara Hoffmann', pid: '123455-9001',                       orderType: 'Ward order',     orderName: 'Nutrition assessment',      status: 'completed',   tasks: '3/3',  deadline: '16.3.2024', unit: '2102Y', assignedTo: 'Elena Virtanen',            createdBy: 'Nurse Elin Saarinen'  },
-  { id: 'o18', created: '20.2.2024 11:35', patient: 'Laura Petersen', pid: '123455-9001',                       orderType: 'Phone order',    orderName: 'GP handover summary',       status: 'completed',   tasks: '1/1',  deadline: '17.3.2024', unit: '3101Y', assignedTo: 'Anna Novak',                createdBy: 'Dr. Matteo Ricci'     },
+  { id: 'o1',  created: '09.5.2026 07:20', patient: 'Margaret Collins',  pid: 'P-8801', severity: 'critical', orderType: 'Ward order',     orderName: 'Post-operative monitoring',         status: 'in-progress', tasks: '2/4',  deadline: '16.5.2026', unit: '2102Y', assignedTo: 'Nurse Sarah Dawson',       createdBy: 'Dr. Rachel Webb'    },
+  { id: 'o2',  created: '09.5.2026 07:20', patient: 'Margaret Collins',  pid: 'P-8801', severity: 'critical', orderType: 'Ward order',     orderName: 'IV cefuroxime 750mg course',         status: 'in-progress', tasks: '1/3',  deadline: '16.5.2026', unit: '2102Y', assignedTo: 'Nurse Sarah Dawson',       createdBy: 'Dr. Rachel Webb'    },
+  { id: 'o3',  created: '10.5.2026 09:45', patient: 'James Harrington',  pid: 'P-8802', severity: 'critical', orderType: 'Ward order',     orderName: 'Cardiac monitoring protocol',        status: 'in-progress', tasks: '2/5',  deadline: '17.5.2026', unit: '2102Y', assignedTo: 'Nurse Claire Morton',     createdBy: 'Dr. Owen Clarke'    },
+  { id: 'o4',  created: '10.5.2026 09:45', patient: 'James Harrington',  pid: 'P-8802', severity: 'critical', orderType: 'Ward order',     orderName: 'Anticoagulation — enoxaparin',       status: 'in-progress', tasks: '3/4',  deadline: '17.5.2026', unit: '2102Y', assignedTo: 'Nurse Claire Morton',     createdBy: 'Dr. Owen Clarke'    },
+  { id: 'o5',  created: '08.5.2026 11:10', patient: 'Patricia Walsh',    pid: 'P-8803',                       orderType: 'Ward order',     orderName: 'Hip rehabilitation plan',             status: 'in-progress', tasks: '1/5',  deadline: '20.5.2026', unit: '3101Y', assignedTo: 'Physiotherapist R. King', createdBy: 'Dr. Fiona Grant'    },
+  { id: 'o6',  created: '07.5.2026 14:30', patient: 'Robert Nolan',      pid: 'P-8804',                       orderType: 'Ward order',     orderName: 'Wound care protocol',                 status: 'in-progress', tasks: '2/5',  deadline: '18.5.2026', unit: '3101Y', assignedTo: 'Nurse Tom Bradley',       createdBy: 'Dr. Ian Mackay'     },
+  { id: 'o7',  created: '07.5.2026 14:30', patient: 'Robert Nolan',      pid: 'P-8804',                       orderType: 'Ward order',     orderName: 'Oral amoxicillin 500mg course',       status: 'in-progress', tasks: '2/2',  deadline: '17.5.2026', unit: '3101Y', assignedTo: 'Nurse Tom Bradley',       createdBy: 'Dr. Ian Mackay'     },
+  { id: 'o8',  created: '11.5.2026 08:00', patient: 'Dorothy Simmons',   pid: 'P-8805',                       orderType: 'Ward order',     orderName: 'Nebuliser therapy',                   status: 'in-progress', tasks: '2/4',  deadline: '15.5.2026', unit: '4203B', assignedTo: 'Nurse Jane Abbott',       createdBy: 'Dr. Helen Shore'    },
+  { id: 'o9',  created: '11.5.2026 08:00', patient: 'Dorothy Simmons',   pid: 'P-8805',                       orderType: 'Ward order',     orderName: 'Respiratory monitoring',              status: 'in-progress', tasks: '3/5',  deadline: '15.5.2026', unit: '4203B', assignedTo: 'Nurse Jane Abbott',       createdBy: 'Dr. Helen Shore'    },
+  { id: 'o10', created: '12.5.2026 10:15', patient: 'William Fletcher',  pid: 'P-8806',                       orderType: 'Ward order',     orderName: 'Blood glucose monitoring',            status: 'in-progress', tasks: '2/3',  deadline: '19.5.2026', unit: '4203B', assignedTo: 'Nurse Angela Perry',      createdBy: 'Dr. Neil Frost'     },
+  { id: 'o11', created: '12.5.2026 10:15', patient: 'William Fletcher',  pid: 'P-8806',                       orderType: 'Ward order',     orderName: 'Basal-bolus insulin protocol',         status: 'in-progress', tasks: '1/3',  deadline: '19.5.2026', unit: '4203B', assignedTo: 'Nurse Angela Perry',      createdBy: 'Dr. Neil Frost'     },
+  { id: 'o12', created: '05.5.2026 15:00', patient: 'Annika Larsson',    pid: 'P-8807',                       orderType: 'Referral order', orderName: 'CT chest — radiologist review',       status: 'completed',   tasks: '1/1',  deadline: '07.5.2026', unit: '1104A', assignedTo: 'Radiographer A. Ross',    createdBy: 'Dr. Stefan Meier'   },
+  { id: 'o13', created: '06.5.2026 09:00', patient: 'Thomas Eriksen',    pid: 'P-8808',                       orderType: 'Ward order',     orderName: 'Compression stocking therapy',        status: 'new',         tasks: '0/1',  deadline: '13.5.2026', unit: '3101Y', assignedTo: 'Nurse Tom Bradley',       createdBy: 'Dr. Fiona Grant'    },
+  { id: 'o14', created: '12.5.2026 17:30', patient: 'Sandra Torres',     pid: 'P-8809',                       orderType: 'Phone order',    orderName: 'Bladder catheterisation',              status: 'new',         tasks: '0/2',  deadline: '13.5.2026', unit: '2102Y', assignedTo: 'Nurse Claire Morton',     createdBy: 'Dr. Rachel Webb'    },
+  { id: 'o15', created: '01.5.2026 13:20', patient: 'Henrik Olsen',      pid: 'P-8810',                       orderType: 'Referral order', orderName: 'Physiotherapy — post knee repair',     status: 'in-progress', tasks: '3/6',  deadline: '15.5.2026', unit: '3101Y', assignedTo: 'Physiotherapist R. King', createdBy: 'Dr. Ian Mackay'     },
+  { id: 'o16', created: '02.5.2026 11:00', patient: 'Laura Petersen',    pid: 'P-8811',                       orderType: 'Ward order',     orderName: 'Discharge planning',                  status: 'completed',   tasks: '2/2',  deadline: '10.5.2026', unit: '2102Y', assignedTo: 'Nurse Sarah Dawson',      createdBy: 'Dr. Rachel Webb'    },
+  { id: 'o17', created: '29.4.2026 10:45', patient: 'Clara Hoffmann',    pid: 'P-8812',                       orderType: 'Ward order',     orderName: 'Nutrition assessment',                status: 'completed',   tasks: '3/3',  deadline: '06.5.2026', unit: '4203B', assignedTo: 'Dietitian K. Ellis',      createdBy: 'Dr. Neil Frost'     },
+  { id: 'o18', created: '04.5.2026 08:30', patient: 'Mikkel Jensen',     pid: 'P-8813',                       orderType: 'Ward order',     orderName: 'Pain management plan',                status: 'cancelled',   tasks: '1/4',  deadline: '09.5.2026', unit: '3101Y', assignedTo: 'Nurse Tom Bradley',       createdBy: 'Dr. Ian Mackay'     },
 ];
 
 // ── Order detail mocks (keyed by order id) ───────────────────────────────────
 // ASSUMPTION: Detail data is mocked per order; real implementation would fetch from API.
 const ORDER_DETAIL_MAP: Record<string, OrderDetail> = {
   o1: {
-    id: 'o1', createdAt: '20.02.2024  11:35', createdBy: 'Dr. Erik Lund',
+    id: 'o1', createdAt: '09.05.2026  07:20', createdBy: 'Dr. Rachel Webb',
     urgency: 'Critical', approvalStatus: 'unsigned',
-    clinicalIntent: 'Patient recovering from abdominal surgery. Monitor vitals and pain levels every 4 hours. Ensure IV line is patent.',
-    responsibleKind: 'Person', responsibleValue: 'Dr. Sonja Weber',
+    clinicalIntent: 'Patient post abdominal surgery, day 4. Monitor vitals and pain every 4 hours. Wound drain in situ — inspect and document output. Ensure IV line is patent.',
+    responsibleKind: 'Person', responsibleValue: 'Nurse Sarah Dawson', speciality: 'Surgery',
     tasks: [
-      { name: 'Measure vital signs (BP, HR, RR, Temp, SpO₂)', freq: 'Every 4h',  schedTimes: ['06:00','10:00','14:00','18:00','22:00'], status: 'planned',    assignee: 'Nurse Sonja Weber'   },
-      { name: 'Administer prescribed analgesics (e.g. paracetamol IV)', freq: 'If needed', schedTimes: [],                                    status: 'planned',    assignee: 'Nurse Sonja Weber'   },
+      { name: 'Vital signs — BP, HR, RR, SpO₂, Temp',    freq: 'Every 4h',  schedTimes: ['06:00','10:00','14:00','18:00','22:00'], status: 'planned', assignee: 'Nurse Sarah Dawson', estimatedTime: 10, responsibleClinician: 'Nurse Sarah Dawson' },
+      { name: 'IV access patency check',                   freq: 'Every 8h',  schedTimes: ['06:00','14:00','22:00'],                 status: 'planned', assignee: 'Nurse Sarah Dawson', estimatedTime: 5,  responsibleClinician: 'Nurse Sarah Dawson' },
+      { name: 'Pain assessment — NRS scale',               freq: '3× daily',  schedTimes: ['08:00','14:00','20:00'],                 status: 'planned', assignee: 'Nurse Sarah Dawson', estimatedTime: 8  },
+      { name: 'Wound drain inspection — document output',  freq: '2× daily',  schedTimes: ['08:00','18:00'],                         status: 'planned', assignee: 'Nurse Sarah Dawson', estimatedTime: 15 },
+      { name: 'Rescue analgesia — IV morphine 2mg',        freq: 'If needed', status: 'planned', assignee: 'Nurse Sarah Dawson', estimatedTime: 10 },
     ],
   },
   o2: {
-    id: 'o2', createdAt: '20.02.2024  11:35', createdBy: 'Nurse Maria Nilsson',
+    id: 'o2', createdAt: '09.05.2026  07:20', createdBy: 'Dr. Rachel Webb',
     urgency: 'High', approvalStatus: 'approved',
-    clinicalIntent: 'Patient referred to cardiology for evaluation of persistent chest pain and arrhythmia. Holter monitor in place.',
-    responsibleKind: 'Person', responsibleValue: 'Jonas Berg',
+    clinicalIntent: 'IV cefuroxime for surgical site infection prophylaxis. 7-day course. Monitor renal function and signs of allergic reaction.',
+    responsibleKind: 'Person', responsibleValue: 'Nurse Sarah Dawson', speciality: 'Infectious Disease',
     tasks: [
-      { name: 'ECG 12-lead recording',                                  freq: '2× daily',  schedTimes: ['08:00','20:00'], status: 'completed',  assignee: 'Jonas Berg',         billingCode: 'AL.10.10', billingDuration: 15  },
-      { name: 'Administer prescribed antibiotics (e.g. IV cefuroxime)', freq: 'If needed', schedTimes: [],               status: 'completed',  assignee: 'Jonas Berg',         billingCode: 'MD.30.05', billingDuration: 10  },
-      { name: 'Administer oxygen therapy to maintain SpO₂ > 92 %',      freq: 'Every 4h',  schedTimes: ['06:00','10:00','14:00','18:00','22:00'], status: 'planned', assignee: 'Nurse Ingrid Dahl'  },
-      { name: 'Collect blood samples (CRP, leukocytes, blood cultures)', freq: '2× daily',  schedTimes: ['07:00','19:00'], status: 'planned',   assignee: 'Lab technician'      },
+      { name: 'Administer IV cefuroxime 750mg',              freq: 'Every 8h',  schedTimes: ['06:00','14:00','22:00'], status: 'planned', assignee: 'Nurse Sarah Dawson', billingCode: 'MD.30.05', billingDuration: 15, estimatedTime: 15, responsibleClinician: 'Nurse Sarah Dawson' },
+      { name: 'Renal function — urea & creatinine sample',   freq: '2× daily',  schedTimes: ['07:00','19:00'],         status: 'planned', assignee: 'Lab technician',     billingCode: 'LA.05.01', billingDuration: 10, estimatedTime: 10 },
+      { name: 'Document IV site — signs of phlebitis',       freq: 'Every 8h',  schedTimes: ['06:00','14:00','22:00'], status: 'planned', assignee: 'Nurse Sarah Dawson', estimatedTime: 5  },
+    ],
+  },
+  o3: {
+    id: 'o3', createdAt: '10.05.2026  09:45', createdBy: 'Dr. Owen Clarke',
+    urgency: 'Critical', approvalStatus: 'approved',
+    clinicalIntent: 'Continuous cardiac monitoring post-arrhythmia episode. 12-lead ECG twice daily. Telemetry active. Holter monitor review pending.',
+    responsibleKind: 'Person', responsibleValue: 'Nurse Claire Morton',
+    tasks: [
+      { name: '12-lead ECG recording',                         freq: '2× daily',  schedTimes: ['08:00','20:00'],                         status: 'completed', assignee: 'Nurse Claire Morton', billingCode: 'AL.10.10', billingDuration: 15 },
+      { name: 'Vital signs + telemetry check',                 freq: 'Every 4h',  schedTimes: ['06:00','10:00','14:00','18:00','22:00'],  status: 'planned',   assignee: 'Nurse Claire Morton' },
+      { name: 'Blood glucose check',                           freq: '3× daily',  schedTimes: ['07:00','12:00','18:00'],                  status: 'planned',   assignee: 'Nurse Claire Morton' },
+      { name: 'Document cardiac rhythm — Holter output',       freq: 'Once',      schedTimes: ['16:00'],                                 status: 'planned',   assignee: 'Dr. Owen Clarke'     },
+      { name: 'Patient education — activity restrictions',     freq: 'Once',      schedTimes: ['11:00'],                                 status: 'completed', assignee: 'Nurse Claire Morton' },
     ],
   },
   o4: {
-    id: 'o4', createdAt: '20.02.2024  11:35', createdBy: 'Dr. Petra Novak',
-    urgency: 'Normal', approvalStatus: 'unsigned',
-    clinicalIntent: 'Rehabilitation programme following left hip fracture fixation. Patient mobilising with walking frame.',
-    responsibleKind: 'Person', responsibleValue: 'Kingston-Kupiainen Maria',
+    id: 'o4', createdAt: '10.05.2026  09:45', createdBy: 'Dr. Owen Clarke',
+    urgency: 'High', approvalStatus: 'approved',
+    clinicalIntent: 'Enoxaparin 80mg SC once daily for DVT prophylaxis. Continue until fully ambulatory. Monitor platelet count.',
+    responsibleKind: 'Person', responsibleValue: 'Nurse Claire Morton',
     tasks: [
-      { name: 'Physiotherapy session — gait training',    freq: 'Daily',     schedTimes: ['10:00'],        status: 'completed',  assignee: 'Physiotherapist Tomas', billingCode: 'PT.20.15', billingDuration: 45 },
-      { name: 'Occupational therapy assessment',          freq: 'Once',      schedTimes: ['14:00'],        status: 'completed',  assignee: 'OT Sara Lund',          billingCode: 'OT.10.05', billingDuration: 60 },
-      { name: 'Pain assessment NRS scale',                freq: '3× daily',  schedTimes: ['08:00','14:00','20:00'], status: 'planned', assignee: 'Kingston-Kupiainen Maria' },
-      { name: 'Anti-thrombotic stockings application',    freq: 'Daily',     schedTimes: ['07:00'],        status: 'planned',    assignee: 'Kingston-Kupiainen Maria' },
-      { name: 'Wound inspection and dressing change',     freq: 'If needed', schedTimes: [],               status: 'planned',    assignee: 'Kingston-Kupiainen Maria' },
+      { name: 'Administer enoxaparin 80mg SC',        freq: 'Daily',    schedTimes: ['21:00'],         status: 'planned',   assignee: 'Nurse Claire Morton', billingCode: 'MD.30.10', billingDuration: 10 },
+      { name: 'Platelet count — blood sample',        freq: '2× daily', schedTimes: ['07:00','19:00'], status: 'planned',   assignee: 'Lab technician',      billingCode: 'LA.05.02', billingDuration: 10 },
+      { name: 'Document injection site — bruising',   freq: 'Daily',    schedTimes: ['21:00'],         status: 'planned',   assignee: 'Nurse Claire Morton' },
+      { name: 'Ambulation assessment',                freq: 'Daily',    schedTimes: ['10:00'],         status: 'completed', assignee: 'Nurse Claire Morton' },
+    ],
+  },
+  o5: {
+    id: 'o5', createdAt: '08.05.2026  11:10', createdBy: 'Dr. Fiona Grant',
+    urgency: 'Normal', approvalStatus: 'unsigned',
+    clinicalIntent: 'Post left hip fracture fixation rehabilitation. Patient mobilising with walking frame. Goal: independent on flat surface by discharge.',
+    responsibleKind: 'Person', responsibleValue: 'Physiotherapist R. King',
+    tasks: [
+      { name: 'Physiotherapy — gait training',        freq: 'Daily',     schedTimes: ['10:00'],                 status: 'planned',   assignee: 'Physiotherapist R. King', billingCode: 'PT.20.15', billingDuration: 45 },
+      { name: 'Pain assessment — NRS scale',          freq: '3× daily',  schedTimes: ['08:00','14:00','20:00'], status: 'planned',   assignee: 'Nurse Sarah Dawson' },
+      { name: 'Anti-thrombotic stockings',            freq: 'Daily',     schedTimes: ['07:00'],                 status: 'completed', assignee: 'Nurse Sarah Dawson',      billingCode: 'NU.15.05', billingDuration: 10 },
+      { name: 'Oral paracetamol 1g',                  freq: '3× daily',  schedTimes: ['08:00','14:00','20:00'], status: 'planned',   assignee: 'Nurse Sarah Dawson' },
+      { name: 'Wound inspection and dressing',        freq: 'If needed', schedTimes: [],                        status: 'planned',   assignee: 'Nurse Sarah Dawson' },
     ],
   },
   o6: {
-    id: 'o6', createdAt: '20.02.2024  11:35', createdBy: 'Dr. Elena Petrova',
+    id: 'o6', createdAt: '07.05.2026  14:30', createdBy: 'Dr. Ian Mackay',
     urgency: 'Normal', approvalStatus: 'draft',
-    clinicalIntent: 'Patient with venous leg ulcer showing signs of secondary infection. Wound bed preparation ongoing.',
-    responsibleKind: 'Person', responsibleValue: 'Daniel Sørensen',
+    clinicalIntent: 'Venous leg ulcer with secondary infection, left lower limb. Wound bed preparation with Betadine compress. Daily measurement and photo documentation.',
+    responsibleKind: 'Person', responsibleValue: 'Nurse Tom Bradley',
     tasks: [
-      { name: 'Wound cleansing and dressing change',                freq: 'Daily',     schedTimes: ['09:00'],        status: 'completed',  assignee: 'Daniel Sørensen',       billingCode: 'NU.15.10', billingDuration: 20 },
-      { name: 'Swab culture — wound bed',                           freq: 'Once',      schedTimes: ['09:00'],        status: 'completed',  assignee: 'Lab technician',        billingCode: 'LA.05.01', billingDuration: 10 },
-      { name: 'Compression therapy application',                    freq: 'Daily',     schedTimes: ['08:00'],        status: 'planned',    assignee: 'Daniel Sørensen'       },
-      { name: 'Administer oral antibiotics per culture result',     freq: 'Daily',     schedTimes: ['08:00','20:00'],status: 'planned',    assignee: 'Daniel Sørensen'       },
-      { name: 'Document wound size and appearance (photo)',         freq: 'If needed', schedTimes: [],               status: 'planned',    assignee: 'Daniel Sørensen'       },
+      { name: 'Wound dressing change — Betadine compress',  freq: 'Daily',     schedTimes: ['09:00'],         status: 'completed', assignee: 'Nurse Tom Bradley', billingCode: 'NU.15.10', billingDuration: 20 },
+      { name: 'Swab culture — wound bed',                   freq: 'Once',      schedTimes: ['09:00'],         status: 'completed', assignee: 'Lab technician',    billingCode: 'LA.05.01', billingDuration: 10 },
+      { name: 'Compression therapy — lower limb',           freq: 'Daily',     schedTimes: ['08:00'],         status: 'planned',   assignee: 'Nurse Tom Bradley' },
+      { name: 'Oral amoxicillin 500mg',                     freq: '2× daily',  schedTimes: ['08:00','20:00'], status: 'planned',   assignee: 'Nurse Tom Bradley' },
+      { name: 'Photograph and measure wound',               freq: 'If needed', schedTimes: [],                status: 'planned',   assignee: 'Nurse Tom Bradley' },
     ],
   },
   o8: {
-    id: 'o8', createdAt: '20.02.2024  11:35', createdBy: 'Nurse Ingrid Dahl',
+    id: 'o8', createdAt: '11.05.2026  08:00', createdBy: 'Dr. Helen Shore',
     urgency: 'High', approvalStatus: 'approved',
-    clinicalIntent: 'Patient referred for neurological evaluation. MRI head scheduled. Neurological observations every 2 hours.',
-    responsibleKind: 'Person', responsibleValue: 'Mika Laine',
+    clinicalIntent: 'COPD exacerbation. Nebuliser salbutamol/ipratropium 4× daily. Oxygen 2L/min nasal cannula. SpO₂ target 88–92%.',
+    responsibleKind: 'Person', responsibleValue: 'Nurse Jane Abbott',
     tasks: [
-      { name: 'Neurological assessment (GCS, pupils, limb strength)', freq: '4× daily',  schedTimes: ['06:00','12:00','18:00','00:00'], status: 'completed', assignee: 'Mika Laine'           },
-      { name: 'Administer IV fluids and antiemetics',                  freq: 'If needed', schedTimes: [],               status: 'completed',  assignee: 'Mika Laine'           },
-      { name: 'Document headache intensity (NRS)',                     freq: '3× daily',  schedTimes: ['08:00','14:00','20:00'], status: 'completed', assignee: 'Nurse Ingrid Dahl'   },
-      { name: 'Collect blood — FBC, coagulation screen',               freq: '2× daily',  schedTimes: ['07:00','19:00'], status: 'completed',  assignee: 'Lab technician'       },
-      { name: 'Administer prescribed analgesics',                      freq: 'If needed', schedTimes: [],               status: 'planned',    assignee: 'Mika Laine'           },
-      { name: 'Prepare patient for MRI head',                          freq: 'Once',      schedTimes: ['13:00'],        status: 'planned',    assignee: 'Radiographer Anna'    },
+      { name: 'Nebuliser — salbutamol/ipratropium',     freq: '4× daily',  schedTimes: ['08:00','12:00','16:00','20:00'],          status: 'planned',   assignee: 'Nurse Jane Abbott', billingCode: 'NU.20.10', billingDuration: 20 },
+      { name: 'SpO₂ monitoring — check and document',   freq: 'Every 4h',  schedTimes: ['06:00','10:00','14:00','18:00','22:00'],  status: 'planned',   assignee: 'Nurse Jane Abbott' },
+      { name: 'Administer oxygen 2L/min — document',    freq: 'Every 4h',  schedTimes: ['06:00','10:00','14:00','18:00','22:00'],  status: 'planned',   assignee: 'Nurse Jane Abbott' },
+      { name: 'Blood gas sample — ABG',                  freq: '2× daily',  schedTimes: ['07:00','19:00'],                         status: 'planned',   assignee: 'Lab technician',    billingCode: 'LA.05.03', billingDuration: 15 },
+    ],
+  },
+  o10: {
+    id: 'o10', createdAt: '12.05.2026  10:15', createdBy: 'Dr. Neil Frost',
+    urgency: 'Normal', approvalStatus: 'approved',
+    clinicalIntent: 'Type 2 DM with poor glycaemic control. Basal-bolus insulin regime. Target glucose 6–10 mmol/L. Record all readings and doses.',
+    responsibleKind: 'Person', responsibleValue: 'Nurse Angela Perry',
+    tasks: [
+      { name: 'Blood glucose check — capillary',          freq: '4× daily',  schedTimes: ['07:00','11:00','17:00','21:00'], status: 'planned',   assignee: 'Nurse Angela Perry' },
+      { name: 'Administer insulin — per sliding scale',   freq: '3× daily',  schedTimes: ['08:00','13:00','21:00'],         status: 'planned',   assignee: 'Nurse Angela Perry', billingCode: 'MD.30.15', billingDuration: 10 },
+      { name: 'Nutrition observation — meal intake',      freq: '3× daily',  schedTimes: ['08:00','13:00','18:00'],         status: 'planned',   assignee: 'Nurse Angela Perry' },
     ],
   },
 };
@@ -255,119 +296,239 @@ function buildFallbackDetail(order: OrderRow): OrderDetail {
 
 const INITIAL_CA_TASK_ROWS: TaskRow[] = [
   {
-    assigned: '20.2.2024 11:35', patient: 'Anna Müller', pid: '123455-9001', severity: 'critical',
-    task: 'Prepare Medication', source: 'order', sourceLabel: 'Order 213',
-    execution: 'Every other day at 13:30', status: 'new', unit: '2102Y',
-    nurse: 'Sonja Weber', assignedBy: 'Dr. Erik Lund',
+    assigned: '13.5.2026 06:00', patient: 'Margaret Collins', pid: 'P-8801', severity: 'critical',
+    task: 'Vital signs — BP, HR, SpO₂, Temp', source: 'order', sourceLabel: 'Order o1',
+    execution: 'Every 4 hours', status: 'completed', unit: '2102Y',
+    nurse: 'Nurse Sarah Dawson', assignedBy: 'Dr. Rachel Webb',
     occurrences: [
-      { scheduledAt: '09.05.2026 13:30', status: 'completed', executor: 'Sonja Weber', timeSpent: 15 },
-      { scheduledAt: '11.05.2026 13:30', status: 'planned',   executor: 'Sonja Weber' },
-      { scheduledAt: '13.05.2026 13:30', status: 'planned' },
+      { scheduledAt: '13.05.2026 06:00', status: 'completed', executor: 'Nurse Sarah Dawson', timeSpent: 8 },
+      { scheduledAt: '13.05.2026 10:00', status: 'completed', executor: 'Nurse Sarah Dawson', timeSpent: 7 },
+      { scheduledAt: '13.05.2026 14:00', status: 'planned',   executor: 'Nurse Sarah Dawson' },
+      { scheduledAt: '13.05.2026 18:00', status: 'planned',   executor: 'Nurse Sarah Dawson' },
+      { scheduledAt: '13.05.2026 22:00', status: 'planned',   executor: 'Nurse Sarah Dawson' },
     ],
   },
   {
-    assigned: '20.2.2024 11:35', patient: 'Anna Müller', pid: '123455-9001', severity: 'critical',
-    task: 'Give Medication', source: 'plan', sourceLabel: 'Care Plan',
-    execution: 'Every other day at 13:30', status: 'new', unit: '2102Y',
-    nurse: 'Sonja Weber', assignedBy: 'Dr. Erik Lund',
+    assigned: '13.5.2026 14:00', patient: 'Margaret Collins', pid: 'P-8801', severity: 'critical',
+    task: 'IV cefuroxime 750mg', source: 'order', sourceLabel: 'Order o2',
+    execution: 'Every 8 hours', status: 'in-progress', unit: '2102Y',
+    nurse: 'Nurse Sarah Dawson', assignedBy: 'Dr. Rachel Webb', billingCode: 'MD.30.05', billingDuration: 15,
     occurrences: [
-      { scheduledAt: '09.05.2026 13:30', status: 'completed', executor: 'Sonja Weber', timeSpent: 10 },
-      { scheduledAt: '11.05.2026 13:30', status: 'planned',   executor: 'Sonja Weber' },
-      { scheduledAt: '13.05.2026 13:30', status: 'planned' },
+      { scheduledAt: '13.05.2026 06:00', status: 'completed', executor: 'Nurse Sarah Dawson', timeSpent: 15 },
+      { scheduledAt: '13.05.2026 14:00', status: 'planned',   executor: 'Nurse Sarah Dawson' },
+      { scheduledAt: '13.05.2026 22:00', status: 'planned',   executor: 'Nurse Sarah Dawson' },
     ],
   },
   {
-    assigned: '21.2.2024 09:00', patient: 'Markus Schmidt', pid: '123456-9002', severity: 'critical',
-    task: 'Administer Injection', source: 'nursing', sourceLabel: 'Nursing task',
-    execution: 'Daily at 10:00', status: 'pending', unit: '2103Y',
-    nurse: 'Julia Fischer', assignedBy: 'Dr. Anna Becker',
+    assigned: '13.5.2026 08:00', patient: 'James Harrington', pid: 'P-8802', severity: 'critical',
+    task: '12-lead ECG recording', source: 'order', sourceLabel: 'Order o3',
+    execution: '2× daily', status: 'completed', unit: '2102Y',
+    nurse: 'Nurse Claire Morton', assignedBy: 'Dr. Owen Clarke', billingCode: 'AL.10.10', billingDuration: 15,
     occurrences: [
-      { scheduledAt: '09.05.2026 10:00', status: 'completed',     executor: 'Julia Fischer', timeSpent: 12 },
-      { scheduledAt: '10.05.2026 10:00', status: 'not-performed', executor: 'Julia Fischer', comment: 'Patient refused injection, notified Dr. Becker.' },
-      { scheduledAt: '11.05.2026 10:00', status: 'planned',       executor: 'Julia Fischer' },
-      { scheduledAt: '12.05.2026 10:00', status: 'planned' },
+      { scheduledAt: '13.05.2026 08:00', status: 'completed', executor: 'Nurse Claire Morton', timeSpent: 12 },
+      { scheduledAt: '13.05.2026 20:00', status: 'planned',   executor: 'Nurse Claire Morton' },
     ],
   },
   {
-    assigned: '20.2.2024 11:35', patient: 'Anna Müller', pid: '123455-9001',
-    task: 'Prepare Medication', source: 'nursing', sourceLabel: 'Nursing task',
-    execution: 'Every other day at 13:30', status: 'in-progress', unit: '2102Y',
-    nurse: 'Sonja Weber', assignedBy: 'Dr. Erik Lund',
+    assigned: '13.5.2026 21:00', patient: 'James Harrington', pid: 'P-8802', severity: 'critical',
+    task: 'Administer enoxaparin 80mg SC', source: 'order', sourceLabel: 'Order o4',
+    execution: 'Daily at 21:00', status: 'new', unit: '2102Y',
+    nurse: 'Nurse Claire Morton', assignedBy: 'Dr. Owen Clarke', billingCode: 'MD.30.10', billingDuration: 10,
     occurrences: [
-      { scheduledAt: '09.05.2026 13:30', status: 'completed', executor: 'Sonja Weber', timeSpent: 15 },
-      { scheduledAt: '11.05.2026 13:30', status: 'planned',   executor: 'Sonja Weber' },
+      { scheduledAt: '13.05.2026 21:00', status: 'planned', executor: 'Nurse Claire Morton' },
     ],
   },
   {
-    assigned: '23.2.2024 14:30', patient: 'Felix Bauer', pid: '123458-9004',
-    task: 'Change Dressings', source: 'nursing', sourceLabel: 'Nursing task',
-    execution: 'Every four hours', status: 'in-progress', unit: '2105Y',
-    nurse: 'Miriam Hoffmann', assignedBy: 'Dr. Lisa Krug',
+    assigned: '13.5.2026 10:00', patient: 'Patricia Walsh', pid: 'P-8803',
+    task: 'Physiotherapy — gait training', source: 'order', sourceLabel: 'Order o5',
+    execution: 'Daily at 10:00', status: 'in-progress', unit: '3101Y',
+    nurse: 'Physiotherapist R. King', assignedBy: 'Dr. Fiona Grant', billingCode: 'PT.20.15', billingDuration: 45,
     occurrences: [
-      { scheduledAt: '11.05.2026 06:00', status: 'completed', executor: 'Miriam Hoffmann', timeSpent: 20 },
-      { scheduledAt: '11.05.2026 10:00', status: 'completed', executor: 'Miriam Hoffmann', timeSpent: 18 },
-      { scheduledAt: '11.05.2026 14:00', status: 'planned',   executor: 'Miriam Hoffmann' },
-      { scheduledAt: '11.05.2026 18:00', status: 'planned' },
+      { scheduledAt: '13.05.2026 10:00', status: 'planned', executor: 'Physiotherapist R. King' },
     ],
   },
   {
-    assigned: '22.2.2024 08:15', patient: 'Laura Klein', pid: '123457-9003',
-    task: 'Monitor Vital Signs', source: 'nursing', sourceLabel: 'Nursing task',
-    execution: 'Every four hours', status: 'in-progress', unit: '2104Y',
-    nurse: 'Peter Schneider', assignedBy: 'Dr. Hans Meyer',
+    assigned: '13.5.2026 07:00', patient: 'Patricia Walsh', pid: 'P-8803',
+    task: 'Anti-thrombotic stockings', source: 'order', sourceLabel: 'Order o5',
+    execution: 'Daily at 07:00', status: 'completed', unit: '3101Y',
+    nurse: 'Nurse Sarah Dawson', assignedBy: 'Dr. Fiona Grant',
     occurrences: [
-      { scheduledAt: '11.05.2026 06:00', status: 'completed', executor: 'Peter Schneider', timeSpent: 8 },
-      { scheduledAt: '11.05.2026 10:00', status: 'completed', executor: 'Peter Schneider', timeSpent: 7 },
-      { scheduledAt: '11.05.2026 14:00', status: 'planned' },
-      { scheduledAt: '11.05.2026 18:00', status: 'planned' },
-      { scheduledAt: '11.05.2026 22:00', status: 'planned' },
+      { scheduledAt: '13.05.2026 07:00', status: 'completed', executor: 'Nurse Sarah Dawson', timeSpent: 10 },
+    ],
+  },
+  {
+    assigned: '13.5.2026 09:00', patient: 'Robert Nolan', pid: 'P-8804',
+    task: 'Wound dressing change — Betadine', source: 'order', sourceLabel: 'Order o6',
+    execution: 'Daily at 09:00', status: 'in-progress', unit: '3101Y',
+    nurse: 'Nurse Tom Bradley', assignedBy: 'Dr. Ian Mackay', billingCode: 'NU.15.10', billingDuration: 20,
+    occurrences: [
+      { scheduledAt: '13.05.2026 09:00', status: 'planned', executor: 'Nurse Tom Bradley' },
+    ],
+  },
+  {
+    assigned: '13.5.2026 08:00', patient: 'Robert Nolan', pid: 'P-8804',
+    task: 'Oral amoxicillin 500mg', source: 'order', sourceLabel: 'Order o7',
+    execution: '2× daily', status: 'completed', unit: '3101Y',
+    nurse: 'Nurse Tom Bradley', assignedBy: 'Dr. Ian Mackay',
+    occurrences: [
+      { scheduledAt: '13.05.2026 08:00', status: 'completed', executor: 'Nurse Tom Bradley', timeSpent: 5 },
+      { scheduledAt: '13.05.2026 20:00', status: 'planned',   executor: 'Nurse Tom Bradley' },
+    ],
+  },
+  {
+    assigned: '13.5.2026 08:00', patient: 'Dorothy Simmons', pid: 'P-8805',
+    task: 'Nebuliser — salbutamol/ipratropium', source: 'order', sourceLabel: 'Order o8',
+    execution: '4× daily', status: 'completed', unit: '4203B',
+    nurse: 'Nurse Jane Abbott', assignedBy: 'Dr. Helen Shore', billingCode: 'NU.20.10', billingDuration: 20,
+    occurrences: [
+      { scheduledAt: '13.05.2026 08:00', status: 'completed', executor: 'Nurse Jane Abbott', timeSpent: 20 },
+      { scheduledAt: '13.05.2026 12:00', status: 'completed', executor: 'Nurse Jane Abbott', timeSpent: 18 },
+      { scheduledAt: '13.05.2026 16:00', status: 'planned',   executor: 'Nurse Jane Abbott' },
+      { scheduledAt: '13.05.2026 20:00', status: 'planned',   executor: 'Nurse Jane Abbott' },
+    ],
+  },
+  {
+    assigned: '13.5.2026 06:00', patient: 'Dorothy Simmons', pid: 'P-8805',
+    task: 'SpO₂ monitoring — check and document', source: 'order', sourceLabel: 'Order o9',
+    execution: 'Every 4 hours', status: 'in-progress', unit: '4203B',
+    nurse: 'Nurse Jane Abbott', assignedBy: 'Dr. Helen Shore',
+    occurrences: [
+      { scheduledAt: '13.05.2026 06:00', status: 'completed', executor: 'Nurse Jane Abbott', timeSpent: 5 },
+      { scheduledAt: '13.05.2026 10:00', status: 'completed', executor: 'Nurse Jane Abbott', timeSpent: 5 },
+      { scheduledAt: '13.05.2026 14:00', status: 'planned',   executor: 'Nurse Jane Abbott' },
+      { scheduledAt: '13.05.2026 18:00', status: 'planned',   executor: 'Nurse Jane Abbott' },
+      { scheduledAt: '13.05.2026 22:00', status: 'planned',   executor: 'Nurse Jane Abbott' },
+    ],
+  },
+  {
+    assigned: '13.5.2026 07:00', patient: 'William Fletcher', pid: 'P-8806',
+    task: 'Blood glucose check — capillary', source: 'order', sourceLabel: 'Order o10',
+    execution: '4× daily', status: 'completed', unit: '4203B',
+    nurse: 'Nurse Angela Perry', assignedBy: 'Dr. Neil Frost',
+    occurrences: [
+      { scheduledAt: '13.05.2026 07:00', status: 'completed', executor: 'Nurse Angela Perry', timeSpent: 5 },
+      { scheduledAt: '13.05.2026 11:00', status: 'completed', executor: 'Nurse Angela Perry', timeSpent: 5 },
+      { scheduledAt: '13.05.2026 17:00', status: 'planned',   executor: 'Nurse Angela Perry' },
+      { scheduledAt: '13.05.2026 21:00', status: 'planned',   executor: 'Nurse Angela Perry' },
+    ],
+  },
+  {
+    assigned: '13.5.2026 08:00', patient: 'William Fletcher', pid: 'P-8806',
+    task: 'Administer insulin — per sliding scale', source: 'order', sourceLabel: 'Order o11',
+    execution: '3× daily', status: 'in-progress', unit: '4203B',
+    nurse: 'Nurse Angela Perry', assignedBy: 'Dr. Neil Frost', billingCode: 'MD.30.15', billingDuration: 10,
+    occurrences: [
+      { scheduledAt: '13.05.2026 08:00', status: 'completed', executor: 'Nurse Angela Perry', timeSpent: 10 },
+      { scheduledAt: '13.05.2026 13:00', status: 'planned',   executor: 'Nurse Angela Perry' },
+      { scheduledAt: '13.05.2026 21:00', status: 'planned',   executor: 'Nurse Angela Perry' },
     ],
   },
 ];
 
 const INITIAL_SCHED_PATIENTS: SchedulePatient[] = [
-  // Unit 2102Y
-  { name: 'Anna Müller',    pid: '123455-9001', hasIfNeeded: true,  severity: 'critical', unit: '2102Y' },
-  { name: 'Lars Hansen',    pid: '123456-9002', hasIfNeeded: false, severity: 'critical', unit: '2102Y', hasOverdueOtherDays: true },
-  { name: 'Annika Müller',  pid: '123457-9003', hasIfNeeded: true,  unit: '2102Y' },
-  // Unit 3101Y
-  { name: 'Matteo Bianchi', pid: '123458-9004', hasIfNeeded: false, unit: '3101Y' },
-  { name: 'Klara Svensson', pid: '123459-9005', hasIfNeeded: false, unit: '3101Y' },
-  // Unit 4203B
-  { name: 'Clara Hoffmann', pid: '123460-9006', hasIfNeeded: false, unit: '4203B', hasOverdueOtherDays: true },
+  { name: 'Margaret Collins',  pid: 'P-8801', hasIfNeeded: true,  unit: '2102Y', severity: 'critical',
+    notes: 'Post-op day 4. Wound drain in situ — document output. BP target <140/90. Pressure ulcer risk (Waterlow 17). (Webb)' },
+  { name: 'James Harrington',  pid: 'P-8802', hasIfNeeded: true,  unit: '2102Y', severity: 'critical',
+    notes: 'Telemetry active. NBM until cardiology review. Enoxaparin once daily at 21:00. Allergy: Aspirin. (Clarke)' },
+  { name: 'Patricia Walsh',    pid: 'P-8803', hasIfNeeded: true,  unit: '3101Y',
+    notes: 'Weight-bearing as tolerated with walking frame. Compression stockings both legs. NRS pain target ≤3. (Grant)' },
+  { name: 'Robert Nolan',      pid: 'P-8804', hasIfNeeded: true,  unit: '3101Y',
+    notes: 'Venous leg ulcer — left lower limb. Daily dressing change with Betadine compress. Amoxicillin course day 7/10. (Mackay)' },
+  { name: 'Dorothy Simmons',   pid: 'P-8805', hasIfNeeded: true,  unit: '4203B',
+    notes: 'COPD exacerbation. Oxygen 2L/min via nasal cannula. SpO₂ target 88–92%. Nebuliser 4× daily. (Shore)' },
+  { name: 'William Fletcher',  pid: 'P-8806', hasIfNeeded: true,  unit: '4203B',
+    notes: 'Type 2 DM. Basal-bolus insulin. Target glucose 6–10 mmol/L. Check glucose before each meal and at 21:00. (Frost)' },
 ];
 
 const INITIAL_SCHED_TASKS: ScheduleTask[] = [
-  // Anna Müller (critical)
-  { id: 's1',  patient: 'Anna Müller',    pid: '123455-9001', task: 'Morning Medication',     source: 'Order 213',    hour: 7,  minute: 0,  duration: 20, status: 'completed',     severity: 'critical' },
-  { id: 's2',  patient: 'Anna Müller',    pid: '123455-9001', task: 'Blood Pressure Check',   source: 'Care Plan',    hour: 10, minute: 0,  duration: 15, status: 'completed',     severity: 'critical' },
-  { id: 's3',  patient: 'Anna Müller',    pid: '123455-9001', task: 'IV Antibiotics',         source: 'Order 213',    hour: 14, minute: 0,  duration: 30, status: 'planned',       severity: 'critical' },
-  { id: 's4',  patient: 'Anna Müller',    pid: '123455-9001', task: 'Evening Medication',     source: 'Order 213',    hour: 19, minute: 0,  duration: 20, status: 'planned',       severity: 'critical' },
-  { id: 's5',  patient: 'Anna Müller',    pid: '123455-9001', task: 'Pain Medication (PRN)',  source: 'Order 215',    hour: 0,  minute: 0,  duration: 15, status: 'planned',       severity: 'critical', ifNeeded: true },
-  // Lars Hansen (critical)
-  { id: 's6',  patient: 'Lars Hansen',    pid: '123456-9002', task: 'Administer Injection',   source: 'Order 214',    hour: 8,  minute: 0,  duration: 15, status: 'overdue',       severity: 'critical' },
-  { id: 's7',  patient: 'Lars Hansen',    pid: '123456-9002', task: 'Wound Dressing',         source: 'Nursing task', hour: 12, minute: 0,  duration: 25, status: 'not-performed', severity: 'critical' },
-  { id: 's8',  patient: 'Lars Hansen',    pid: '123456-9002', task: 'Observation Round',      source: 'Care Plan',    hour: 16, minute: 0,  duration: 20, status: 'planned',       severity: 'critical' },
-  { id: 's9',  patient: 'Lars Hansen',    pid: '123456-9002', task: 'Night Medication',       source: 'Order 214',    hour: 21, minute: 0,  duration: 15, status: 'planned',       severity: 'critical' },
-  // Annika Müller
-  { id: 's10', patient: 'Annika Müller',  pid: '123457-9003', task: 'Morning Care',           source: 'Nursing task', hour: 7,  minute: 30, duration: 30, status: 'completed' },
-  { id: 's11', patient: 'Annika Müller',  pid: '123457-9003', task: 'Physiotherapy',          source: 'Order 217',    hour: 11, minute: 0,  duration: 45, status: 'completed' },
-  { id: 's12', patient: 'Annika Müller',  pid: '123457-9003', task: 'Afternoon Medication',   source: 'Order 217',    hour: 15, minute: 0,  duration: 20, status: 'planned'   },
-  { id: 's13', patient: 'Annika Müller',  pid: '123457-9003', task: 'Anti-nausea (PRN)',      source: 'Order 218',    hour: 0,  minute: 0,  duration: 10, status: 'planned',   ifNeeded: true },
-  // Matteo Bianchi
-  { id: 's14', patient: 'Matteo Bianchi', pid: '123458-9004', task: 'Blood Test',             source: 'Order 219',    hour: 9,  minute: 0,  duration: 20, status: 'completed' },
-  { id: 's15', patient: 'Matteo Bianchi', pid: '123458-9004', task: 'Doctor Round',           source: 'Care Plan',    hour: 11, minute: 30, duration: 30, status: 'completed' },
-  { id: 's16', patient: 'Matteo Bianchi', pid: '123458-9004', task: 'IV Fluids',              source: 'Order 219',    hour: 14, minute: 30, duration: 60, status: 'planned'   },
-  { id: 's17', patient: 'Matteo Bianchi', pid: '123458-9004', task: 'Evening Observation',    source: 'Nursing task', hour: 18, minute: 0,  duration: 20, status: 'planned'   },
-  // Klara Svensson
-  { id: 's18', patient: 'Klara Svensson', pid: '123459-9005', task: 'Morning Round',          source: 'Care Plan',    hour: 8,  minute: 30, duration: 20, status: 'completed' },
-  { id: 's19', patient: 'Klara Svensson', pid: '123459-9005', task: 'Discharge Prep',         source: 'Order 220',    hour: 13, minute: 0,  duration: 45, status: 'planned'   },
-  { id: 's20', patient: 'Klara Svensson', pid: '123459-9005', task: 'Final Medication Check', source: 'Order 220',    hour: 17, minute: 0,  duration: 15, status: 'planned'   },
-  // Clara Hoffmann
-  { id: 's21', patient: 'Clara Hoffmann', pid: '123460-9006', task: 'Post-op Check',          source: 'Order 221',    hour: 6,  minute: 30, duration: 20, status: 'completed' },
-  { id: 's22', patient: 'Clara Hoffmann', pid: '123460-9006', task: 'Pain Assessment',        source: 'Nursing task', hour: 10, minute: 30, duration: 15, status: 'overdue'   },
-  { id: 's23', patient: 'Clara Hoffmann', pid: '123460-9006', task: 'Rehab Exercise',         source: 'Order 221',    hour: 14, minute: 0,  duration: 40, status: 'planned'   },
-  { id: 's24', patient: 'Clara Hoffmann', pid: '123460-9006', task: 'Evening Observation',    source: 'Care Plan',    hour: 20, minute: 0,  duration: 20, status: 'planned'   },
+  // ── Margaret Collins (P-8801) ── Critical, post-op
+  { id: 's101', patient: 'Margaret Collins', pid: 'P-8801', task: 'Vital signs — BP, HR, SpO₂, Temp',    source: 'Order o1', hour: 6,  minute: 0, duration: 10, status: 'completed',   label: '' },
+  { id: 's102', patient: 'Margaret Collins', pid: 'P-8801', task: 'Vital signs — BP, HR, SpO₂, Temp',    source: 'Order o1', hour: 10, minute: 0, duration: 10, status: 'completed',   label: '' },
+  { id: 's103', patient: 'Margaret Collins', pid: 'P-8801', task: 'Vital signs — BP, HR, SpO₂, Temp',    source: 'Order o1', hour: 14, minute: 0, duration: 10, status: 'new',          label: '' },
+  { id: 's104', patient: 'Margaret Collins', pid: 'P-8801', task: 'Vital signs — BP, HR, SpO₂, Temp',    source: 'Order o1', hour: 18, minute: 0, duration: 10, status: 'new',          label: '' },
+  { id: 's105', patient: 'Margaret Collins', pid: 'P-8801', task: 'Vital signs — BP, HR, SpO₂, Temp',    source: 'Order o1', hour: 22, minute: 0, duration: 10, status: 'new',          label: '' },
+  { id: 's106', patient: 'Margaret Collins', pid: 'P-8801', task: 'IV cefuroxime 750mg',                  source: 'Order o2', hour: 6,  minute: 0, duration: 15, status: 'completed',   label: '' },
+  { id: 's107', patient: 'Margaret Collins', pid: 'P-8801', task: 'IV cefuroxime 750mg',                  source: 'Order o2', hour: 14, minute: 0, duration: 15, status: 'in-progress', label: '' },
+  { id: 's108', patient: 'Margaret Collins', pid: 'P-8801', task: 'IV cefuroxime 750mg',                  source: 'Order o2', hour: 22, minute: 0, duration: 15, status: 'new',          label: '' },
+  { id: 's109', patient: 'Margaret Collins', pid: 'P-8801', task: 'Pain assessment — NRS scale',          source: 'Order o1', hour: 8,  minute: 0, duration: 5,  status: 'completed',   label: '' },
+  { id: 's110', patient: 'Margaret Collins', pid: 'P-8801', task: 'Pain assessment — NRS scale',          source: 'Order o1', hour: 14, minute: 0, duration: 5,  status: 'new',          label: '' },
+  { id: 's111', patient: 'Margaret Collins', pid: 'P-8801', task: 'Pain assessment — NRS scale',          source: 'Order o1', hour: 20, minute: 0, duration: 5,  status: 'new',          label: '' },
+  { id: 's112', patient: 'Margaret Collins', pid: 'P-8801', task: 'Wound drain inspection',               source: 'Order o1', hour: 8,  minute: 0, duration: 10, status: 'completed',   label: '' },
+  { id: 's113', patient: 'Margaret Collins', pid: 'P-8801', task: 'Wound drain inspection',               source: 'Order o1', hour: 18, minute: 0, duration: 10, status: 'new',          label: '' },
+
+  // ── James Harrington (P-8802) ── Critical, cardiac
+  { id: 's201', patient: 'James Harrington', pid: 'P-8802', task: '12-lead ECG recording',                source: 'Order o3', hour: 8,  minute: 0, duration: 15, status: 'completed',   label: '' },
+  { id: 's202', patient: 'James Harrington', pid: 'P-8802', task: '12-lead ECG recording',                source: 'Order o3', hour: 20, minute: 0, duration: 15, status: 'new',          label: '' },
+  { id: 's203', patient: 'James Harrington', pid: 'P-8802', task: 'Vital signs + telemetry check',        source: 'Order o3', hour: 6,  minute: 0, duration: 10, status: 'completed',   label: '' },
+  { id: 's204', patient: 'James Harrington', pid: 'P-8802', task: 'Vital signs + telemetry check',        source: 'Order o3', hour: 10, minute: 0, duration: 10, status: 'completed',   label: '' },
+  { id: 's205', patient: 'James Harrington', pid: 'P-8802', task: 'Vital signs + telemetry check',        source: 'Order o3', hour: 14, minute: 0, duration: 10, status: 'new',          label: '' },
+  { id: 's206', patient: 'James Harrington', pid: 'P-8802', task: 'Vital signs + telemetry check',        source: 'Order o3', hour: 18, minute: 0, duration: 10, status: 'new',          label: '' },
+  { id: 's207', patient: 'James Harrington', pid: 'P-8802', task: 'Vital signs + telemetry check',        source: 'Order o3', hour: 22, minute: 0, duration: 10, status: 'new',          label: '' },
+  { id: 's208', patient: 'James Harrington', pid: 'P-8802', task: 'Administer enoxaparin 80mg SC',        source: 'Order o4', hour: 21, minute: 0, duration: 10, status: 'new',          label: '' },
+  { id: 's209', patient: 'James Harrington', pid: 'P-8802', task: 'Blood glucose check',                  source: 'Order o3', hour: 7,  minute: 0, duration: 5,  status: 'completed',   label: '' },
+  { id: 's210', patient: 'James Harrington', pid: 'P-8802', task: 'Blood glucose check',                  source: 'Order o3', hour: 12, minute: 0, duration: 5,  status: 'completed',   label: '' },
+  { id: 's211', patient: 'James Harrington', pid: 'P-8802', task: 'Blood glucose check',                  source: 'Order o3', hour: 18, minute: 0, duration: 5,  status: 'new',          label: '' },
+
+  // ── Patricia Walsh (P-8803) ── Hip rehabilitation
+  { id: 's301', patient: 'Patricia Walsh',   pid: 'P-8803', task: 'Physiotherapy — gait training',        source: 'Order o5', hour: 10, minute: 0, duration: 45, status: 'in-progress', label: '' },
+  { id: 's302', patient: 'Patricia Walsh',   pid: 'P-8803', task: 'Anti-thrombotic stockings',            source: 'Order o5', hour: 7,  minute: 0, duration: 10, status: 'completed',   label: '' },
+  { id: 's303', patient: 'Patricia Walsh',   pid: 'P-8803', task: 'Pain assessment — NRS scale',          source: 'Order o5', hour: 8,  minute: 0, duration: 5,  status: 'completed',   label: '' },
+  { id: 's304', patient: 'Patricia Walsh',   pid: 'P-8803', task: 'Pain assessment — NRS scale',          source: 'Order o5', hour: 14, minute: 0, duration: 5,  status: 'new',          label: '' },
+  { id: 's305', patient: 'Patricia Walsh',   pid: 'P-8803', task: 'Pain assessment — NRS scale',          source: 'Order o5', hour: 20, minute: 0, duration: 5,  status: 'new',          label: '' },
+  { id: 's306', patient: 'Patricia Walsh',   pid: 'P-8803', task: 'Oral paracetamol 1g',                  source: 'Order o5', hour: 8,  minute: 0, duration: 5,  status: 'completed',   label: '' },
+  { id: 's307', patient: 'Patricia Walsh',   pid: 'P-8803', task: 'Oral paracetamol 1g',                  source: 'Order o5', hour: 14, minute: 0, duration: 5,  status: 'new',          label: '' },
+  { id: 's308', patient: 'Patricia Walsh',   pid: 'P-8803', task: 'Oral paracetamol 1g',                  source: 'Order o5', hour: 20, minute: 0, duration: 5,  status: 'new',          label: '' },
+
+  // ── Robert Nolan (P-8804) ── Wound care
+  { id: 's401', patient: 'Robert Nolan',     pid: 'P-8804', task: 'Wound dressing change — Betadine',     source: 'Order o6', hour: 9,  minute: 0, duration: 20, status: 'in-progress', label: '' },
+  { id: 's402', patient: 'Robert Nolan',     pid: 'P-8804', task: 'Oral amoxicillin 500mg',               source: 'Order o7', hour: 8,  minute: 0, duration: 5,  status: 'completed',   label: '' },
+  { id: 's403', patient: 'Robert Nolan',     pid: 'P-8804', task: 'Oral amoxicillin 500mg',               source: 'Order o7', hour: 20, minute: 0, duration: 5,  status: 'new',          label: '' },
+  { id: 's404', patient: 'Robert Nolan',     pid: 'P-8804', task: 'Compression therapy — lower limb',     source: 'Order o6', hour: 8,  minute: 0, duration: 15, status: 'completed',   label: '' },
+
+  // ── Dorothy Simmons (P-8805) ── COPD / Respiratory
+  { id: 's501', patient: 'Dorothy Simmons',  pid: 'P-8805', task: 'Nebuliser — salbutamol/ipratropium',   source: 'Order o8', hour: 8,  minute: 0, duration: 20, status: 'completed',   label: '' },
+  { id: 's502', patient: 'Dorothy Simmons',  pid: 'P-8805', task: 'Nebuliser — salbutamol/ipratropium',   source: 'Order o8', hour: 12, minute: 0, duration: 20, status: 'completed',   label: '' },
+  { id: 's503', patient: 'Dorothy Simmons',  pid: 'P-8805', task: 'Nebuliser — salbutamol/ipratropium',   source: 'Order o8', hour: 16, minute: 0, duration: 20, status: 'new',          label: '' },
+  { id: 's504', patient: 'Dorothy Simmons',  pid: 'P-8805', task: 'Nebuliser — salbutamol/ipratropium',   source: 'Order o8', hour: 20, minute: 0, duration: 20, status: 'new',          label: '' },
+  { id: 's505', patient: 'Dorothy Simmons',  pid: 'P-8805', task: 'SpO₂ monitoring — check and document', source: 'Order o9', hour: 6,  minute: 0, duration: 5,  status: 'completed',   label: '' },
+  { id: 's506', patient: 'Dorothy Simmons',  pid: 'P-8805', task: 'SpO₂ monitoring — check and document', source: 'Order o9', hour: 10, minute: 0, duration: 5,  status: 'completed',   label: '' },
+  { id: 's507', patient: 'Dorothy Simmons',  pid: 'P-8805', task: 'SpO₂ monitoring — check and document', source: 'Order o9', hour: 14, minute: 0, duration: 5,  status: 'new',          label: '' },
+  { id: 's508', patient: 'Dorothy Simmons',  pid: 'P-8805', task: 'SpO₂ monitoring — check and document', source: 'Order o9', hour: 18, minute: 0, duration: 5,  status: 'new',          label: '' },
+  { id: 's509', patient: 'Dorothy Simmons',  pid: 'P-8805', task: 'SpO₂ monitoring — check and document', source: 'Order o9', hour: 22, minute: 0, duration: 5,  status: 'new',          label: '' },
+  { id: 's510', patient: 'Dorothy Simmons',  pid: 'P-8805', task: 'Blood gas sample — ABG',               source: 'Order o8', hour: 7,  minute: 0, duration: 15, status: 'completed',   label: '' },
+  { id: 's511', patient: 'Dorothy Simmons',  pid: 'P-8805', task: 'Blood gas sample — ABG',               source: 'Order o8', hour: 19, minute: 0, duration: 15, status: 'new',          label: '' },
+
+  // ── William Fletcher (P-8806) ── Type 2 DM
+  { id: 's601', patient: 'William Fletcher', pid: 'P-8806', task: 'Blood glucose check — capillary',      source: 'Order o10', hour: 7,  minute: 0, duration: 5,  status: 'completed',  label: '' },
+  { id: 's602', patient: 'William Fletcher', pid: 'P-8806', task: 'Blood glucose check — capillary',      source: 'Order o10', hour: 11, minute: 0, duration: 5,  status: 'completed',  label: '' },
+  { id: 's603', patient: 'William Fletcher', pid: 'P-8806', task: 'Blood glucose check — capillary',      source: 'Order o10', hour: 17, minute: 0, duration: 5,  status: 'new',         label: '' },
+  { id: 's604', patient: 'William Fletcher', pid: 'P-8806', task: 'Blood glucose check — capillary',      source: 'Order o10', hour: 21, minute: 0, duration: 5,  status: 'new',         label: '' },
+  { id: 's605', patient: 'William Fletcher', pid: 'P-8806', task: 'Administer insulin — sliding scale',   source: 'Order o11', hour: 8,  minute: 0, duration: 10, status: 'completed',  label: '' },
+  { id: 's606', patient: 'William Fletcher', pid: 'P-8806', task: 'Administer insulin — sliding scale',   source: 'Order o11', hour: 13, minute: 0, duration: 10, status: 'in-progress', label: '' },
+  { id: 's607', patient: 'William Fletcher', pid: 'P-8806', task: 'Administer insulin — sliding scale',   source: 'Order o11', hour: 21, minute: 0, duration: 10, status: 'new',         label: '' },
+  { id: 's608', patient: 'William Fletcher', pid: 'P-8806', task: 'Nutrition observation — meal intake',  source: 'Order o11', hour: 8,  minute: 0, duration: 10, status: 'completed',  label: '' },
+  { id: 's609', patient: 'William Fletcher', pid: 'P-8806', task: 'Nutrition observation — meal intake',  source: 'Order o11', hour: 13, minute: 0, duration: 10, status: 'in-progress', label: '' },
+  { id: 's610', patient: 'William Fletcher', pid: 'P-8806', task: 'Nutrition observation — meal intake',  source: 'Order o11', hour: 18, minute: 0, duration: 10, status: 'new',         label: '' },
+
+  // ── If-needed / PRN tasks ──
+  // Margaret Collins (P-8801)
+  { id: 'si101', patient: 'Margaret Collins', pid: 'P-8801', task: 'Rescue analgesia — IV morphine 2mg PRN',          source: 'Order o1',  hour: 0, minute: 0, duration: 0, status: 'new', label: '', ifNeeded: true },
+  { id: 'si102', patient: 'Margaret Collins', pid: 'P-8801', task: 'Wound drain removal — if output <20ml/4h',        source: 'Order o1',  hour: 0, minute: 0, duration: 0, status: 'new', label: '', ifNeeded: true },
+  // James Harrington (P-8802)
+  { id: 'si201', patient: 'James Harrington', pid: 'P-8802', task: 'Supplemental O₂ increase — if SpO₂ <90%',        source: 'Order o3',  hour: 0, minute: 0, duration: 0, status: 'new', label: '', ifNeeded: true },
+  { id: 'si202', patient: 'James Harrington', pid: 'P-8802', task: 'Notify cardiologist — new arrhythmia or chest pain', source: 'Order o3', hour: 0, minute: 0, duration: 0, status: 'new', label: '', ifNeeded: true },
+  // Patricia Walsh (P-8803)
+  { id: 'si301', patient: 'Patricia Walsh',   pid: 'P-8803', task: 'Wound inspection and dressing',                   source: 'Order o5',  hour: 0, minute: 0, duration: 0, status: 'new', label: '', ifNeeded: true },
+  { id: 'si302', patient: 'Patricia Walsh',   pid: 'P-8803', task: 'Rescue analgesia — oral tramadol 50mg PRN',       source: 'Order o5',  hour: 0, minute: 0, duration: 0, status: 'new', label: '', ifNeeded: true },
+  // Robert Nolan (P-8804)
+  { id: 'si401', patient: 'Robert Nolan',     pid: 'P-8804', task: 'Photograph and measure wound',                    source: 'Order o6',  hour: 0, minute: 0, duration: 0, status: 'new', label: '', ifNeeded: true },
+  { id: 'si402', patient: 'Robert Nolan',     pid: 'P-8804', task: 'Additional wound swab — if signs of infection',   source: 'Order o6',  hour: 0, minute: 0, duration: 0, status: 'new', label: '', ifNeeded: true },
+  // Dorothy Simmons (P-8805)
+  { id: 'si501', patient: 'Dorothy Simmons',  pid: 'P-8805', task: 'Extra nebuliser — if wheeze or SpO₂ drops',       source: 'Order o8',  hour: 0, minute: 0, duration: 0, status: 'new', label: '', ifNeeded: true },
+  { id: 'si502', patient: 'Dorothy Simmons',  pid: 'P-8805', task: 'Increase O₂ flow — if SpO₂ persistently <88%',   source: 'Order o8',  hour: 0, minute: 0, duration: 0, status: 'new', label: '', ifNeeded: true },
+  // William Fletcher (P-8806)
+  { id: 'si601', patient: 'William Fletcher', pid: 'P-8806', task: 'Hypoglycaemia protocol — if glucose <4 mmol/L',   source: 'Order o10', hour: 0, minute: 0, duration: 0, status: 'new', label: '', ifNeeded: true },
+  { id: 'si602', patient: 'William Fletcher', pid: 'P-8806', task: 'Hyperglycaemia review — if glucose >14 mmol/L',   source: 'Order o10', hour: 0, minute: 0, duration: 0, status: 'new', label: '', ifNeeded: true },
 ];
 
 // ── Service ─────────────────────────────────────────────────────────────────

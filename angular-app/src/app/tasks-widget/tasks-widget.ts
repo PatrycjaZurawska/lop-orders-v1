@@ -15,7 +15,7 @@ type Assignment = 'unit' | 'me' | 'unassigned';
       - "Today" = tasks with today's date; mock data represents today's task list.
       - Clicking task names is no-op (no router integration).
       - Assignment filter is UI-only — all rows shown regardless of assignment selection.
-      - Patient view shows tasks for a single fixed patient (Anna Müller).
+      - Patient view shows tasks for a single fixed patient (Margaret Collins).
       - Critical rows sorted to top.
     -->
     <div class="tw-card">
@@ -254,7 +254,7 @@ export class TasksWidget {
 
   get filteredTasks(): DashTask[] {
     return this.allTasks
-      .filter(t => this.scope() === 'unit' || t.patient === 'Anna Müller') // ASSUMPTION: patient view = first patient
+      .filter(t => this.scope() === 'unit' || t.patient === 'Margaret Collins') // ASSUMPTION: patient view = first patient
       .filter(t => this.statusFilter() === 'all' || t.status === this.statusFilter());
   }
 

@@ -1,3 +1,11 @@
+// ██████████████████████████████████████████████████████████████████████████████
+// PARTIAL LOCK — approved by PO on 13 May 2026
+// The following regions are FROZEN and must NOT be modified without PO sign-off:
+//   1. Top navigation bar (app-header) — locked in app-header.ts
+//   2. Patient banner (DS_context-banner) — see LOCKED REGION below
+//   3. Side panel (Component 2 / DS_Side-panel) — see LOCKED REGION below
+// ██████████████████████████████████████████████████████████████████████████████
+
 /*
   ASSUMPTIONS AND DEFERRALS
   - Patient banner details (address, phone, DOB, sex, badges) are mocked per
@@ -42,6 +50,9 @@ interface PatientDetail {
   age: number;
   sex: string;
   unit: string;
+  weight?: number;
+  height?: number;
+  bloodGroup?: string;
   chips: { label: string; kind: 'red' | 'orange' | 'green' }[];
   address?: string;
   city?: string;
@@ -49,16 +60,16 @@ interface PatientDetail {
 }
 
 const MOCKED_DETAILS: PatientDetail[] = [
-  { age: 79, sex: 'Mann',   unit: 'KAD-avdeling institusjon, Raum 234, TD Laura 88643, SD Corinne 88630', address: 'Dornacherstrasse 192', city: '4053 Basel', phone: '+41 61 281 23 45', chips: [{ label: 'Reanimation: Nein', kind: 'red' }, { label: 'IPS: Nein', kind: 'red' }, { label: 'Allergi: Penicillin', kind: 'red' }, { label: 'Mangelernährung', kind: 'orange' }, { label: 'Sturzrisiko', kind: 'orange' }, { label: 'Patientenverfügung', kind: 'green' }] },
-  { age: 63, sex: 'Kvinne', unit: 'Sengepost, Raum 112',                                                 chips: [] },
-  { age: 55, sex: 'Mann',   unit: 'Kirurg, Raum 307, TD Lars 88643',                                    chips: [{ label: 'Allergi: Penicillin', kind: 'red' }, { label: 'Sturzrisiko', kind: 'orange' }] },
-  { age: 81, sex: 'Kvinne', unit: 'Geriatri, Raum 215',                                                  chips: [{ label: 'HLR-', kind: 'red' }, { label: 'Dekubitusrisiko', kind: 'orange' }, { label: 'Patientenverfügung', kind: 'green' }] },
-  { age: 37, sex: 'Kvinne', unit: 'Poliklinikk, Raum 102',                                               chips: [] },
-  { age: 42, sex: 'Mann',   unit: 'Kardiologi, Raum 420',                                               chips: [{ label: 'Allergi: Aspirin', kind: 'red' }] },
-  { age: 29, sex: 'Mann',   unit: 'Ortopedi, Raum 311',                                                  chips: [] },
-  { age: 52, sex: 'Kvinne', unit: 'Nevrologi, Raum 208',                                                 chips: [{ label: 'Mangelernährung', kind: 'orange' }] },
-  { age: 70, sex: 'Kvinne', unit: 'Medisin, Raum 119',                                                   chips: [{ label: 'HLR-', kind: 'red' }, { label: 'Sturzrisiko', kind: 'orange' }] },
-  { age: 66, sex: 'Mann',   unit: 'Medisin, Raum 203',                                                   chips: [] },
+  { age: 79, sex: 'Mann',   weight: 75,   height: 175, bloodGroup: 'A+',  unit: 'Notaufnahme, Raum 234, TD Laura 88643, SD Corinne 88630', address: 'Dornacherstrasse 192', city: '4053 Basel', phone: '+41 61 281 23 45', chips: [{ label: 'Reanimation: Nein', kind: 'red' }, { label: 'IPS: Nein', kind: 'red' }, { label: 'Allergi: Penicillin', kind: 'red' }, { label: 'Mangelernährung', kind: 'orange' }, { label: 'Sturzrisiko', kind: 'orange' }, { label: 'Patientenverfügung', kind: 'green' }] },
+  { age: 63, sex: 'Frau',   weight: 65,   height: 163, bloodGroup: 'B+',  unit: 'Sengepost, Raum 112', chips: [] },
+  { age: 55, sex: 'Mann',   weight: 82,   height: 180, bloodGroup: 'O+',  unit: 'Kirurg, Raum 307, TD Lars 88643', chips: [{ label: 'Allergi: Penicillin', kind: 'red' }, { label: 'Sturzrisiko', kind: 'orange' }] },
+  { age: 81, sex: 'Frau',   weight: 58,   height: 155, bloodGroup: 'AB+', unit: 'Geriatri, Raum 215', chips: [{ label: 'HLR-', kind: 'red' }, { label: 'Dekubitusrisiko', kind: 'orange' }, { label: 'Patientenverfügung', kind: 'green' }] },
+  { age: 37, sex: 'Frau',   weight: 62,   height: 168, bloodGroup: 'A-',  unit: 'Poliklinikk, Raum 102', chips: [] },
+  { age: 42, sex: 'Mann',   weight: 88,   height: 183, bloodGroup: 'O+',  unit: 'Kardiologi, Raum 420', chips: [{ label: 'Allergi: Aspirin', kind: 'red' }] },
+  { age: 29, sex: 'Mann',   weight: 78,   height: 178, bloodGroup: 'B+',  unit: 'Ortopedi, Raum 311', chips: [] },
+  { age: 52, sex: 'Frau',   weight: 70,   height: 165, bloodGroup: 'A+',  unit: 'Nevrologi, Raum 208', chips: [{ label: 'Mangelernährung', kind: 'orange' }] },
+  { age: 70, sex: 'Frau',   weight: 55,   height: 158, bloodGroup: 'O-',  unit: 'Medisin, Raum 119', chips: [{ label: 'HLR-', kind: 'red' }, { label: 'Sturzrisiko', kind: 'orange' }] },
+  { age: 66, sex: 'Mann',   weight: 80,   height: 172, bloodGroup: 'A+',  unit: 'Medisin, Raum 203', chips: [] },
 ];
 
 /* ── Patient modules section (Items 4-7 from Figma) ─────────────────────────── */
@@ -72,7 +83,7 @@ const PATIENT_MODULES = [
 @Component({
   selector: 'app-patient-context',
   standalone: true,
-  imports: [NgIf, NgFor, NgClass, CareActions],
+  imports: [NgIf, NgFor, CareActions],
   template: `
     <div class="pc-shell">
 
@@ -100,16 +111,16 @@ const PATIENT_MODULES = [
             <img [src]="observImg" alt="" class="pc-menu-icon" />
             <span class="pc-menu-label">Observations</span>
           </button>
+        </div>
+
+        <!-- Group 3: Patient modules (Items 4-7 + Care Actions) -->
+        <div class="pc-menu-group">
+          <div class="pc-section-lbl">Patient modules</div>
           <button class="pc-menu-btn" [class.pc-menu-btn-active]="activeModule() === 'Care Actions'"
                   (click)="activeModule.set('Care Actions')" aria-label="Care Actions">
             <img [src]="careActImg" alt="" class="pc-menu-icon" />
             <span class="pc-menu-label">Care Act...</span>
           </button>
-        </div>
-
-        <!-- Group 3: Patient modules (Items 4-7) -->
-        <div class="pc-menu-group">
-          <div class="pc-section-lbl">Patient modules</div>
           <button *ngFor="let m of patientModules"
                   class="pc-menu-btn"
                   [class.pc-menu-btn-active]="activeModule() === m.label"
@@ -124,66 +135,44 @@ const PATIENT_MODULES = [
       <!-- ── Right column: banner + content ───────────────────────────────── -->
       <div class="pc-right">
 
-        <!-- DS_context-banner ──────────────────────────────────────────────── -->
+        <!-- ╔══════════════════════════════════════════════════════════════╗ -->
+        <!-- ║  LOCKED REGION — Patient Banner (DS_context-banner)          ║ -->
+        <!-- ║  Approved by PO 13 May 2026. Do NOT modify without sign-off. ║ -->
+        <!-- ╚══════════════════════════════════════════════════════════════╝ -->
         <div class="pc-banner">
 
           <!-- LEFT SIDE -->
           <div class="pc-banner-left">
 
-            <!-- Patient avatar icon (Figma: DS-patient-icon 32×32) -->
+            <!-- Patient avatar icon (DS-patient-icon 32×32, inline SVG from design system) -->
             <div class="pc-basic-info">
               <div class="pc-basic-info-inner">
-                <img [src]="patientIconImg" alt="" class="pc-patient-icon" />
+                <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" class="pc-patient-icon" aria-hidden="true">
+                  <path d="M16 32C24.8366 32 32 24.8366 32 16C32 7.16344 24.8366 0 16 0C7.16344 0 0 7.16344 0 16C0 24.8366 7.16344 32 16 32Z" fill="#F4E5DD"/>
+                  <path d="M19.5508 12.0753C19.5508 12.7775 19.3425 13.4639 18.9524 14.0478C18.5623 14.6317 18.0078 15.0867 17.359 15.3554C16.7103 15.6242 15.9964 15.6945 15.3077 15.5575C14.619 15.4205 13.9864 15.0823 13.4898 14.5858C12.9933 14.0893 12.6552 13.4567 12.5182 12.768C12.3812 12.0792 12.4515 11.3654 12.7202 10.7166C12.9889 10.0679 13.444 9.51338 14.0279 9.12325C14.6117 8.73313 15.2982 8.5249 16.0004 8.5249C16.4666 8.5249 16.9283 8.61674 17.359 8.79516C17.7898 8.97358 18.1812 9.23511 18.5109 9.56479C18.8405 9.89448 19.1021 10.2859 19.2805 10.7166C19.4589 11.1474 19.5508 11.6091 19.5508 12.0753Z" fill="#D59779"/>
+                  <path d="M18.2785 23.4791H13.7161C11.8297 23.4791 10.3001 22.1719 10.3001 20.5631C10.2953 18.4159 12.3329 16.6727 14.8513 16.6687H17.1425C19.6601 16.6687 21.7025 18.4119 21.7025 20.5583C21.7025 22.1663 20.1729 23.4703 18.2865 23.4703" fill="#EACBBB"/>
+                </svg>
               </div>
               <div class="pc-patient-col">
-                <p class="pc-patient-name">
-                  {{ patient.firstName }} {{ patient.lastName }} {{ patient.personalNumber }} ({{ detail.age }}år – {{ detail.sex }})
-                </p>
+                <p class="pc-patient-name">{{ patientNameLine }}</p>
                 <p class="pc-patient-sub">{{ detail.unit }}</p>
               </div>
             </div><!-- /Basic info -->
 
-            <!-- Chips: Red = critical (with DS_Status-Badge icon), Orange = warning, Green = info -->
-            <div class="pc-chips" *ngIf="detail.chips.length > 0">
-              <div *ngFor="let c of detail.chips" [ngClass]="'pc-chip pc-chip-' + c.kind">
-                <!-- DS_Status-Badge icons — shown for red alert chips only -->
-                <span *ngIf="c.kind === 'red'" class="pc-badge-icon">
-                  <img [src]="warnDiamondImg" alt="" class="pc-badge-diamond" />
-                  <img [src]="warnExclaimImg" alt="" class="pc-badge-exclaim" />
-                </span>
-                {{ c.label }}
-              </div>
-            </div>
-
-            <!-- Address/Zip/Phone section — Figma banner shows these after chips -->
-            <div class="pc-banner-addr" *ngIf="detail.address">
-              <div class="pc-addr-col">
-                <p class="pc-addr-label">Address</p>
-                <p class="pc-addr-value">{{ detail.address }}</p>
-              </div>
-              <div class="pc-addr-divider"></div>
-              <div class="pc-addr-col">
-                <p class="pc-addr-label">Zip, City</p>
-                <p class="pc-addr-value">{{ detail.city }}</p>
-              </div>
-              <div class="pc-addr-divider"></div>
-              <div class="pc-addr-col">
-                <p class="pc-addr-label">Phone</p>
-                <p class="pc-addr-value">{{ detail.phone }}</p>
-              </div>
-            </div>
-
           </div><!-- /Banner left -->
 
-          <!-- RIGHT: overflow ⋮ icon button — Figma shows only this, no "+ New order" text button -->
-          <!-- ASSUMPTION: "+ New order" replaced with overflow ⋮ icon per Figma 193-37547 -->
+          <!-- RIGHT: overflow ⋮ icon button -->
           <div class="pc-banner-right">
             <button type="button" class="pc-icon-btn-32" aria-label="More options">
-              <img [src]="overflowImg" alt="" class="pc-icon-24" />
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <path d="M12 19.5C12.8284 19.5 13.5 18.8284 13.5 18C13.5 17.1716 12.8284 16.5 12 16.5C11.1716 16.5 10.5 17.1716 10.5 18C10.5 18.8284 11.1716 19.5 12 19.5Z" fill="#282C2F"/>
+                <path d="M12 13.5C12.8284 13.5 13.5 12.8284 13.5 12C13.5 11.1716 12.8284 10.5 12 10.5C11.1716 10.5 10.5 11.1716 10.5 12C10.5 12.8284 11.1716 13.5 12 13.5Z" fill="#282C2F"/>
+                <path d="M12 7.5C12.8284 7.5 13.5 6.82843 13.5 6C13.5 5.17157 12.8284 4.5 12 4.5C11.1716 4.5 10.5 5.17157 10.5 6C10.5 6.82843 11.1716 7.5 12 7.5Z" fill="#282C2F"/>
+              </svg>
             </button>
           </div>
 
-        </div><!-- /DS_context-banner -->
+        </div><!-- /DS_context-banner — END LOCKED REGION -->
 
         <!-- Content area: DS_Module container + DS_Side-panel ──────────── -->
         <div class="pc-content-area">
@@ -221,18 +210,34 @@ const PATIENT_MODULES = [
             </div>
           </div>
 
-          <!-- DS_Side-panel: bg white, drop-shadow, shrink-0, px-6, py-16, rounded-8
-               Width auto (= 32px icon + 12px h-padding = ~44px).
-               "Add info" text wraps naturally at min-content width in this narrow panel. -->
+          <!-- ╔══════════════════════════════════════════════════════════════╗ -->
+          <!-- ║  LOCKED REGION — Side Panel (Component 2 / DS_Side-panel)   ║ -->
+          <!-- ║  Approved by PO 13 May 2026. Do NOT modify without sign-off. ║ -->
+          <!-- ╚══════════════════════════════════════════════════════════════╝ -->
           <div class="pc-side-panel">
-            <button class="pc-icon-btn-32" aria-label="Add info">
-              <img [src]="addInfoImg" alt="" class="pc-icon-24" />
-            </button>
-            <!-- Inter Regular 14px #64676a, text-center, min-w-full, w-min-content -->
-            <p class="pc-side-lbl">Add info</p>
-          </div>
 
-        </div>
+            <!-- Add info: non-interactive, Signature icon -->
+            <div class="pc-side-item">
+              <div class="pc-icon-btn-32" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M3.50005 20.75C3.30014 20.7501 3.10312 20.7023 2.92551 20.6106C2.7479 20.5188 2.59488 20.3858 2.4793 20.2227C2.36371 20.0596 2.28892 19.8712 2.26121 19.6732C2.2335 19.4753 2.25368 19.2735 2.32005 19.085L4.12505 13.96C4.26087 13.5703 4.48308 13.2165 4.77505 12.925L14.705 2.99996C15.0524 2.65179 15.4651 2.37556 15.9194 2.18709C16.3737 1.99862 16.8607 1.90161 17.3525 1.90161C17.8444 1.90161 18.3314 1.99862 18.7857 2.18709C19.24 2.37556 19.6526 2.65179 20 2.99996C20.349 3.34745 20.6258 3.76042 20.8147 4.21518C21.0037 4.66993 21.1009 5.15752 21.1009 5.64996C21.1009 6.14239 21.0037 6.62998 20.8147 7.08474C20.6258 7.53949 20.349 7.95247 20 8.29996L10.075 18.225C9.78349 18.5169 9.42966 18.7391 9.04005 18.875L3.91505 20.68C3.78126 20.725 3.6412 20.7486 3.50005 20.75ZM17.355 3.39496C17.0595 3.39439 16.7669 3.45244 16.494 3.56572C16.221 3.67901 15.9733 3.8453 15.765 4.05496L5.83505 14C5.70105 14.1312 5.59997 14.2922 5.54005 14.47L3.91005 19.09L8.54505 17.46C8.72277 17.4 8.88382 17.299 9.01505 17.165L18.945 7.23496C19.1543 7.02639 19.3203 6.77859 19.4336 6.50574C19.5468 6.2329 19.6051 5.94038 19.6051 5.64496C19.6051 5.34953 19.5468 5.05701 19.4336 4.78417C19.3203 4.51132 19.1543 4.26352 18.945 4.05496C18.7368 3.8453 18.4891 3.67901 18.2161 3.56572C17.9432 3.45244 17.6505 3.39439 17.355 3.39496ZM18.5 20.75H12.5C12.3011 20.75 12.1104 20.6709 11.9697 20.5303C11.8291 20.3896 11.75 20.1989 11.75 20C11.75 19.801 11.8291 19.6103 11.9697 19.4696C12.1104 19.329 12.3011 19.25 12.5 19.25H18.5C18.699 19.25 18.8897 19.329 19.0304 19.4696C19.171 19.6103 19.25 19.801 19.25 20C19.25 20.1989 19.171 20.3896 19.0304 20.5303C18.8897 20.6709 18.699 20.75 18.5 20.75Z" fill="#282C2F"/>
+                </svg>
+              </div>
+              <p class="pc-side-lbl">Add info</p>
+            </div>
+
+            <!-- New order: interactive button, clipboard-check icon -->
+            <button type="button" class="pc-side-item" (click)="openCreateOrder()" aria-label="New order">
+              <div class="pc-icon-btn-32">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M10.6161 15.6057C10.7379 15.6555 10.8684 15.6807 11 15.6799C11.2582 15.6869 11.509 15.5937 11.7 15.4199L15.06 12.0599C15.1992 11.9187 15.2773 11.7283 15.2773 11.5299C15.2773 11.3316 15.1992 11.1412 15.06 10.9999C14.9907 10.9298 14.9082 10.8741 14.8172 10.8361C14.7262 10.7981 14.6286 10.7785 14.53 10.7785C14.4314 10.7785 14.3338 10.7981 14.2428 10.8361C14.1518 10.8741 14.0693 10.9298 14 10.9999L11 13.9999L9.78 12.7399C9.71134 12.6663 9.62854 12.6072 9.53654 12.5662C9.44454 12.5252 9.34523 12.5031 9.24453 12.5013C9.14382 12.4996 9.0438 12.5181 8.95041 12.5558C8.85702 12.5935 8.77219 12.6497 8.70097 12.7209C8.62975 12.7921 8.5736 12.877 8.53588 12.9703C8.49816 13.0637 8.47964 13.1638 8.48141 13.2645C8.48319 13.3652 8.50523 13.4645 8.54622 13.5565C8.58722 13.6485 8.64632 13.7313 8.72001 13.7999L10.29 15.3899C10.3834 15.4826 10.4943 15.5559 10.6161 15.6057Z" fill="#282C2F"/>
+                  <path fill-rule="evenodd" clip-rule="evenodd" d="M5.34835 20.6516C6.05161 21.3549 7.00544 21.7499 8 21.7499H16C16.9946 21.7499 17.9484 21.3549 18.6517 20.6516C19.3549 19.9483 19.75 18.9945 19.75 17.9999V6.99994C19.75 6.00538 19.3549 5.05155 18.6517 4.34829C17.9484 3.64503 16.9946 3.24994 16 3.24994H14.12C13.9644 2.81217 13.677 2.43332 13.2974 2.1654C12.9178 1.89749 12.4646 1.75366 12 1.75366C11.5354 1.75366 11.0822 1.89749 10.7026 2.1654C10.323 2.43332 10.0356 2.81217 9.88 3.24994H8C7.00544 3.24994 6.05161 3.64503 5.34835 4.34829C4.64509 5.05155 4.25 6.00538 4.25 6.99994V17.9999C4.25 18.9945 4.64509 19.9483 5.34835 20.6516ZM7.255 4.8783C6.94021 4.98933 6.65097 5.16991 6.41047 5.41041C5.9888 5.83208 5.75132 6.40361 5.75 6.99994V17.9999C5.75132 18.5963 5.9888 19.1678 6.41047 19.5895C6.83214 20.0111 7.40367 20.2486 8 20.2499H16C16.5963 20.2486 17.1679 20.0111 17.5895 19.5895C18.0112 19.1678 18.2487 18.5963 18.25 17.9999V6.99994C18.2487 6.40361 18.0112 5.83208 17.5895 5.41041C17.3516 5.17246 17.0659 4.99317 16.755 4.88186V6.75494C16.7537 7.28451 16.5424 7.79193 16.1675 8.16592C15.7925 8.53991 15.2846 8.74994 14.755 8.74994H9.255C8.72457 8.74994 8.21586 8.53923 7.84079 8.16415C7.46572 7.78908 7.255 7.28037 7.255 6.74994V4.8783ZM15.255 4.74994H12.75V3.99994C12.75 3.80103 12.671 3.61026 12.5303 3.46961C12.3897 3.32896 12.1989 3.24994 12 3.24994C11.8011 3.24994 11.6103 3.32896 11.4697 3.46961C11.329 3.61026 11.25 3.80103 11.25 3.99994V4.74994H8.755V6.75494C8.755 6.88755 8.80768 7.01472 8.90145 7.10849C8.99522 7.20226 9.1224 7.25494 9.255 7.25494H14.755C14.8876 7.25494 15.0148 7.20226 15.1086 7.10849C15.2023 7.01472 15.255 6.88755 15.255 6.75494V4.74994Z" fill="#282C2F"/>
+                </svg>
+              </div>
+              <p class="pc-side-lbl">New order</p>
+            </button>
+
+          </div><!-- /DS_Side-panel — END LOCKED REGION -->
       </div><!-- /pc-right -->
     </div>
 
@@ -244,7 +249,7 @@ const PATIENT_MODULES = [
     /* ── Shell: flex-row, nav on left spans full height ───────────────────── */
     .pc-shell {
       display: flex; flex-direction: row; flex: 1; overflow: hidden;
-      background: #f0f0f0; padding: 8px; gap: 0;
+      background: transparent; padding: 8px; gap: 0;
     }
 
     /* ── Right column: banner + content area ─────────────────────────── */
@@ -268,11 +273,10 @@ const PATIENT_MODULES = [
       height: 64px; flex: 1; min-width: 0; overflow: hidden;
     }
 
-    /* Right side: shrink-0, flex, items-center */
+    /* Right side: shrink-0, flex, gap-16, h-32, items-center */
     .pc-banner-right {
-      display: flex; align-items: center; flex-shrink: 0; padding-left: 16px;
+      display: flex; align-items: center; flex-shrink: 0; gap: 16px; height: 32px;
     }
-    .pc-new-order-btn { white-space: nowrap; font-weight: 500; }
 
     /* Basic info group (flex, gap-4, items-center, shrink-0) */
     .pc-basic-info {
@@ -366,10 +370,11 @@ const PATIENT_MODULES = [
     /* ── DS_Main-menu (left column, full height) ────────────────────────── */
     .pc-main-menu {
       width: 80px; min-width: 80px; flex-shrink: 0;
-      display: flex; flex-direction: column; gap: 12px; padding: 0;
+      display: flex; flex-direction: column; gap: 2px; padding: 8px;
       background: transparent; overflow-y: auto;
+      border-radius: 8px;
     }
-    .pc-menu-group { display: flex; flex-direction: column; gap: 4px; align-items: center; }
+    .pc-menu-group { display: flex; flex-direction: column; gap: 2px; align-items: center; }
 
     /* DS_menu button: 64×48, rounded-8 */
     .pc-menu-btn {
@@ -393,10 +398,11 @@ const PATIENT_MODULES = [
     }
 
     .pc-section-lbl {
-      height: 24px; width: 100%;
-      display: flex; align-items: center; padding: 0 4px;
-      font-family: 'Inter', sans-serif; font-size: 12px; font-weight: 400;
-      line-height: 16px; color: #64676a; white-space: nowrap; overflow: hidden;
+      height: 20px; width: 100%;
+      display: flex; align-items: center; padding: 0 2px;
+      font-family: 'Inter', sans-serif; font-size: 10px; font-weight: 400;
+      line-height: 12px; color: #64676a; white-space: nowrap; overflow: hidden;
+      text-overflow: ellipsis; margin: 2px 0;
     }
 
     /* ── Content area ────────────────────────────────────────────────────────── */
@@ -440,23 +446,29 @@ const PATIENT_MODULES = [
       line-height: 24px; color: #6870a1; text-align: center; white-space: nowrap;
     }
 
-    /* DS_Side-panel: bg white, drop-shadow, shrink-0, px-6, py-16, rounded-8
-       Width = natural content width (icon 32px + 12px h-padding = ~44px).
-       "Add info" text with min-w-full + w-min-content wraps to two lines
-       at the panel width, giving the appearance of vertical stacked text. */
+    /* DS_Side-panel (Component 2): px-6, py-16, gap-12, rounded-8, white bg, soft shadow
+       Width: 68px label + 6+6px padding = 80px */
     .pc-side-panel {
-      flex-shrink: 0; width: auto;
-      display: flex; flex-direction: column; align-items: center; gap: 4px;
-      background: #fff; border-radius: 8px; border: none;
-      box-shadow: 0 3px 3px rgba(48,52,55,.05);
-      padding: 16px 6px; min-height: 140px;
+      flex-shrink: 0; width: 80px;
+      display: flex; flex-direction: column; align-items: center; gap: 12px;
+      background: #fff; border-radius: 8px;
+      box-shadow: 0 3px 6px rgba(48,52,55,.05);
+      padding: 16px 6px;
     }
 
-    /* "Add info" label: Inter Regular 14px, gray, centered, wraps at panel width */
+    /* Each side item: flex-col, items-center (div for static, button for interactive) */
+    .pc-side-item {
+      display: flex; flex-direction: column; align-items: center;
+      background: none; border: none; padding: 0; cursor: default;
+    }
+    button.pc-side-item { cursor: pointer; }
+    button.pc-side-item:hover .pc-icon-btn-32 { background: #edeeee; }
+
+    /* Open Sans Regular 12px #282c2f, centered, w-68px */
     .pc-side-lbl {
-      font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 400;
-      line-height: 20px; color: #64676a; text-align: center;
-      min-width: 100%; width: min-content; margin: 0;
+      font-family: 'Open Sans', sans-serif; font-size: 12px; font-weight: 400;
+      line-height: 16px; color: #282c2f; text-align: center;
+      width: 68px; margin: 0;
     }
   `
 })
@@ -489,6 +501,15 @@ export class PatientContext {
 
   get detail(): PatientDetail {
     return MOCKED_DETAILS[this.patientIndex % MOCKED_DETAILS.length];
+  }
+
+  get patientNameLine(): string {
+    const d = this.detail;
+    const base = `${this.patient.firstName} ${this.patient.lastName} ${this.patient.personalNumber}`;
+    const extra = d.weight !== undefined
+      ? ` (${d.age} Jahre, ${d.sex}, ${d.weight}kg, ${d.height}cm, BG: ${d.bloodGroup})`
+      : ` (${d.age} Jahre, ${d.sex})`;
+    return base + extra;
   }
 
   get currentPatientProfile(): { name: string; pid: string } {

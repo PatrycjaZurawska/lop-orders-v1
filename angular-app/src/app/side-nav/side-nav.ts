@@ -84,7 +84,10 @@ const ICO_SETTINGS      = 'https://www.figma.com/api/mcp/asset/f4d4d0d0-2008-414
           <img src="${ICO_RADIOLOGY}" alt="" class="nav-icon" />
           <span class="nav-lbl">Radiology</span>
         </button>
-        <button type="button" class="nav-btn" aria-label="Orders (Better)">
+        <button type="button" class="nav-btn"
+                [class.nav-btn-active]="activeView === 'care-actions'"
+                (click)="viewChange.emit('care-actions')" aria-label="Orders (Better)"
+                [attr.aria-current]="activeView === 'care-actions' ? 'page' : null">
           <img src="${ICO_ORDERS}" alt="" class="nav-icon" />
           <span class="nav-lbl">Orders (Better)</span>
         </button>
