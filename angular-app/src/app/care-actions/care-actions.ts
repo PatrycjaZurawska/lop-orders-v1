@@ -133,7 +133,7 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
             </ng-container>
             <div class="flex-grow-1"></div>
             <button type="button" class="btn btn-secondary btn-sm flex-shrink-0">Clear filters</button>
-            <button type="button" class="btn btn-primary btn-sm flex-shrink-0">+ New order</button>
+            <button type="button" class="btn btn-primary btn-sm flex-shrink-0" (click)="openNewOrder()">+ New order</button>
           </div>
 
           <!-- Toolbar row 2: count + print/settings icons -->
@@ -2698,6 +2698,19 @@ export class CareActions implements OnChanges {
     this.ordersService.cancelOrder(this.selectedOrder.id);
     this.cancelConfirmOpen = false;
     this.closeOrderDetail();
+  }
+
+  openNewOrder(): void {
+    const ref = this.modalService.open(CreateOrderModal, {
+      size: 'xl',
+      scrollable: true,
+      centered: true,
+    });
+    ref.componentInstance.editMode = false;
+    ref.componentInstance.patient = null;
+    ref.closed.subscribe((result: CreatedOrder) => {
+      this.ordersService.addOrder(result, { name: 'Ursula Meier', pid: 'P-0001' });
+    });
   }
 
   openEditOrder(): void {

@@ -59,3 +59,8 @@ app-root {
 }
 
 /* Tab bar is now component-scoped CSS in settings.ts; no global overrides needed */
+
+/* ng-select dropdown panels appended to body must sit above Bootstrap modals (z-index 1055) */
+.ng-dropdown-panel {
+  z-index: 1060 !important;
+}

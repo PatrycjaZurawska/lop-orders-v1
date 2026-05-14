@@ -23,7 +23,7 @@ import {
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
 import { NgSelectModule } from '@ng-select/ng-select';
-import { SpineChip, SpineDecorativeChip, SpineToastService } from '@spine/web-theme';
+import { SpineChip, SpineDecorativeBadge, SpineDecorativeChip, SpineToastService } from '@spine/web-theme';
 import type { OrderDetail, OrderDetailTask } from '../orders.service';
 
 export interface CreatedOrder {
@@ -172,6 +172,7 @@ const DEFAULT_FREQ_OPTIONS = [
   { value: 'Every 8h', label: 'Every 8h' },
   { value: 'Every 12h', label: 'Every 12h' },
   { value: 'Weekly', label: 'Weekly' },
+  { value: 'If needed', label: 'If needed' },
   { value: 'advanced', label: 'Advanced' },
 ];
 
@@ -212,7 +213,7 @@ let taskIdSeq = 1;
   templateUrl: './create-order-modal.html',
   styleUrl: './create-order-modal.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, FormsModule, NgSelectModule, SpineChip, SpineDecorativeChip],
+  imports: [ReactiveFormsModule, FormsModule, NgSelectModule, SpineChip, SpineDecorativeBadge, SpineDecorativeChip],
 })
 export class CreateOrderModal implements OnInit {
   // ── Services ─────────────────────────────────────────────────────────────
@@ -272,6 +273,8 @@ export class CreateOrderModal implements OnInit {
   });
 
   // ── UI state signals ──────────────────────────────────────────────────────
+  orderMode = signal<'single' | 'set'>('single');
+  selectedTemplate = signal('');
   tasks = signal<TaskDraft[]>([]);
   newTaskText = signal('');
   urgency = signal<string>('Normal');
@@ -307,9 +310,44 @@ export class CreateOrderModal implements OnInit {
   // ── Constants ─────────────────────────────────────────────────────────────
   readonly quickPicks = QUICK_PICKS;
   readonly freqOptions = FREQ_OPTIONS;
+  readonly orderTypes = [
+    { value: 'lab',    label: 'Laboratory' },
+    { value: 'rad',    label: 'Radiology' },
+    { value: 'med',    label: 'Medication' },
+    { value: 'proc',   label: 'Procedure' },
+    { value: 'consult',label: 'Consultation' },
+    { value: 'nursing',label: 'Nursing care' },
+    { value: 'diet',   label: 'Diet & nutrition' },
+    { value: 'physio', label: 'Physiotherapy' },
+    { value: 'blood',  label: 'Blood products' },
+    { value: 'microb', label: 'Microbiology' },
+    { value: 'path',   label: 'Pathology' },
+    { value: 'social', label: 'Social services' },
+  ];
+  readonly templateOptions = [
+    { value: 'post-op',       label: 'Post-operative monitoring' },
+    { value: 'stroke-care',   label: 'Stroke care bundle' },
+    { value: 'fall-prev',     label: 'Fall prevention protocol' },
+    { value: 'wound-care',    label: 'Wound care standard' },
+    { value: 'pain-mgmt',     label: 'Pain management protocol' },
+    { value: 'cardiac-obs',   label: 'Cardiac observation' },
+    { value: 'post-surg-nsg', label: 'Post-surgical nursing' },
+  ];
   readonly urgencyChips = URGENCY_CHIPS;
   readonly defaultFreqOptions = DEFAULT_FREQ_OPTIONS;
   readonly freqChips = FREQ_CHIPS;
+  readonly intervalUnitOptions = [
+    { value: 'hours', label: 'hours' },
+    { value: 'days',  label: 'days' },
+    { value: 'weeks', label: 'weeks' },
+  ];
+  readonly endUnitOptions = [
+    { value: 'until-cancelled', label: 'until cancelled' },
+    { value: 'hours',  label: 'hours' },
+    { value: 'days',   label: 'days' },
+    { value: 'weeks',  label: 'weeks' },
+    { value: 'months', label: 'months' },
+  ];
   readonly respKinds = ['Person', 'Role', 'Unit'];
   readonly weekDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   readonly previewHours = ['00', '04', '08', '12', '16', '20'];

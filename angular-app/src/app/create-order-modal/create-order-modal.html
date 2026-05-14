@@ -1,152 +1,147 @@
 <!-- Create Order modal — NgbModal content component -->
 <!--
   ASSUMPTIONS AND DEFERRALS
-  - Description and urgency shown upfront per spec: "can be displayed upfront".
   - Default schedule uses a compact inline row with "Advanced..." expansion (BetterMeds-inspired).
-  - Urgency chip colors: Routine=green, Normal=blue (default), High=orange, Urgent=red.
   - Default schedule "No default" = no frequency set; time input hidden until a frequency is chosen.
   - "Save as template" shows a SpineToastService notification but does not persist (mocked).
   - Billing region change re-runs auto-suggest on all tasks but does not retroactively confirm codes.
   - Billing catalogue is mocked with 8 entries; real catalogue would be a backend API.
   - LEP duration pre-filled per catalogue entry; real system would use code metadata.
   - canCreate requires orderName + responsibleValue; empty task list is allowed with a visual warning.
+  - Order mode (Single order / Order set) is a UI toggle only; no backend differentiation in prototype.
+  - Select template is a free-text input placeholder; no real template lookup.
+  - Order ID is mocked as 234.
 -->
 
 <!-- ── Header ──────────────────────────────────────────────────────────── -->
-<div class="modal-header">
-  <div>
-    <h5 class="modal-title">{{ modalTitle }}</h5>
-    <p class="text-body-secondary small mb-0">Define and assign executable tasks</p>
-  </div>
+<div class="modal-header com-modal-header">
+  <h5 class="modal-title">{{ modalTitle }}</h5>
   <button type="button" class="btn btn-icon ms-auto" aria-label="Close" (click)="activeModal.dismiss()">
     <span class="icon icon-cancel-large icon-size-2"></span>
   </button>
 </div>
 
 <!-- ── Body ────────────────────────────────────────────────────────────── -->
-<div class="modal-body" [formGroup]="form">
+<div class="modal-body com-modal-body" [formGroup]="form">
 
-  <!-- ── Row 1: TYPE + ORDER NAME + BILLING REGION ────────────────────── -->
-  <div class="row g-2 mb-3">
-    <div class="col-auto">
-      <label class="form-label com-label-sm" for="com-type">Type</label>
-      <select id="com-type" class="form-select form-select-sm com-type-select" formControlName="type">
-        <option>General</option>
-        <option>Ward order</option>
-        <option>Referral order</option>
-        <option>Phone order</option>
-      </select>
+  <!-- Patient / Order ID info bar -->
+  @if (patient) {
+    <div class="com-patient-bar">
+      <span><span class="com-patient-label">Patient:</span>&nbsp;{{ patient.name }}&nbsp;{{ patient.pid }}</span>
+      <span><span class="com-patient-label">Order ID:</span>&nbsp;234</span>
     </div>
-    <div class="col">
-      <label class="form-label com-label-sm com-label-required" for="com-name">Order name</label>
-      <input
-        id="com-name"
-        type="text"
-        class="form-control form-control-sm"
-        placeholder="e.g. Post-op vitals monitoring"
-        formControlName="orderName" />
+  }
+
+  <!-- Order mode: Single order / Order set -->
+  <div class="com-order-mode-row mb-3">
+    <label class="com-radio-label">
+      <input type="radio" class="form-check-input" name="orderMode" value="single"
+             [checked]="orderMode() === 'single'" (change)="orderMode.set('single')" />
+      Single order
+    </label>
+    <label class="com-radio-label">
+      <input type="radio" class="form-check-input" name="orderMode" value="set"
+             [checked]="orderMode() === 'set'" (change)="orderMode.set('set')" />
+      Order set
+    </label>
+  </div>
+
+  <!-- ── Row 1: Order type | Select template | Order name ──────────────── -->
+  <div class="row g-3 mb-3">
+    <div class="col-4">
+      <label class="form-label com-field-label" for="com-order-type">Order type</label>
+      <ng-select
+        id="com-order-type"
+        [items]="orderTypes"
+        bindLabel="label"
+        bindValue="value"
+        placeholder="Select order type…"
+        [clearable]="true"
+        [searchable]="true"
+        appendTo="body"
+        dropdownPosition="bottom"
+        formControlName="type">
+      </ng-select>
     </div>
-    <!-- ASSUMPTION: Billing region selector placed in Row 1; spec did not specify exact placement. -->
-    <div class="col-auto">
-      <label class="form-label com-label-sm" for="com-billing-region">Billing region</label>
-      <select
-        id="com-billing-region"
-        class="form-select form-select-sm"
-        [value]="billingRegion()"
-        (change)="changeBillingRegion($any($event.target).value)">
-        @for (r of billingRegions; track r.value) {
-          <option [value]="r.value">{{ r.label }}</option>
-        }
-      </select>
+    <div class="col-4">
+      <label class="form-label com-field-label" for="com-template">Select template</label>
+      <ng-select
+        id="com-template"
+        [items]="templateOptions"
+        bindLabel="label"
+        bindValue="value"
+        placeholder="No template"
+        [clearable]="true"
+        [searchable]="true"
+        appendTo="body"
+        dropdownPosition="bottom"
+        [ngModel]="selectedTemplate()"
+        [ngModelOptions]="{standalone: true}"
+        (ngModelChange)="selectedTemplate.set($event ?? '')">
+      </ng-select>
+    </div>
+    <div class="col-4">
+      <label class="form-label com-field-label com-label-required" for="com-name">Order name</label>
+      <input id="com-name" type="text" class="form-control form-control-sm" placeholder="Order name" formControlName="orderName" />
     </div>
   </div>
 
-  <!-- ── Row 2: DESCRIPTION (left) | URGENCY + DEFAULT SCHEDULE (right) ── -->
+  <!-- ── Row 2: Description | Default schedule (freq) | Default schedule (time + Advanced) ── -->
   <div class="row g-3 mb-3">
 
-    <!-- Left: Description textarea -->
-    <div class="col-sm-5">
-      <label class="form-label com-label-sm" for="com-desc">
-        Description <span class="com-optional">optional</span>
-      </label>
-      <textarea
-        id="com-desc"
-        class="form-control form-control-sm com-desc-textarea"
-        placeholder="Clinical intent or context for this order..."
-        formControlName="clinicalIntent">
+    <!-- Description textarea -->
+    <div class="col-4">
+      <label class="form-label com-field-label" for="com-desc">Description</label>
+      <textarea id="com-desc" class="form-control form-control-sm com-desc-textarea"
+        placeholder="Description" formControlName="clinicalIntent">
       </textarea>
     </div>
 
-    <!-- Right: Urgency chips + Default schedule row -->
-    <div class="col-sm-7">
-
-      <!-- Urgency -->
-      <!-- ASSUMPTION: Urgency chip colors follow clinical convention (green=routine, blue=normal, orange=high, red=urgent). -->
-      <div class="mb-3">
-        <div class="com-label-sm mb-2">
-          Urgency <span class="com-optional">optional</span>
-        </div>
-        <div class="d-flex gap-1 flex-wrap com-urgency-chips">
-          @for (chip of urgencyChips; track chip.value) {
-            <button
-              spineChip
-              [chipId]="'urg-' + chip.value"
-              [color]="chip.color"
-              [selected]="urgency() === chip.value"
-              [outlined]="false"
-              [showCloseButton]="false"
-              [mode]="'button'"
-              (chipClick)="urgency.set(urgency() === chip.value ? '' : chip.value)">
-              {{ chip.value }}
-            </button>
-          }
-        </div>
-      </div>
-
-      <!-- Default schedule: compact inline row -->
-      <!-- ASSUMPTION: Time input hidden when "No default" or "If needed" is selected. -->
-      <div>
-        <div class="com-label-sm mb-2">
-          Default schedule <span class="com-optional">optional</span>
-        </div>
-        <div class="d-flex align-items-center gap-2 com-sched-row">
-          <select
-            class="form-select com-sched-select"
-            (change)="setDefaultFrequency($any($event.target).value)">
-            @for (opt of defaultFreqOptions; track opt.value) {
-              <option [value]="opt.value" [selected]="defaultFrequency() === opt.value">
-                {{ opt.label }}
-              </option>
-            }
-          </select>
-          @if (defaultFrequency() !== 'no-default' && !advancedConfigured()) {
-            <input
-              type="time"
-              class="form-control com-sched-time"
-              [value]="defaultTime()"
-              (change)="setDefaultTime($event)"
-              title="First execution time" />
-          }
-          @if (advancedConfigured()) {
-            <span class="com-adv-summary-text" [title]="advancedSummary()">
-              {{ advancedSummary() }}
-            </span>
-          }
-          @if (defaultFrequency() !== 'no-default') {
-            <button
-              type="button"
-              class="com-adv-link"
-              [attr.aria-label]="showAdvancedSchedule() ? 'Edit advanced schedule configuration' : advancedConfigured() ? 'Edit advanced schedule configuration' : 'Open advanced schedule configuration'"
-              (click)="toggleAdvancedSchedule()">
-              {{ showAdvancedSchedule() ? 'Hide advanced' : advancedConfigured() ? 'Edit advanced' : 'Advanced...' }}
-            </button>
-          }
-        </div>
-
-      </div>
-
+    <!-- Default schedule: frequency -->
+    <div class="col-4">
+      <label class="form-label com-field-label">Default schedule</label>
+      <ng-select
+        [items]="defaultFreqOptions"
+        bindLabel="label"
+        bindValue="value"
+        [clearable]="false"
+        [searchable]="false"
+        appendTo="body"
+        dropdownPosition="bottom"
+        [ngModel]="defaultFrequency()"
+        [ngModelOptions]="{standalone: true}"
+        (ngModelChange)="setDefaultFrequency($event ?? 'no-default')">
+      </ng-select>
     </div>
+
+    <!-- Selected time: time input + Advanced link -->
+    <div class="col-4">
+      @if (defaultFrequency() !== 'no-default' && defaultFrequency() !== 'If needed') {
+        <label class="form-label com-field-label">Selected time</label>
+      } @else {
+        <label class="form-label com-field-label">&nbsp;</label>
+      }
+      @if (defaultFrequency() !== 'no-default' && defaultFrequency() !== 'If needed' && !advancedConfigured()) {
+        <input type="time" class="form-control form-control-sm"
+               [value]="defaultTime()" (change)="setDefaultTime($event)" />
+      }
+      @if (advancedConfigured()) {
+        <span class="com-adv-summary-text" [title]="advancedSummary()">
+          {{ advancedSummary() }}
+        </span>
+      }
+      @if (defaultFrequency() !== 'no-default' && defaultFrequency() !== 'If needed') {
+        <button
+          type="button"
+          class="btn btn-link p-0 com-adv-link"
+          (click)="toggleAdvancedSchedule()">
+          {{ advancedConfigured() ? 'Edit advanced' : 'Advanced' }}
+        </button>
+      }
+    </div>
+
   </div>
+
 
   <!-- Advanced schedule: full-width panel (progressive disclosure) -->
   @if (showAdvancedSchedule() && defaultFrequency() !== 'no-default') {
@@ -216,14 +211,19 @@
               [value]="customIntervalN()"
               min="1"
               (change)="customIntervalN.set(+$any($event.target).value)" />
-            <select
-              class="form-select com-custom-unit-select"
-              [value]="customIntervalUnit()"
-              (change)="customIntervalUnit.set($any($event.target).value)">
-              <option value="hours">hours</option>
-              <option value="days">days</option>
-              <option value="weeks">weeks</option>
-            </select>
+            <ng-select
+              class="com-custom-unit-select"
+              [items]="intervalUnitOptions"
+              bindLabel="label"
+              bindValue="value"
+              [clearable]="false"
+              [searchable]="false"
+              appendTo="body"
+              dropdownPosition="bottom"
+              [ngModel]="customIntervalUnit()"
+              [ngModelOptions]="{standalone: true}"
+              (ngModelChange)="customIntervalUnit.set($event ?? 'hours')">
+            </ng-select>
             <button type="button" class="btn btn-secondary btn-sm" (click)="applyCustomInterval()">Apply</button>
             <span class="com-adv-hint ms-1">Times above are computed and can still be edited manually.</span>
           </div>
@@ -271,16 +271,18 @@
               } @else {
                 <span class="com-dur-dash">—</span>
               }
-              <select
-                class="form-select"
-                [value]="advEndUnit()"
-                (change)="advEndUnit.set($any($event.target).value)">
-                <option value="until-cancelled">until cancelled</option>
-                <option value="hours">hours</option>
-                <option value="days">days</option>
-                <option value="weeks">weeks</option>
-                <option value="months">months</option>
-              </select>
+              <ng-select
+                [items]="endUnitOptions"
+                bindLabel="label"
+                bindValue="value"
+                [clearable]="false"
+                [searchable]="false"
+                appendTo="body"
+                dropdownPosition="bottom"
+                [ngModel]="advEndUnit()"
+                [ngModelOptions]="{standalone: true}"
+                (ngModelChange)="advEndUnit.set($event ?? 'until-cancelled')">
+              </ng-select>
             </div>
             <div class="com-adv-hint mt-1">{{ endHint() }}</div>
           </div>
@@ -370,9 +372,8 @@
 
   <!-- ── TASKS ─────────────────────────────────────────────────────────── -->
   <div class="mb-3">
-    <div class="d-flex align-items-baseline mb-2">
-      <span class="com-label-sm com-label-required">Tasks</span>
-      <span class="text-body-secondary com-hint-sm ms-auto">Click a row to open task details</span>
+    <div class="mb-2">
+      <span class="com-field-label">Tasks</span>
     </div>
 
     <div class="com-task-table">
@@ -411,11 +412,10 @@
 
           <span class="com-task-name">{{ task.name }}</span>
 
-          <!-- Assignee badge: inherited (subdued + "inh.") vs overridden (prominent) -->
+          <!-- Assignee badge -->
           <span
-            class="com-tbadge"
-            [class.com-tbadge-inh]="taskAssigneeIsInherited(task)"
-            [class.com-tbadge-ovr]="!taskAssigneeIsInherited(task)">
+            spineDecorativeBadge
+            [color]="taskAssigneeIsInherited(task) ? 'warm-gray' : 'sky'">
             {{ taskEffectiveAssignee(task) || (taskAssigneeIsInherited(task) ? 'No default' : '—') }}
             @if (taskAssigneeIsInherited(task) && taskEffectiveAssignee(task)) {
               <em class="com-inh-mark">inh.</em>
@@ -424,9 +424,8 @@
 
           <!-- Schedule badge -->
           <span
-            class="com-tbadge"
-            [class.com-tbadge-inh]="taskSchedIsInherited(task)"
-            [class.com-tbadge-ovr]="!taskSchedIsInherited(task)">
+            spineDecorativeBadge
+            [color]="taskSchedIsInherited(task) ? 'warm-gray' : 'sky'">
             {{ taskEffectiveFreq(task) || (taskSchedIsInherited(task) ? 'No schedule' : '—') }}
             @if (taskSchedIsInherited(task) && taskEffectiveFreq(task)) {
               <em class="com-inh-mark">inh.</em>
@@ -435,10 +434,8 @@
 
           <!-- Billing badge -->
           <span
-            class="com-tbadge"
-            [class.com-tbadge-bill-auto]="task.billingStatus === 'auto'"
-            [class.com-tbadge-bill-confirmed]="task.billingStatus === 'confirmed'"
-            [class.com-tbadge-bill-empty]="task.billingStatus === 'none'">
+            spineDecorativeBadge
+            [color]="task.billingStatus === 'confirmed' ? 'mint' : task.billingStatus === 'auto' ? 'vintage' : 'warm-gray'">
             @if (task.billingCode) {
               {{ task.billingCode }}
               @if (task.billingStatus === 'auto') {
@@ -502,11 +499,14 @@
                 <div class="com-quick-picks">
                   @for (q of quickPicks; track q) {
                     <button
-                      type="button"
-                      class="btn btn-sm"
-                      [class.btn-primary]="task.assigneeOverride === q"
-                      [class.btn-outline-secondary]="task.assigneeOverride !== q"
-                      (click)="setTaskAssignee(task.id, q)">
+                      spineDecorativeChip
+                      [chipId]="'task-assignee-' + task.id + '-' + q"
+                      [color]="task.assigneeOverride === q ? 'sky' : 'warm-gray'"
+                      [selected]="task.assigneeOverride === q"
+                      [outlined]="false"
+                      [showCloseButton]="false"
+                      mode="button"
+                      (chipClick)="setTaskAssignee(task.id, q)">
                       {{ q }}
                     </button>
                   }
@@ -535,11 +535,14 @@
                 <div class="com-freq-pills">
                   @for (f of freqOptions; track f) {
                     <button
-                      type="button"
-                      class="btn btn-sm"
-                      [class.btn-primary]="task.schedFreqOverride === f"
-                      [class.btn-outline-secondary]="task.schedFreqOverride !== f"
-                      (click)="setTaskFreq(task.id, f)">
+                      spineDecorativeChip
+                      [chipId]="'task-freq-' + task.id + '-' + f"
+                      [color]="task.schedFreqOverride === f ? 'sky' : 'warm-gray'"
+                      [selected]="task.schedFreqOverride === f"
+                      [outlined]="false"
+                      [showCloseButton]="false"
+                      mode="button"
+                      (chipClick)="setTaskFreq(task.id, f)">
                       {{ f }}
                     </button>
                   }
@@ -565,12 +568,11 @@
                 @if (task.billingCode) {
                   <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
                     <span
-                      class="com-bill-chip"
-                      [class.com-bill-chip-auto]="task.billingStatus === 'auto'"
-                      [class.com-bill-chip-confirmed]="task.billingStatus === 'confirmed'">
+                      spineDecorativeBadge
+                      [color]="task.billingStatus === 'confirmed' ? 'mint' : task.billingStatus === 'auto' ? 'vintage' : 'warm-gray'">
                       {{ task.billingCode }}
                       @if (task.billingStatus === 'auto') {
-                        <em class="com-bill-unconfirmed-mark" title="Auto-suggested — click a result below to confirm">~</em>
+                        <em class="com-inh-mark" title="Auto-suggested — click a result below to confirm">~</em>
                       }
                     </span>
                     <button type="button" class="com-bill-clear" title="Remove code" (click)="clearBillingCode(task.id)">✕</button>
@@ -647,14 +649,21 @@
           #taskInput
           type="text"
           class="com-task-input"
-          placeholder="Add task and press Enter, or select from catalogue above..."
+          placeholder="Type or select task"
           [value]="newTaskText()"
           (input)="newTaskText.set($any($event.target).value); showCatalogue.set(true)"
           (focus)="showCatalogue.set(true)"
           (blur)="showCatalogue.set(false)"
           (keydown.enter)="addTask(taskInput)"
           (keydown.escape)="showCatalogue.set(false)" />
-        <span class="text-body-secondary small">↵ Enter</span>
+        @if (newTaskText()) {
+          <button type="button" class="btn btn-icon btn-sm" (click)="newTaskText.set('')" aria-label="Clear task">
+            <span class="icon icon-cancel-small icon-size-1"></span>
+          </button>
+        }
+        <button type="button" class="btn btn-icon btn-sm" (click)="addTask(taskInput)" aria-label="Add task">
+          <span class="icon icon-angle-arrow-right icon-size-1"></span>
+        </button>
       </div>
 
       <!-- Locked tasks (edit mode only — tasks already in progress / completed / not-performed) -->
@@ -680,107 +689,94 @@
   </div>
 
   <!-- ── DEFAULT RESPONSIBLE ────────────────────────────────────────────── -->
-  <!--
-    OPEN QUESTIONS (spec §8):
-    - Should Person search a live directory, or allow free-text for unlisted names?
-    - When Role + person-within is set, how does this affect downstream notification routing?
-    - Should the system validate that the named person/role/unit exists?
-    - For Unit: searchable list of known units, or free text?
-    - Is there a valid "no responsible" case (intentionally unassigned order)?
-    ASSUMPTION: Person uses ng-select against mocked directory; free-text not supported.
-    ASSUMPTION: Role + Unit use ng-select with [addTag]=true for typing unlisted values.
-    ASSUMPTION: Person-within-role downstream routing is not modelled in this prototype.
-  -->
-  <div class="card com-responsible-card">
-    <div class="card-body py-2 px-3">
+  <div class="mb-3">
 
-      <!-- Row 1: label + kind chips + picker, all inline -->
-      <div class="d-flex align-items-center gap-2 flex-wrap">
-        <span class="com-label-sm com-label-required com-resp-label">Default responsible</span>
+    <!-- Row 1: label + radios + picker -->
+    <div class="d-flex align-items-center gap-3 flex-wrap">
+      <span class="com-field-label com-label-required">Default responsible</span>
 
-        <!-- SpineChip kind selector -->
-        <div class="d-flex gap-1 com-urgency-chips">
-          @for (k of respKinds; track k) {
-            <button
-              spineChip
-              [chipId]="'resp-kind-' + k"
-              color="blue"
-              [selected]="form.value.responsibleKind === k"
-              [outlined]="form.value.responsibleKind !== k"
-              [showCloseButton]="false"
-              mode="button"
-              (chipClick)="switchResponsibleKind(k)">
-              {{ k }}
-            </button>
-          }
-        </div>
-
-        <!-- Value picker (same row) -->
-        @if (form.value.responsibleKind === 'Person') {
-          <ng-select
-            class="com-ng-select com-resp-picker"
-            [items]="persons"
-            bindLabel="name"
-            bindValue="name"
-            placeholder="Search person..."
-            formControlName="responsibleValue">
-          </ng-select>
-        }
-        @if (form.value.responsibleKind === 'Role') {
-          <ng-select
-            class="com-ng-select com-resp-picker"
-            [items]="roles"
-            [addTag]="true"
-            addTagText="Use: "
-            placeholder="Search or type a role..."
-            formControlName="responsibleValue">
-          </ng-select>
-        }
-        @if (form.value.responsibleKind === 'Unit') {
-          <ng-select
-            class="com-ng-select com-resp-picker"
-            [items]="units"
-            [addTag]="true"
-            addTagText="Use: "
-            placeholder="Search or type a unit..."
-            formControlName="responsibleValue">
-          </ng-select>
+      <div class="d-flex gap-3">
+        @for (k of respKinds; track k) {
+          <div class="form-check mb-0">
+            <input
+              class="form-check-input"
+              type="radio"
+              name="responsibleKind"
+              [id]="'resp-kind-' + k"
+              [value]="k"
+              [checked]="form.value.responsibleKind === k"
+              (change)="switchResponsibleKind(k)" />
+            <label class="form-check-label" [for]="'resp-kind-' + k">{{ k }}</label>
+          </div>
         }
       </div>
 
-      <!-- Row 2 (Role or Unit): person-within narrowing -->
-      @if (form.value.responsibleKind === 'Role' || form.value.responsibleKind === 'Unit') {
-        <div class="d-flex align-items-center gap-2 mt-2">
-          <span class="com-resp-sub-label text-nowrap">
-            Specific person <span class="com-optional">optional</span>
-          </span>
-          <ng-select
-            id="resp-person-within"
-            class="com-ng-select com-resp-picker"
-            [items]="persons"
-            bindLabel="name"
-            bindValue="name"
-            placeholder="Prefer a specific person..."
-            formControlName="responsiblePersonWithin">
-          </ng-select>
-        </div>
+      @if (form.value.responsibleKind === 'Person') {
+        <ng-select
+          class="com-resp-picker"
+          [items]="persons"
+          bindLabel="name"
+          bindValue="name"
+          placeholder="Search person..."
+          appendTo="body"
+          dropdownPosition="bottom"
+          formControlName="responsibleValue">
+        </ng-select>
       }
-
+      @if (form.value.responsibleKind === 'Role') {
+        <ng-select
+          class="com-resp-picker"
+          [items]="roles"
+          [addTag]="true"
+          addTagText="Use: "
+          placeholder="Search or type a role..."
+          appendTo="body"
+          dropdownPosition="bottom"
+          formControlName="responsibleValue">
+        </ng-select>
+      }
+      @if (form.value.responsibleKind === 'Unit') {
+        <ng-select
+          class="com-resp-picker"
+          [items]="units"
+          [addTag]="true"
+          addTagText="Use: "
+          placeholder="Search or type a unit..."
+          appendTo="body"
+          dropdownPosition="bottom"
+          formControlName="responsibleValue">
+        </ng-select>
+      }
     </div>
+
+    <!-- Row 2: specific person (Role / Unit only) -->
+    @if (form.value.responsibleKind === 'Role' || form.value.responsibleKind === 'Unit') {
+      <div class="d-flex align-items-center gap-2 mt-2">
+        <span class="com-resp-sub-label text-nowrap">Specific person <span class="com-optional">optional</span></span>
+        <ng-select
+          class="com-resp-picker"
+          [items]="persons"
+          bindLabel="name"
+          bindValue="name"
+          placeholder="Prefer a specific person..."
+          appendTo="body"
+          dropdownPosition="bottom"
+          formControlName="responsiblePersonWithin">
+        </ng-select>
+      </div>
+    }
+
   </div>
 
 </div>
 
 <!-- ── Footer ──────────────────────────────────────────────────────────── -->
-<div class="modal-footer d-flex align-items-center gap-2 pt-2">
+<div class="modal-footer com-modal-footer">
 
-  <!-- Creator info -->
+  <!-- Creator / on-behalf-of -->
   <div class="d-flex align-items-center gap-2 me-auto flex-shrink-0">
     <div class="com-creator-avatar" aria-hidden="true">RJ</div>
     <span class="small fw-medium text-nowrap">Robert Johan Jutukainen</span>
-
-    <!-- On behalf of: compact ng-select styled as inline picker -->
-    <!-- ASSUMPTION: "On behalf of" is optional; rendered as a small inline selector in the footer. -->
     <ng-select
       class="com-on-behalf-select"
       [items]="onBehalfClinicians"
@@ -790,9 +786,7 @@
       [ngModel]="onBehalfOf()?.id ?? null"
       [ngModelOptions]="{standalone: true}"
       (change)="onBehalfOf.set($event ?? null)">
-      <ng-template ng-label-tmp let-item="item">
-        On behalf of {{ item.name }}
-      </ng-template>
+      <ng-template ng-label-tmp let-item="item">On behalf of {{ item.name }}</ng-template>
       <ng-template ng-option-tmp let-item="item">
         <div class="fw-medium">{{ item.name }}</div>
         <div class="small text-body-secondary">{{ item.role }}</div>
@@ -801,18 +795,8 @@
   </div>
 
   <!-- Actions -->
-  <button type="button" class="btn btn-link text-decoration-underline" (click)="saveAsTemplate()">
-    Save as template
-  </button>
-  <button type="button" class="btn btn-secondary" (click)="activeModal.dismiss()">
-    Cancel
-  </button>
-  <button
-    type="button"
-    class="btn btn-success"
-    [disabled]="!canCreate"
-    (click)="createOrder()">
-    {{ submitLabel }}
-  </button>
+  <button type="button" class="btn btn-link text-decoration-underline" (click)="saveAsTemplate()">Save as template</button>
+  <button type="button" class="btn btn-secondary" (click)="activeModal.dismiss()">Cancel</button>
+  <button type="button" class="btn btn-primary" [disabled]="!canCreate" (click)="createOrder()">{{ submitLabel }}</button>
 
 </div>
