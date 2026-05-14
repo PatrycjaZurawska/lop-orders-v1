@@ -208,6 +208,139 @@ const DEFAULT_BUBBLE_TIMES: Record<string, string[]> = {
 
 let taskIdSeq = 1;
 
+// ── Order set types ───────────────────────────────────────────────────────────
+export interface OsOrder {
+  id: string;
+  name: string;
+  recommended: boolean;
+  warning?: string;
+  doseOptions?: string[];
+  defaultDose?: string;
+  schedule?: string;
+  defaultBillingCode?: string;   // CH/LEP code used as prototype default
+}
+
+export interface OsSection {
+  id: string;
+  name: string;
+  orders: OsOrder[];
+}
+
+export interface OrderSet {
+  id: string;
+  name: string;
+  department: string;
+  category: string;
+  orderCount: number;
+  lastUpdated: string;
+  sections: OsSection[];
+}
+
+const ORDER_SET_CATEGORIES = ['All', 'Medications', 'Labs', 'Nursing', 'Surgery', 'ICU'];
+
+const ORDER_SETS: OrderSet[] = [
+  {
+    id: 'os1', name: 'Post-operative monitoring', department: 'Surgery', category: 'Surgery',
+    orderCount: 8, lastUpdated: '12 Apr 2026',
+    sections: [
+      { id: 'os1-labs', name: 'Labs & diagnostics', orders: [
+        { id: 'o1', name: 'CBC with differential', recommended: true, schedule: 'Daily' },
+        { id: 'o2', name: 'Basic metabolic panel', recommended: true, schedule: 'Daily' },
+        { id: 'o3', name: 'Coagulation screen', recommended: false, schedule: 'Once', warning: 'Check bleeding risk' },
+      ]},
+      { id: 'os1-meds', name: 'Medications', orders: [
+        { id: 'o4', name: 'Paracetamol 1g IV', recommended: true, doseOptions: ['500mg', '1g'], defaultDose: '1g', schedule: 'Every 6h', defaultBillingCode: 'LEP-A4' },
+        { id: 'o5', name: 'Morphine 5mg IV PRN', recommended: true, schedule: 'If needed', warning: 'Check BP first', defaultBillingCode: 'LEP-A4' },
+      ]},
+      { id: 'os1-nursing', name: 'Nursing orders', orders: [
+        { id: 'o6', name: 'Wound dressing', recommended: true, schedule: 'Daily', defaultBillingCode: 'LEP-B1' },
+        { id: 'o7', name: 'Fluid balance chart', recommended: true, schedule: 'Daily', defaultBillingCode: 'LEP-A1' },
+        { id: 'o8', name: 'Neurological observations', recommended: false, schedule: '4× daily', defaultBillingCode: 'LEP-A5' },
+      ]},
+    ],
+  },
+  {
+    id: 'os2', name: 'Stroke care bundle', department: 'Neurology', category: 'Nursing',
+    orderCount: 6, lastUpdated: '3 Mar 2026',
+    sections: [
+      { id: 'os2-labs', name: 'Labs & diagnostics', orders: [
+        { id: 'o9', name: 'CT head without contrast', recommended: true, schedule: 'Once' },
+        { id: 'o10', name: 'ECG 12-lead', recommended: true, schedule: 'Once' },
+      ]},
+      { id: 'os2-meds', name: 'Medications', orders: [
+        { id: 'o11', name: 'Aspirin 300mg PO', recommended: true, doseOptions: ['100mg', '300mg'], defaultDose: '300mg', schedule: 'Once', warning: 'Contraindicated if haemorrhagic stroke', defaultBillingCode: 'LEP-A4' },
+        { id: 'o12', name: 'Atorvastatin 80mg PO', recommended: true, doseOptions: ['40mg', '80mg'], defaultDose: '80mg', schedule: 'Daily', defaultBillingCode: 'LEP-A4' },
+      ]},
+      { id: 'os2-nursing', name: 'Nursing orders', orders: [
+        { id: 'o13', name: 'Neurological observations', recommended: true, schedule: '2× daily', defaultBillingCode: 'LEP-A5' },
+        { id: 'o14', name: 'Swallowing assessment', recommended: true, schedule: 'Once', defaultBillingCode: 'LEP-D1' },
+      ]},
+    ],
+  },
+  {
+    id: 'os3', name: 'ICU admission bundle', department: 'ICU', category: 'ICU',
+    orderCount: 10, lastUpdated: '28 Feb 2026',
+    sections: [
+      { id: 'os3-labs', name: 'Labs & diagnostics', orders: [
+        { id: 'o15', name: 'ABG on admission', recommended: true, schedule: 'Once' },
+        { id: 'o16', name: 'Lactate level', recommended: true, schedule: 'Every 6h', warning: 'Repeat if > 2 mmol/L' },
+        { id: 'o17', name: 'Blood cultures ×2', recommended: true, schedule: 'Once' },
+      ]},
+      { id: 'os3-meds', name: 'Medications', orders: [
+        { id: 'o18', name: 'Noradrenaline infusion', recommended: false, schedule: 'Continuous', warning: 'Central line required', defaultBillingCode: 'LEP-A4' },
+        { id: 'o19', name: 'Propofol sedation', recommended: false, doseOptions: ['Low', 'Standard', 'High'], defaultDose: 'Standard', schedule: 'Continuous', defaultBillingCode: 'LEP-A4' },
+        { id: 'o20', name: 'Heparin prophylaxis', recommended: true, schedule: 'Daily', defaultBillingCode: 'LEP-A4' },
+      ]},
+      { id: 'os3-nursing', name: 'Nursing orders', orders: [
+        { id: 'o21', name: 'Hourly vital signs', recommended: true, schedule: 'Every 1h', defaultBillingCode: 'LEP-A1' },
+        { id: 'o22', name: 'ETT care bundle', recommended: true, schedule: 'Every 4h', defaultBillingCode: 'LEP-B2' },
+        { id: 'o23', name: 'Pressure area care', recommended: true, schedule: 'Every 2h', defaultBillingCode: 'LEP-C1' },
+        { id: 'o24', name: 'Daily weights', recommended: false, schedule: 'Daily', defaultBillingCode: 'LEP-A1' },
+      ]},
+    ],
+  },
+  {
+    id: 'os4', name: 'Fall prevention protocol', department: 'Nursing', category: 'Nursing',
+    orderCount: 4, lastUpdated: '15 Jan 2026',
+    sections: [
+      { id: 'os4-nursing', name: 'Nursing orders', orders: [
+        { id: 'o25', name: 'Fall risk assessment', recommended: true, schedule: 'Daily', defaultBillingCode: 'LEP-A3' },
+        { id: 'o26', name: 'Bed rails up', recommended: true, schedule: 'Continuous' },
+        { id: 'o27', name: 'Non-slip footwear', recommended: true, schedule: 'Continuous' },
+        { id: 'o28', name: 'Bed alarm', recommended: false, schedule: 'Continuous' },
+      ]},
+    ],
+  },
+  {
+    id: 'os5', name: 'Pre-operative labs', department: 'Labs', category: 'Labs',
+    orderCount: 5, lastUpdated: '7 May 2026',
+    sections: [
+      { id: 'os5-labs', name: 'Labs & diagnostics', orders: [
+        { id: 'o29', name: 'Full blood count', recommended: true, schedule: 'Once' },
+        { id: 'o30', name: 'Coagulation screen', recommended: true, schedule: 'Once' },
+        { id: 'o31', name: 'Urea & electrolytes', recommended: true, schedule: 'Once' },
+        { id: 'o32', name: 'Group & screen', recommended: true, schedule: 'Once' },
+        { id: 'o33', name: 'ECG 12-lead', recommended: false, schedule: 'Once' },
+      ]},
+    ],
+  },
+  {
+    id: 'os6', name: 'Cardiac observation', department: 'Cardiology', category: 'Nursing',
+    orderCount: 5, lastUpdated: '1 May 2026',
+    sections: [
+      { id: 'os6-mon', name: 'Monitoring', orders: [
+        { id: 'o34', name: 'Continuous ECG monitoring', recommended: true, schedule: 'Continuous', defaultBillingCode: 'LEP-A1' },
+        { id: 'o35', name: 'BP monitoring', recommended: true, schedule: 'Every 4h', defaultBillingCode: 'LEP-A1' },
+        { id: 'o36', name: 'O2 saturation monitoring', recommended: true, schedule: 'Continuous', defaultBillingCode: 'LEP-A1' },
+      ]},
+      { id: 'os6-meds', name: 'Medications', orders: [
+        { id: 'o37', name: 'GTN spray PRN', recommended: true, schedule: 'If needed', warning: 'Check BP before use', defaultBillingCode: 'LEP-A4' },
+        { id: 'o38', name: 'Aspirin 100mg PO', recommended: false, doseOptions: ['75mg', '100mg'], defaultDose: '100mg', schedule: 'Daily', defaultBillingCode: 'LEP-A4' },
+      ]},
+    ],
+  },
+];
+
 @Component({
   selector: 'app-create-order-modal',
   templateUrl: './create-order-modal.html',
@@ -283,6 +416,46 @@ export class CreateOrderModal implements OnInit {
   showCatalogue = signal(false);
   billingQueryMap = signal<Record<string, string>>({});
   onBehalfOf = signal<{ id: string; name: string; role: string } | null>(null);
+
+  // ── Order set flow signals ────────────────────────────────────────────────
+  osStep = signal<'browser' | 'detail' | 'review' | 'confirmed'>('browser');
+  osSearch = signal('');
+  osCategory = signal('All');
+  osSelectedSet = signal<OrderSet | null>(null);
+  osChecked = signal<Set<string>>(new Set());
+  osDoseSelections = signal<Record<string, string>>({});
+  osSigningState = signal<'idle' | 'signing' | 'error'>('idle');
+  osSigningError = signal('');
+
+  readonly osCategories = ORDER_SET_CATEGORIES;
+
+  osFilteredSets = computed(() => {
+    const q = this.osSearch().trim().toLowerCase();
+    const cat = this.osCategory();
+    return ORDER_SETS.filter(s => {
+      const matchCat = cat === 'All' || s.category === cat;
+      const matchQ = !q || s.name.toLowerCase().includes(q) || s.department.toLowerCase().includes(q);
+      return matchCat && matchQ;
+    });
+  });
+
+  osSelectedCount = computed(() => this.osChecked().size);
+
+  osOrdersWithWarnings = computed(() => {
+    const set = this.osSelectedSet();
+    if (!set) return [] as OsOrder[];
+    const checked = this.osChecked();
+    return set.sections.flatMap(sec => sec.orders).filter(o => checked.has(o.id) && !!o.warning);
+  });
+
+  osSelectedSections = computed(() => {
+    const set = this.osSelectedSet();
+    if (!set) return [] as OsSection[];
+    const checked = this.osChecked();
+    return set.sections
+      .map(sec => ({ ...sec, orders: sec.orders.filter(o => checked.has(o.id)) }))
+      .filter(sec => sec.orders.length > 0);
+  });
 
   // ── Default schedule signals ──────────────────────────────────────────────
   defaultFrequency = signal('no-default');
@@ -784,6 +957,110 @@ export class CreateOrderModal implements OnInit {
       responsibleKind: kind,
       responsibleValue: '',
       responsiblePersonWithin: '',
+    });
+  }
+
+  // ── Order set actions ─────────────────────────────────────────────────────
+  switchOrderMode(mode: 'single' | 'set'): void {
+    this.orderMode.set(mode);
+    if (mode === 'set') {
+      this.osStep.set('browser');
+      this.osSearch.set('');
+      this.osCategory.set('All');
+      this.osSelectedSet.set(null);
+      this.osChecked.set(new Set());
+      this.osDoseSelections.set({});
+      this.osSigningState.set('idle');
+      this.osSigningError.set('');
+      this.osOrderAssignee.set({});
+      this.osOrderSchedule.set({});
+      this.osOrderBilling.set({});
+      this.osOrderExpanded.set(new Set());
+    }
+  }
+
+  osSelectSet(set: OrderSet): void {
+    this.osSelectedSet.set(set);
+    // Pre-check all recommended orders
+    const recommended = new Set(
+      set.sections.flatMap(s => s.orders).filter(o => o.recommended).map(o => o.id)
+    );
+    this.osChecked.set(recommended);
+    // Pre-fill default dose selections
+    const doses: Record<string, string> = {};
+    set.sections.flatMap(s => s.orders).forEach(o => {
+      if (o.defaultDose) doses[o.id] = o.defaultDose;
+    });
+    this.osDoseSelections.set(doses);
+    // Pre-fill default billing codes
+    const billing: Record<string, string> = {};
+    set.sections.flatMap(s => s.orders).forEach(o => {
+      if (o.defaultBillingCode) billing[o.id] = o.defaultBillingCode;
+    });
+    this.osOrderBilling.set(billing);
+    this.osStep.set('detail');
+  }
+
+  osToggleOrder(orderId: string): void {
+    this.osChecked.update(s => {
+      const next = new Set(s);
+      if (next.has(orderId)) next.delete(orderId); else next.add(orderId);
+      return next;
+    });
+  }
+
+  osSetDose(orderId: string, dose: string): void {
+    this.osDoseSelections.update(m => ({ ...m, [orderId]: dose }));
+  }
+
+  osGetDose(orderId: string, fallback: string): string {
+    return this.osDoseSelections()[orderId] ?? fallback;
+  }
+
+  osGoToReview(): void { this.osStep.set('review'); }
+  osSectionCount(section: OsSection): number {
+    const checked = this.osChecked();
+    return section.orders.filter(o => checked.has(o.id)).length;
+  }
+
+  osBackToBrowser(): void { this.osStep.set('browser'); }
+  osBackToDetail(): void { this.osStep.set('detail'); }
+
+  osSignOrders(): void {
+    this.osSigningState.set('signing');
+    setTimeout(() => {
+      this.osSigningState.set('idle');
+      this.osSignedTime.set(new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }));
+      this.osStep.set('confirmed');
+    }, 1500);
+  }
+
+  osSignedTime = signal('');
+
+  // Per-order detail overrides (populated when an order set is selected)
+  osOrderAssignee = signal<Record<string, string>>({});
+  osOrderSchedule = signal<Record<string, string>>({});
+  osOrderBilling  = signal<Record<string, string>>({});
+  osOrderExpanded = signal<Set<string>>(new Set());
+
+  osGetAssignee(orderId: string): string { return this.osOrderAssignee()[orderId] ?? ''; }
+  osSetAssignee(orderId: string, v: string): void {
+    this.osOrderAssignee.update(m => ({ ...m, [orderId]: v }));
+  }
+  osGetSchedule(orderId: string, fallback: string): string { return this.osOrderSchedule()[orderId] ?? fallback; }
+  osSetSchedule(orderId: string, v: string): void {
+    this.osOrderSchedule.update(m => ({ ...m, [orderId]: v }));
+  }
+  osGetBilling(orderId: string): string { return this.osOrderBilling()[orderId] ?? ''; }
+  osSetBilling(orderId: string, v: string): void {
+    this.osOrderBilling.update(m => ({ ...m, [orderId]: v }));
+  }
+  osIsExpanded(orderId: string): boolean { return this.osOrderExpanded().has(orderId); }
+  osToggleExpand(orderId: string): void {
+    this.osOrderExpanded.update(s => {
+      const next = new Set(s);
+      if (next.has(orderId)) next.delete(orderId); else next.add(orderId);
+      return next;
     });
   }
 

@@ -287,6 +287,10 @@
   align-items: start;
 }
 
+.com-task-expand-grid--3col {
+  grid-template-columns: 1.5fr 2fr 2fr;
+}
+
 .com-expand-col {
   min-width: 0;
 }
@@ -510,7 +514,7 @@
 }
 
 /* Remove borders and grey background from unselected chips in expand panels */
-.com-freq-pills, .com-quick-picks {
+.com-freq-pills, .com-quick-picks, .com-os-category-chips {
   button:not([aria-pressed="true"]):not(.active) {
     --bs-btn-bg: transparent !important;
     --bs-btn-border-color: transparent !important;

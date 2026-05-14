@@ -178,10 +178,10 @@ const PATIENT_MODULES = [
         <div class="pc-content-area">
 
           <!-- DS_Module container: bg white, border 8px white, drop-shadow, rounded-8 -->
-          <div class="pc-module-card" [class.pc-module-card-flush]="activeModule() === 'Care Actions'">
+          <div class="pc-module-card" [class.pc-module-card-flush]="activeModule() === 'Care Actions' || activeModule() === 'Journal view'">
 
-            <!-- title and icons row (h-32): hidden when Care Actions is active — it renders its own title -->
-            <div class="pc-mod-header" *ngIf="activeModule() !== 'Care Actions'">
+            <!-- title and icons row (h-32): hidden when Care Actions or Journal view is active -->
+            <div class="pc-mod-header" *ngIf="activeModule() !== 'Care Actions' && activeModule() !== 'Journal view'">
               <p class="pc-mod-title">{{ activeModule() || 'Module title' }}</p>
               <div class="pc-mod-actions">
                 <button class="pc-icon-btn-32" aria-label="Pop out">
@@ -203,8 +203,153 @@ const PATIENT_MODULES = [
               [patientFilter]="currentPatientProfile">
             </app-care-actions>
 
-            <!-- DS_Replace Me placeholder for all other modules -->
-            <div class="pc-replace-me" *ngIf="activeModule() !== 'Care Actions'">
+            <!-- Dashboard — shown for Journal view -->
+            <div class="pc-dashboard" *ngIf="activeModule() === 'Journal view'">
+
+              <!-- Col 1: Risks · Medication · Triage -->
+              <div class="pc-db-col">
+
+                <div class="pc-db-card">
+                  <div class="pc-db-card-title">Risks</div>
+                  <div class="pc-db-risk-item pc-db-risk-item--critical">
+                    <div class="pc-db-risk-left">
+                      <div class="pc-db-risk-title-row">
+                        <span class="pc-db-risk-icon">
+                          <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 2L18 17H2L10 2Z" fill="#E07000" stroke="#E07000" stroke-width="1" stroke-linejoin="round"/><path d="M10 8v4" stroke="white" stroke-width="1.5" stroke-linecap="round"/><circle cx="10" cy="14.5" r="0.85" fill="white"/></svg>
+                        </span>
+                        <span class="pc-db-risk-label">Critical risk</span>
+                      </div>
+                      <span class="pc-db-risk-sub">Penicillin allergy</span>
+                    </div>
+                    <span class="pc-db-risk-date">10.06.2024</span>
+                  </div>
+                </div>
+
+                <div class="pc-db-card">
+                  <div class="pc-db-card-title">Medication</div>
+                  <div class="pc-db-med-subtitle">Regular</div>
+                  <table class="pc-db-med-table">
+                    <tr><td class="pc-db-med-route">Oral</td><td class="pc-db-med-name">Amlodipine</td><td class="pc-db-med-dose">5 mg 1×1</td></tr>
+                    <tr><td class="pc-db-med-route">Oral</td><td class="pc-db-med-name">Atorvastatin</td><td class="pc-db-med-dose">20 mg 1×1</td></tr>
+                    <tr><td class="pc-db-med-route">Oral</td><td class="pc-db-med-name">Empagliflozin</td><td class="pc-db-med-dose">10 mg 1×1</td></tr>
+                    <tr><td class="pc-db-med-route">Oral</td><td class="pc-db-med-name">Metformin</td><td class="pc-db-med-dose">500 mg 2×1</td></tr>
+                  </table>
+                  <div class="pc-db-card-footer">Provided by Better Medications</div>
+                </div>
+
+                <div class="pc-db-card">
+                  <div class="pc-db-card-title">Triage</div>
+                  <div class="pc-db-triage-row">
+                    <span class="pc-db-triage-badge">4</span>
+                    <span class="pc-db-triage-text">Mild URTI. Sore throat. No cough or SOB. Self-resolving.</span>
+                    <span class="pc-db-triage-date">22.01.2024</span>
+                  </div>
+                </div>
+
+              </div>
+
+              <!-- Col 2: Journal View · Observations -->
+              <div class="pc-db-col">
+
+                <div class="pc-db-card">
+                  <div class="pc-db-card-title-row">
+                    <span class="pc-db-card-title">Journal View</span>
+                    <span class="pc-db-toggle-label">From unit</span>
+                    <span class="pc-db-toggle pc-db-toggle--on"></span>
+                  </div>
+                  <div class="pc-db-jv-section-label">Latest own entry</div>
+                  <div class="pc-db-jv-row pc-db-jv-row--own">
+                    <span class="pc-db-jv-date">22.01.2024</span>
+                    <span class="pc-db-jv-type">TRI</span>
+                    <span class="pc-db-jv-desc">Mild URTI. Sore throat. N...</span>
+                  </div>
+                  <div class="pc-db-jv-section-label">Latest entries</div>
+                  <div class="pc-db-jv-row"><span class="pc-db-jv-date">01.09.2024</span><span class="pc-db-jv-type">MED</span><span class="pc-db-jv-desc">Treatment Adjustment –...</span></div>
+                  <div class="pc-db-jv-row"><span class="pc-db-jv-date">22.01.2024</span><span class="pc-db-jv-type">TRI</span><span class="pc-db-jv-desc">Mild URTI. Sore throat. N...</span></div>
+                  <div class="pc-db-jv-row"><span class="pc-db-jv-date">21.06.2024</span><span class="pc-db-jv-type">MED</span><span class="pc-db-jv-desc">Follow-Up – Improved BP...</span></div>
+                  <div class="pc-db-jv-row"><span class="pc-db-jv-date">05.03.2023</span><span class="pc-db-jv-type">DIA</span><span class="pc-db-jv-desc">Medication Initiation – Ra...</span></div>
+                  <div class="pc-db-jv-row"><span class="pc-db-jv-date">03.02.2023</span><span class="pc-db-jv-type">TRI</span><span class="pc-db-jv-desc">Initial Assessment – Diab...</span></div>
+                </div>
+
+                <div class="pc-db-card">
+                  <div class="pc-db-card-title">Observations</div>
+                  <table class="pc-db-obs-table">
+                    <colgroup><col style="width:auto"><col style="width:12px"><col style="width:72px"><col style="width:52px"></colgroup>
+                    <tr><td class="pc-db-obs-name">Systolic</td><td class="pc-db-obs-dot">●</td><td class="pc-db-obs-val">131 mm[Hg]</td><td class="pc-db-obs-date">5.5.23</td></tr>
+                    <tr><td class="pc-db-obs-name">Diastolic</td><td class="pc-db-obs-dot">●</td><td class="pc-db-obs-val">85 mm[Hg]</td><td class="pc-db-obs-date">5.5.23</td></tr>
+                    <tr><td class="pc-db-obs-name">Pulse rate</td><td></td><td class="pc-db-obs-val">54 /min</td><td class="pc-db-obs-date">5.5.23</td></tr>
+                    <tr><td class="pc-db-obs-name">Height</td><td class="pc-db-obs-dot">●</td><td class="pc-db-obs-val">163 cm</td><td class="pc-db-obs-date">23.4.23</td></tr>
+                    <tr><td class="pc-db-obs-name">Weight</td><td class="pc-db-obs-dot">●</td><td class="pc-db-obs-val">84 kg</td><td class="pc-db-obs-date">26.4.23</td></tr>
+                    <tr><td class="pc-db-obs-name">BMI</td><td></td><td class="pc-db-obs-val">31.2</td><td class="pc-db-obs-date">23.4.23</td></tr>
+                    <tr><td class="pc-db-obs-name">Waist circumference</td><td class="pc-db-obs-dot">●</td><td class="pc-db-obs-val">84 cm</td><td class="pc-db-obs-date">19.4.23</td></tr>
+                    <tr><td class="pc-db-obs-name pc-db-obs-truncate">Tobacco smoking summa...</td><td></td><td class="pc-db-obs-val pc-db-obs-truncate">Significant passive smoki...</td><td class="pc-db-obs-date">2.5.23</td></tr>
+                  </table>
+                </div>
+
+              </div>
+
+              <!-- Col 3: Diagnoses · Images and Documents -->
+              <div class="pc-db-col">
+
+                <div class="pc-db-card">
+                  <div class="pc-db-card-title">Diagnoses</div>
+                  <table class="pc-db-diag-table">
+                    <colgroup><col class="col-code"><col class="col-name"><col class="col-date"></colgroup>
+                    <thead><tr><th colspan="2">Long term Diagnoses (4)</th><th>Entered</th></tr></thead>
+                    <tbody>
+                      <tr><td>I10</td><td class="pc-db-diag-name">Essential (primary) hypert...</td><td class="pc-db-diag-date">01.03.2024</td></tr>
+                      <tr><td>E112</td><td class="pc-db-diag-name">Type 2 Diabetes Mellitus</td><td class="pc-db-diag-date">01.03.2024</td></tr>
+                    </tbody>
+                    <thead><tr><th colspan="2">Visit diagnoses</th><th>Visited</th></tr></thead>
+                    <tbody>
+                      <tr><td>Z72.3</td><td class="pc-db-diag-name">Lack of physical exercise</td><td class="pc-db-diag-date">01.01.2024</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                <div class="pc-db-card">
+                  <div class="pc-db-card-title-row">
+                    <span class="pc-db-card-title">Images and Documents</span>
+                    <span class="pc-db-count-badge">0</span>
+                  </div>
+                </div>
+
+              </div>
+
+              <!-- Col 4: LAB · Orders · Discharge summary -->
+              <div class="pc-db-col">
+
+                <div class="pc-db-card">
+                  <div class="pc-db-card-title-row">
+                    <span class="pc-db-card-title">LAB</span>
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M12 3H13a1 1 0 011 1v9a1 1 0 01-1 1H3a1 1 0 01-1-1V4a1 1 0 011-1h1M8 1v8M5.5 6.5L8 9l2.5-2.5" stroke="#282c2f" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  </div>
+                  <div class="pc-db-card-footer">Provided by Basel Lab app</div>
+                </div>
+
+                <div class="pc-db-card">
+                  <div class="pc-db-card-title-row">
+                    <span class="pc-db-card-title">Orders</span>
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M12 3H13a1 1 0 011 1v9a1 1 0 01-1 1H3a1 1 0 01-1-1V4a1 1 0 011-1h1M8 1v8M5.5 6.5L8 9l2.5-2.5" stroke="#282c2f" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  </div>
+                  <div class="pc-db-orders-row"><span>New order</span><span class="pc-db-orders-count">0</span></div>
+                  <div class="pc-db-orders-row"><span>Ongoing order</span><span class="pc-db-orders-count">0</span></div>
+                  <div class="pc-db-card-footer">Provided by Basel Orders app</div>
+                </div>
+
+                <div class="pc-db-card">
+                  <div class="pc-db-card-title">Discharge summary</div>
+                  <div class="pc-db-discharge-item">Discharge summary</div>
+                  <div class="pc-db-discharge-item">Referral additional requests</div>
+                  <div class="pc-db-discharge-item">Returned referrals</div>
+                </div>
+
+              </div>
+
+            </div><!-- /.pc-dashboard -->
+
+            <!-- DS_Replace Me placeholder for all other non-Care-Actions modules -->
+            <div class="pc-replace-me" *ngIf="activeModule() !== 'Care Actions' && activeModule() !== 'Journal view'">
               <!-- ASSUMPTION: Figma DS_Replace Me node shows violet dashed border with centered violet text -->
               <span class="pc-replace-text">Replace me</span>
             </div>
@@ -416,8 +561,8 @@ const PATIENT_MODULES = [
       padding: 16px;
       box-shadow: 0 3px 3px rgba(48,52,55,.05); overflow: hidden; min-height: 140px;
     }
-    /* When Care Actions is embedded: remove padding so it can use its own layout */
-    .pc-module-card-flush { padding: 0 !important; gap: 0 !important; }
+    /* When Care Actions or Journal view is embedded: remove padding/bg so it fills flush */
+    .pc-module-card-flush { padding: 0 !important; gap: 0 !important; background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
 
     /* Module header row: h-32, flex justify-between */
     .pc-mod-header {
@@ -445,6 +590,123 @@ const PATIENT_MODULES = [
       font-family: 'Inter', sans-serif; font-size: 16px; font-weight: 400;
       line-height: 24px; color: #6870a1; text-align: center; white-space: nowrap;
     }
+
+    /* ── Dashboard ─────────────────────────────────────────────────────── */
+    .pc-dashboard {
+      flex: 1; min-height: 0; overflow-y: auto;
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 12px; padding: 16px;
+      align-items: start;
+    }
+    .pc-db-col { display: flex; flex-direction: column; gap: 12px; }
+    .pc-db-card {
+      background: #fff; border: 8px solid #fff; border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 3px 3px rgba(48,52,55,0.05);
+    }
+    .pc-db-card-title {
+      font-family: 'Inter', sans-serif; font-size: 18px; font-weight: 500;
+      color: #282c2f; margin-bottom: 8px;
+    }
+    .pc-db-card-title-row {
+      display: flex; align-items: center; gap: 8px; margin-bottom: 10px;
+    }
+    .pc-db-card-title-row .pc-db-card-title { margin-bottom: 0; flex: 1; }
+    .pc-db-card-footer {
+      font-family: 'Inter', sans-serif; font-size: 11px; color: #64676a;
+      margin-top: 10px;
+    }
+
+    /* Risks */
+    .pc-db-risk-item {
+      display: flex; align-items: flex-start; gap: 16px;
+      padding: 12px 16px; border-radius: 8px; margin-bottom: 0;
+    }
+    .pc-db-risk-item--critical { background: #ffced3; }
+    .pc-db-risk-left { display: flex; flex-direction: column; gap: 8px; flex: 1; }
+    .pc-db-risk-title-row { display: flex; align-items: center; gap: 8px; }
+    .pc-db-risk-icon { display: flex; flex-shrink: 0; }
+    .pc-db-risk-label { font-size: 14px; font-weight: 500; color: #282c2f; white-space: nowrap; }
+    .pc-db-risk-sub { font-size: 14px; font-weight: 400; color: #282c2f; }
+    .pc-db-risk-date { font-size: 12px; color: #64676a; white-space: nowrap; flex-shrink: 0; text-align: right; }
+    .pc-db-risk-detail { font-size: 12px; color: #64676a; padding-left: 8px; }
+
+    /* Medication */
+    .pc-db-med-subtitle { font-size: 12px; font-weight: 500; color: #64676a; margin-bottom: 6px; padding-bottom: 4px; border-bottom: 1px solid #edeeee; }
+    .pc-db-med-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .pc-db-med-table tr { border-bottom: 1px solid #f4f4f5; }
+    .pc-db-med-table td { padding: 4px 2px; color: #282c2f; }
+    .pc-db-med-route { color: #64676a; width: 32px; }
+    .pc-db-med-name { flex: 1; }
+    .pc-db-med-dose { text-align: right; white-space: nowrap; color: #64676a; }
+
+    /* Triage */
+    .pc-db-triage-row { display: flex; align-items: flex-start; gap: 8px; }
+    .pc-db-triage-badge {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 20px; height: 20px; border-radius: 4px;
+      background: #4caf50; color: #fff; font-size: 12px; font-weight: 700; flex-shrink: 0;
+    }
+    .pc-db-triage-text { flex: 1; font-size: 12px; color: #282c2f; line-height: 1.4; }
+    .pc-db-triage-date { font-size: 11px; color: #64676a; white-space: nowrap; flex-shrink: 0; }
+
+    /* Journal View */
+    .pc-db-toggle-label { font-size: 12px; color: #64676a; }
+    .pc-db-toggle {
+      width: 32px; height: 18px; border-radius: 9px; flex-shrink: 0;
+      background: #ccc; position: relative; cursor: default;
+    }
+    .pc-db-toggle--on { background: #1861f2; }
+    .pc-db-toggle::after {
+      content: ''; position: absolute; top: 2px; right: 2px;
+      width: 14px; height: 14px; border-radius: 50%; background: #fff;
+    }
+    .pc-db-toggle:not(.pc-db-toggle--on)::after { left: 2px; right: auto; }
+    .pc-db-jv-section-label { font-size: 13px; font-weight: 600; color: #282c2f; margin: 8px 0 4px; }
+    .pc-db-jv-row { display: flex; align-items: baseline; gap: 8px; padding: 3px 0; border-bottom: 1px solid #f4f4f5; font-size: 12px; }
+    .pc-db-jv-row--own { background: #f0f4fe; border-radius: 3px; padding: 4px 4px; border-bottom: none; margin-bottom: 2px; }
+    .pc-db-jv-date { white-space: nowrap; color: #64676a; flex-shrink: 0; }
+    .pc-db-jv-type { font-weight: 600; color: #282c2f; flex-shrink: 0; width: 28px; }
+    .pc-db-jv-desc { flex: 1; color: #282c2f; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    /* Observations */
+    .pc-db-obs-table { width: 100%; border-collapse: collapse; font-size: 11px; table-layout: fixed; }
+    .pc-db-obs-table tr { border-bottom: 1px solid #f4f4f5; }
+    .pc-db-obs-table td { padding: 2px 2px; color: #282c2f; white-space: nowrap; overflow: hidden; }
+    .pc-db-obs-dot { color: #1861f2; font-size: 8px; width: 12px; text-align: center; padding: 0; flex-shrink: 0; }
+    .pc-db-obs-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pc-db-obs-val { text-align: right; white-space: nowrap; color: #282c2f; }
+    .pc-db-obs-date { text-align: right; white-space: nowrap; color: #64676a; padding-left: 4px; }
+    .pc-db-obs-truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    /* Diagnoses */
+    .pc-db-diag-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .pc-db-diag-table thead tr { background: #f5f6f7; }
+    .pc-db-diag-table thead th { font-size: 12px; font-weight: 500; color: #282c2f; padding: 5px 6px; border-bottom: 1px solid #e0e0e1; }
+    .pc-db-diag-table thead th:last-child { text-align: right; }
+    .pc-db-diag-table tbody tr { border-bottom: 1px solid #f4f4f5; }
+    .pc-db-diag-table tbody td { padding: 4px 6px; color: #282c2f; vertical-align: middle; white-space: nowrap; overflow: hidden; max-width: 0; }
+    .pc-db-diag-table { table-layout: fixed; }
+    .pc-db-diag-table col.col-code { width: 38px; }
+    .pc-db-diag-table col.col-name { width: auto; }
+    .pc-db-diag-table col.col-date { width: 72px; }
+    .pc-db-diag-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pc-db-diag-date { text-align: right; white-space: nowrap; color: #64676a; }
+
+    /* Images and Documents */
+    .pc-db-count-badge {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 18px; height: 18px; border-radius: 9px;
+      background: #edeeee; font-size: 11px; font-weight: 600; color: #64676a; padding: 0 5px;
+    }
+
+    /* Orders */
+    .pc-db-orders-row { display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: #282c2f; padding: 4px 0; border-bottom: 1px solid #f4f4f5; }
+    .pc-db-orders-count { font-weight: 600; }
+
+    /* Discharge summary */
+    .pc-db-discharge-item { font-size: 13px; color: #282c2f; padding: 6px 10px; border: 1px solid #e0e0e1; border-radius: 4px; margin-bottom: 6px; cursor: default; }
+    .pc-db-discharge-item:last-child { margin-bottom: 0; }
 
     /* DS_Side-panel (Component 2): px-6, py-16, gap-12, rounded-8, white bg, soft shadow
        Width: 68px label + 6+6px padding = 80px */

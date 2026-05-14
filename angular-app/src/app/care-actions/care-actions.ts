@@ -15,18 +15,19 @@ import { Component, Input, Output, EventEmitter, OnChanges, inject } from '@angu
 import { NgFor, NgIf, NgTemplateOutlet, LowerCasePipe } from '@angular/common';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { FormsModule } from '@angular/forms';
-import { NgbModal, NgbAccordionModule } from '@ng-bootstrap/ng-bootstrap';
+import { NgbModal, NgbAccordionModule, NgbAlert } from '@ng-bootstrap/ng-bootstrap';
 import { SpineBadge, SpineStatusBadge } from '@spine/web-theme';
 import type { SpineSemanticColors } from '@spine/web-theme';
 import { OrdersService } from '../orders.service';
 import type { ScheduleTask, SchedulePatient, TaskRow, TaskOccurrence, OrderRow, OrderDetail } from '../orders.service';
 import { CreateOrderModal } from '../create-order-modal/create-order-modal';
 import type { CreatedOrder } from '../create-order-modal/create-order-modal';
+import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
 
 @Component({
   selector: 'app-care-actions',
   standalone: true,
-  imports: [NgFor, NgIf, NgTemplateOutlet, LowerCasePipe, FormsModule, NgbAccordionModule, SpineBadge, SpineStatusBadge],
+  imports: [NgFor, NgIf, NgTemplateOutlet, LowerCasePipe, FormsModule, NgbAccordionModule, NgbAlert, SpineBadge, SpineStatusBadge],
   template: `
     <div class="ca-outer" *ngIf="!embedded">
       <div class="card ca-card">
@@ -109,6 +110,22 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
             </ng-container>
             <div class="ca-tab ca-tab-filler" *ngIf="activeTab !== 'schedule'"></div>
           </div>
+
+          <!-- ── Overdue tasks banner ─────────────────────────────────────── -->
+          <ngb-alert *ngIf="showOverdueBanner" type="warning" [dismissible]="false" class="ca-overdue-alert mb-0">
+            <svg class="flex-shrink-0" width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M8 1.5L14.5 13.5H1.5L8 1.5Z" fill="#E07000" stroke="#E07000" stroke-width="1.1" stroke-linejoin="round"/>
+              <path d="M8 6.5V9.5" stroke="white" stroke-width="1.5" stroke-linecap="round"/>
+              <circle cx="8" cy="11.5" r="0.75" fill="white"/>
+            </svg>
+            There are 3 patients with overdue tasks.
+            <button type="button" class="ca-overdue-link" (click)="goToOverdueTasks()">See overdue tasks</button>
+            <button type="button" class="ca-overdue-close" aria-label="Close" (click)="showOverdueBanner = false">
+              <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+                <path d="M1 1l10 10M11 1L1 11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              </svg>
+            </button>
+          </ngb-alert>
 
           <!-- Filter row 1: search + filter + action buttons -->
           <div *ngIf="activeTab !== 'schedule'" class="d-flex align-items-center gap-2 px-3 py-2 flex-shrink-0">
@@ -220,7 +237,7 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
                     [class.ca-row-selected]="selectedOrder?.id === order.id"
                     style="cursor:pointer"
                     (click)="openOrderDetail(order)">
-                  <td *ngIf="visibleColumns['created']">{{ order.created }}</td>
+                  <td *ngIf="visibleColumns['created']">{{ order.created }}<span *ngIf="isOrderOverdue(order)" class="ca-overdue-dot-wrap"><span class="ca-overdue-dot"></span><span class="ca-overdue-tip">{{ orderOverdueLabel(order) }}</span></span></td>
                   <td *ngIf="visibleColumns['patient']" class="ca-td-patient">
                     <div class="ca-patient-name">{{ order.patient }}</div>
                     <div class="ca-patient-pid">{{ order.pid }}</div>
@@ -599,7 +616,10 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
                     [class.ca-row-selected]="selectedTaskRow === t"
                     style="cursor:pointer"
                     (click)="openTaskDetail(t)">
-                  <td>{{ t.assigned }}</td>
+                  <td>
+                    {{ t.assigned }}
+                    <span *ngIf="isTaskOverdue(t)" class="ca-overdue-dot-wrap"><span class="ca-overdue-dot"></span><span class="ca-overdue-tip">{{ taskOverdueLabel(t) }}</span></span>
+                  </td>
                   <td class="ca-td-patient">
                     <div class="ca-patient-name">{{ t.patient }}</div>
                     <div class="ca-patient-pid">{{ t.pid }}</div>
@@ -913,7 +933,6 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
                   <div class="ca-sched-v2-patient-hdr-row">
                     <div class="ca-sched-v2-lc ca-sched-v2-patient-name-cell">
                       {{ patient.name }}
-                      <span *ngIf="patient.severity === 'critical'" spineStatusBadge type="critical" style="margin-left:6px">Critical</span>
                     </div>
                     <div class="ca-sched-v2-patient-hdr-fill"></div>
                     <div class="ca-sched-v2-more-cell">
@@ -923,15 +942,26 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
 
                   <!-- Task sub-rows -->
                   <div class="ca-sched-v2-task-row" *ngFor="let grp of getSchedTaskGroupRows(patient.pid); let i = index"
-                       [class.ca-sched-v2-row-alt]="i % 2 === 1">
-                    <div class="ca-sched-v2-lc ca-sched-v2-task-name-cell ca-sched-v2-task-name-cell--clickable" (click)="openTaskDetailByName(patient.pid, grp.taskName)">{{ grp.taskName }}</div>
+                       [class.ca-sched-v2-row-alt]="i % 2 === 1"
+                       [class.ca-sched-v2-task-row--critical]="patient.severity === 'critical'">
+                    <div class="ca-sched-v2-lc ca-sched-v2-task-name-cell ca-sched-v2-task-name-cell--clickable" (click)="openTaskDetailByName(patient.pid, grp.taskName)">
+                      <span *ngIf="patient.severity === 'critical'" class="ca-sched-crit-icon" title="Critical">
+                        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                          <circle cx="8" cy="8" r="8" fill="#d82f33"/>
+                          <path d="M8 4.5v3.5" stroke="white" stroke-width="1.5" stroke-linecap="round"/>
+                          <circle cx="8" cy="11" r="0.875" fill="white"/>
+                        </svg>
+                      </span>
+                      <span class="ca-sched-task-name-text">{{ grp.taskName }}</span>
+                      <span *ngIf="hasOverdueOccurrence(grp.occurrences)" class="ca-overdue-dot" title="Overdue" style="margin-left:5px;cursor:default;flex-shrink:0"></span>
+                    </div>
                     <div class="ca-sched-v2-tc ca-sched-v2-occ-cell" *ngFor="let h of schedHours">
                       <ng-container *ngFor="let occ of grp.occurrences">
                         <button *ngIf="occ.hour === h"
                                 type="button" class="ca-sched-v2-occ-btn"
                                 (click)="openStatusMenu($event, 'sched', occ)"
                                 [title]="occ.task + ' \u2014 ' + formatTime(occ.hour, occ.minute) + ' \u2014 ' + schedStatusLabel(occ.status)">
-                          <span class="ca-sched-v2-occ-icon" [innerHTML]="statusIcon(occ.status)"></span>
+                          <span class="ca-sched-v2-occ-icon" [innerHTML]="statusIcon(isSchedOccOverdue(occ) ? 'overdue' : occ.status)"></span>
                           <span class="ca-sched-v2-occ-lbl" *ngIf="occ.label">{{ occ.label }}</span>
                         </button>
                       </ng-container>
@@ -942,10 +972,9 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
                   <!-- If-needed (PRN) task rows -->
                   <div class="ca-sched-v2-task-row ca-sched-if-needed-task-row"
                        *ngFor="let t of getPatientIfNeededTasks(patient.pid)">
-                    <div class="ca-sched-v2-lc ca-sched-v2-task-name-cell ca-sched-v2-task-name-cell--clickable" (click)="openTaskDetailByName(patient.pid, t.task)">{{ t.task }}</div>
+                    <div class="ca-sched-v2-lc ca-sched-v2-task-name-cell ca-sched-v2-task-name-cell--clickable" (click)="openTaskDetailByName(patient.pid, t.task)"><span class="ca-sched-task-name-text">{{ t.task }}</span></div>
                     <div class="ca-sched-v2-notes-text">
                       <span class="ca-sched-if-needed-chip ca-sched-if-needed-chip--clickable" (click)="openIfNeededRecord(t)">if needed</span>
-                      <span style="margin-left:8px; font-size:12px; color:#64676a;">{{ t.source }}</span>
                     </div>
                     <div class="ca-sched-v2-more-cell"></div>
                   </div>
@@ -1072,10 +1101,64 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
     /* ---- Tabs (matches IPHC_Tabs in dashboard.ts) ---- */
     .ca-tabs-row {
       display: flex; gap: 2px; align-items: center;
-      border-bottom: 1px solid #ddddde; flex-shrink: 0;
+      flex-shrink: 0;
       min-height: 36px; overflow: visible;
     }
     .ca-tabs-row--schedule { border-bottom: none; }
+
+    /* ── Overdue tasks banner ──────────────────────────────────────────── */
+    .ca-overdue-alert {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 13px; padding: 8px 12px; flex-shrink: 0;
+      margin: 8px 16px 8px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    }
+    /* vertically center the dismiss button and draw correct × icon */
+    .ca-overdue-close {
+      margin-left: auto; flex-shrink: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 20px; height: 20px;
+      background: none; border: none; padding: 0; cursor: pointer;
+      color: inherit; opacity: 0.6; border-radius: 3px;
+    }
+    .ca-overdue-close:hover { opacity: 1; background: rgba(0,0,0,0.08); }
+    .ca-overdue-link {
+      background: none; border: none; padding: 0;
+      color: inherit; text-decoration: underline; cursor: pointer;
+      font-size: inherit; font-family: inherit;
+    }
+    .ca-overdue-link:hover { opacity: 0.75; }
+    /* Overdue inline indicators */
+    .ca-overdue-dot-wrap {
+      position: relative;
+      display: inline-flex; align-items: center;
+      vertical-align: middle; margin-left: 5px;
+    }
+    .ca-overdue-dot {
+      display: inline-block;
+      width: 8px; height: 8px; border-radius: 50%;
+      background: #d82f33;
+      flex-shrink: 0; cursor: default;
+    }
+    .ca-overdue-tip {
+      display: none;
+      position: fixed;
+      background: #282c2f; color: #fff;
+      font-size: 11px; font-weight: 500; white-space: nowrap;
+      padding: 4px 8px; border-radius: 5px;
+      pointer-events: none; z-index: 99999;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.18);
+      transform: translateX(-50%) translateY(-100%) translateY(-8px);
+    }
+    .ca-overdue-tip::after {
+      content: '';
+      position: absolute;
+      top: 100%; left: 50%; transform: translateX(-50%);
+      border: 4px solid transparent;
+      border-top-color: #282c2f;
+    }
+    .ca-overdue-dot-wrap:hover .ca-overdue-tip { display: block; }
+    /* ─────────────────────────────────────────────────────────────────── */
     .ca-tab {
       display: flex; flex-direction: column; align-items: flex-start;
       justify-content: flex-end; background: transparent; border: none;
@@ -1125,6 +1208,7 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
 
     /* Critical row — left accent bar */
     .ca-row-critical td:first-child { border-left: 4px solid #d82f33; }
+    .ca-sched-v2-task-row--critical .ca-sched-v2-task-name-cell { border-left: 4px solid #d82f33; }
 
     /* Bottom border on last critical row — Figma dark-border separator */
     .ca-row-critical-last { border-bottom: 2px solid #86888b !important; }
@@ -1207,7 +1291,7 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
     .ca-orders-area {
       flex: 1; display: flex; flex-direction: row; position: relative;
       overflow: hidden;
-      padding: 8px 8px 8px 0;
+      padding: 8px 8px 8px 16px;
     }
     .ca-orders-area .ca-table-scroll {
       flex: 1; overflow-y: auto; overflow-x: auto;
@@ -1695,7 +1779,7 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
     /* ======================================================
        SCHEDULE VIEW
        ====================================================== */
-    .ca-schedule-area { flex: 1; overflow: hidden; display: flex; flex-direction: row; }
+    .ca-schedule-area { flex: 1; overflow: hidden; display: flex; flex-direction: row; padding-left: 16px; }
     .ca-schedule { flex: 1; overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
     .ca-sched-v2-task-name-cell--clickable { cursor: pointer; }
     .ca-sched-v2-task-name-cell--clickable:hover { background: rgba(0,0,0,0.04); }
@@ -1961,7 +2045,7 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
       border-right: 1px solid #cbcccd;
       align-self: stretch; display: flex; align-items: center;
       position: sticky; left: 0; z-index: 10;
-      background: inherit;
+      background: inherit; overflow: visible;
     }
 
     /* Time cells — 60px each */
@@ -1974,12 +2058,11 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
       background: #ffffff;
     }
 
-    /* More/actions column */
+    /* More/actions column — hidden */
     .ca-sched-v2-more-hdr, .ca-sched-v2-more-cell {
-      width: 36px; min-width: 36px; flex-shrink: 0;
-      border-left: 1px solid #cbcccd;
-      display: flex; align-items: center; justify-content: center;
-      align-self: stretch;
+      width: 0; min-width: 0; overflow: hidden;
+      border-left: none;
+      display: none;
     }
 
     /* Time label strip — no cell borders, just floating labels */
@@ -2054,11 +2137,15 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
     .ca-sched-v2-row-alt .ca-sched-v2-lc { background: #f6f6f7 !important; }
     .ca-sched-v2-row-alt .ca-sched-v2-tc { background: #f6f6f7 !important; }
     .ca-sched-v2-task-name-cell {
-      display: flex; align-items: center;
+      display: flex; align-items: center; gap: 5px;
       font-family: 'Inter', sans-serif; font-size: 13px; font-weight: 400;
       color: #282c2f; padding: 0 10px;
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      overflow: hidden;
     }
+    .ca-sched-task-name-text {
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+    }
+    .ca-sched-crit-icon { display: inline-flex; align-items: center; flex-shrink: 0; }
 
     /* Occurrence cells */
     .ca-sched-v2-occ-cell {
@@ -2243,6 +2330,8 @@ export class CareActions implements OnChanges {
   private sanitizer     = inject(DomSanitizer);
 
   activeTab = 'orders';
+  overdueFirst = false;
+  showOverdueBanner = true;  // dismissible overdue tasks banner
   showColumnConfig = false;
 
   // ---- Schedule state ----
@@ -2390,7 +2479,15 @@ export class CareActions implements OnChanges {
           .map(t => ({ ...t, patient: this.patientFilter!.name, pid: this.patientFilter!.pid }));
     const crit   = base.filter(t => t.severity === 'critical');
     const normal = base.filter(t => t.severity !== 'critical');
-    return [...crit, ...normal];
+    const sorted = [...crit, ...normal];
+    if (this.overdueFirst) {
+      sorted.sort((a, b) => {
+        const aOver = this.isTaskOverdue(a) ? 0 : 1;
+        const bOver = this.isTaskOverdue(b) ? 0 : 1;
+        return aOver - bOver;
+      });
+    }
+    return sorted;
   }
 
   get displaySchedTasks(): ScheduleTask[] {
@@ -2444,6 +2541,10 @@ export class CareActions implements OnChanges {
       map.get(t.task)!.occurrences.push(t);
     }
     return Array.from(map.values());
+  }
+
+  hasOverdueOccurrence(occurrences: ScheduleTask[]): boolean {
+    return occurrences.some(occ => this.isSchedOccOverdue(occ));
   }
 
   /** Returns the pixel offset for the now-line in the 24-column grid (60px/hour, starting 06:00). */
@@ -2713,6 +2814,15 @@ export class CareActions implements OnChanges {
     });
   }
 
+  openOverdueModal(): void {
+    this.goToOverdueTasks();
+  }
+
+  goToOverdueTasks(): void {
+    this.activeTab = 'tasks';
+    this.overdueFirst = true;
+  }
+
   openEditOrder(): void {
     if (!this.selectedOrder || !this.selectedOrderDetail) return;
     const ref = this.modalService.open(CreateOrderModal, {
@@ -2879,5 +2989,64 @@ export class CareActions implements OnChanges {
       'not-performed': 'Not performed', 'deferred': 'Deferred',
     };
     return map[status] ?? status;
+  }
+
+  // ── Overdue helpers ────────────────────────────────────────────────────────
+  private parseDate(s: string): Date {
+    const datePart = s.trim().split(' ')[0];
+    const parts = datePart.split('.');
+    if (parts.length !== 3) return new Date(0);
+    return new Date(+parts[2], +parts[1] - 1, +parts[0]);
+  }
+
+  private parseDateTime(s: string): Date {
+    const trimmed = s.trim();
+    const [datePart, timePart] = trimmed.split(' ');
+    const [d, m, y] = datePart.split('.');
+    if (timePart) {
+      const [hh, mm] = timePart.split(':');
+      return new Date(+y, +m - 1, +d, +hh, +mm);
+    }
+    return new Date(+y, +m - 1, +d);
+  }
+
+  taskOverdueLabel(t: TaskRow): string {
+    const dt = this.parseDateTime(t.assigned);
+    const diffMs = Date.now() - dt.getTime();
+    const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
+    if (diffHours < 24) {
+      return diffHours <= 1 ? 'Overdue (1 hour)' : `Overdue (${diffHours} hours)`;
+    }
+    const diffDays = Math.floor(diffHours / 24);
+    return diffDays === 1 ? 'Overdue (1 day)' : `Overdue (${diffDays} days)`;
+  }
+
+  orderOverdueLabel(o: OrderRow): string {
+    const d = this.parseDate(o.deadline);
+    const diffMs = Date.now() - d.getTime();
+    const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+    return diffDays <= 1 ? 'Overdue (1 day)' : `Overdue (${diffDays} days)`;
+  }
+
+  isTaskOverdue(t: TaskRow): boolean {
+    if (['completed', 'cancelled', 'not-performed'].includes(t.status)) return false;
+    const d = this.parseDate(t.assigned);
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    return d < today;
+  }
+
+  isOrderOverdue(o: OrderRow): boolean {
+    if (['completed', 'cancelled'].includes(o.status)) return false;
+    const d = this.parseDate(o.deadline);
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    return d < today;
+  }
+
+  isSchedOccOverdue(occ: ScheduleTask): boolean {
+    if (['completed', 'not-performed', 'cancelled', 'deferred', 'overdue'].includes(occ.status)) return false;
+    if (occ.ifNeeded) return false;
+    if (!this.isSchedToday()) return false;
+    const now = new Date();
+    return occ.hour < now.getHours() || (occ.hour === now.getHours() && occ.minute < now.getMinutes());
   }
 }
