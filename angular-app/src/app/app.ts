@@ -10,21 +10,22 @@ import { SideNav } from './side-nav/side-nav';
 import { Dashboard } from './dashboard/dashboard';
 import { CareActions } from './care-actions/care-actions';
 import { PatientContext } from './patient-context/patient-context';
+import { Settings } from './settings/settings';
 import { SpineToastsContainer } from '@spine/web-theme';
 import type { Patient } from './recent-patients/recent-patients';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [AppHeader, SideNav, Dashboard, CareActions, PatientContext, SpineToastsContainer],
+  imports: [AppHeader, SideNav, Dashboard, CareActions, PatientContext, Settings, SpineToastsContainer],
   template: `
     <div class="app-shell">
       <app-app-header />
       <div class="app-body">
-        @if (activeView() !== 'patient') {
+        @if (activeView() !== 'patient' && activeView() !== 'settings') {
           <app-side-nav
             [activeView]="activeView()"
-            (viewChange)="activeView.set($event)" />
+            (viewChange)="onViewChange($event)" />
         }
         @if (activeView() === 'home') {
           <app-dashboard
@@ -34,6 +35,8 @@ import type { Patient } from './recent-patients/recent-patients';
             [patient]="selectedPatient()!"
             [patientIndex]="selectedPatientIndex()"
             (back)="activeView.set('home')" />
+        } @else if (activeView() === 'settings') {
+          <app-settings (back)="activeView.set(previousView())" />
         } @else {
           <app-care-actions />
         }
@@ -57,9 +60,17 @@ import type { Patient } from './recent-patients/recent-patients';
   `
 })
 export class App {
-  activeView = signal<string>('home');
+  activeView    = signal<string>('home');
+  previousView  = signal<string>('home');
   selectedPatient = signal<Patient | null>(null);
   selectedPatientIndex = signal<number>(0);
+
+  onViewChange(view: string) {
+    if (view === 'settings') {
+      this.previousView.set(this.activeView());
+    }
+    this.activeView.set(view);
+  }
 
   openPatient(event: { patient: Patient; index: number }) {
     this.selectedPatient.set(event.patient);

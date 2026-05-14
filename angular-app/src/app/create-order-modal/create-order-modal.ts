@@ -240,10 +240,10 @@ export class CreateOrderModal implements OnInit {
         responsibleValue: d.responsibleValue,
       });
       this.urgency.set(d.urgency);
-      this.editLockedTasks = d.tasks.filter(t => t.status !== 'planned');
-      // Convert planned tasks to TaskDraft for editing
+      this.editLockedTasks = d.tasks.filter(t => t.status !== 'new');
+      // Convert new (unstarted) tasks to TaskDraft for editing
       const drafts: TaskDraft[] = d.tasks
-        .filter(t => t.status === 'planned')
+        .filter(t => t.status === 'new')
         .map(t => ({
           id:                 `edit-${taskIdSeq++}`,
           name:               t.name,

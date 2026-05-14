@@ -111,7 +111,10 @@ const ICO_SETTINGS      = 'https://www.figma.com/api/mcp/asset/f4d4d0d0-2008-414
           <img src="${ICO_HELP}" alt="" class="nav-icon" />
           <span class="nav-lbl">Help</span>
         </button>
-        <button type="button" class="nav-btn" aria-label="Settings">
+        <button type="button" class="nav-btn"
+                [class.nav-btn-active]="activeView === 'settings'"
+                (click)="viewChange.emit('settings')" aria-label="Settings"
+                [attr.aria-current]="activeView === 'settings' ? 'page' : null">
           <img src="${ICO_SETTINGS}" alt="" class="nav-icon" />
           <span class="nav-lbl">Settings</span>
         </button>

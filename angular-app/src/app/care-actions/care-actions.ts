@@ -19,7 +19,7 @@ import { NgbModal, NgbAccordionModule } from '@ng-bootstrap/ng-bootstrap';
 import { SpineBadge, SpineStatusBadge } from '@spine/web-theme';
 import type { SpineSemanticColors } from '@spine/web-theme';
 import { OrdersService } from '../orders.service';
-import type { ScheduleTask, SchedulePatient, TaskRow, OrderRow, OrderDetail } from '../orders.service';
+import type { ScheduleTask, SchedulePatient, TaskRow, TaskOccurrence, OrderRow, OrderDetail } from '../orders.service';
 import { CreateOrderModal } from '../create-order-modal/create-order-modal';
 import type { CreatedOrder } from '../create-order-modal/create-order-modal';
 
@@ -335,32 +335,27 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
               <!-- Scrollable body -->
               <div class="ca-dp-body">
 
-                <!-- ── Tasks section ── -->
+                <!-- ── Next tasks section ── -->
                 <div class="ca-dp-section">
                   <div class="ca-dp-section-title">
-                    Tasks
+                    Next tasks
                     <button type="button" class="ca-dp-add-task-btn ms-auto" aria-label="Add task">
                       <span class="icon icon-add icon-size-3"></span>
                     </button>
                   </div>
-                  <div class="ca-dp-tasks-hint" *ngIf="selectedOrderDetail.tasks.length === 0">
-                    No tasks assigned yet.
+                  <div class="ca-dp-tasks-hint" *ngIf="nextTasks(selectedOrderDetail.tasks).length === 0">
+                    No upcoming tasks.
                   </div>
 
                   <!-- ngbAccordion: bordered Spine style -->
                   <div ngbAccordion [closeOthers]="true" class="ca-dp-task-accordion accordion-bordered">
                     <div ngbAccordionItem [destroyOnHide]="false"
-                         *ngFor="let t of selectedOrderDetail.tasks; let ti = index">
+                         *ngFor="let t of nextTasks(selectedOrderDetail.tasks); let ti = index">
 
                       <!-- Header (rendered as button by ngb) -->
                       <h2 ngbAccordionHeader class="ca-dp-acc-header">
                         <button ngbAccordionButton class="ca-dp-acc-btn">
-                          <span class="ca-dp-task-status-icon icon icon-size-3"
-                            [class.icon-status-pending]="t.status === 'new'"
-                            [class.icon-status-ongoing]="t.status === 'in-progress' || t.status === 'planned'"
-                            [class.icon-status-success]="t.status === 'completed'"
-                            [class.icon-status-fail]="t.status === 'not-performed'"
-                            [class.icon-status-warning]="t.status === 'deferred' || t.status === 'overdue'"></span>
+                          <span class="ca-dp-task-status-icon ca-status-icon" [innerHTML]="statusIcon(t.status)"></span>
                           <span class="ca-dp-task-name">{{ t.name }}</span>
                           <span class="ca-dp-task-sched" *ngIf="t.schedTimes && t.schedTimes.length > 0 && t.freq !== 'If needed'">
                             <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9.75" stroke="#64676a" stroke-width="1.5"/><path d="M12 7.5v4.5l3 3" stroke="#64676a" stroke-width="1.5" stroke-linecap="round"/></svg>
@@ -394,26 +389,45 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
                               </div>
 
                               <!-- Status row -->
-                              <div class="ca-dp-task-status-row">
+                              <div class="ca-dp-detail-row">
                                 <span class="ca-dp-detail-label">Status:</span>
-                                <fieldset class="btn-group w-100" role="group" aria-label="Task status">
-                                  <button type="button" class="btn"
-                                          [class.active]="t.status === 'new'"
-                                          (click)="setDetailTaskStatus(t, 'new')">New</button>
-                                  <button type="button" class="btn"
-                                          [class.active]="t.status === 'in-progress'"
-                                          (click)="setDetailTaskStatus(t, 'in-progress')">In progress</button>
-                                  <button type="button" class="btn"
-                                          [class.active]="t.status === 'completed'"
-                                          (click)="setDetailTaskStatus(t, 'completed')">Completed</button>
-                                  <button type="button" class="btn"
-                                          [class.active]="t.status === 'not-performed'"
-                                          (click)="setDetailTaskStatus(t, 'not-performed')">Not performed</button>
-                                  <button type="button" class="btn"
-                                          [class.active]="t.status === 'deferred'"
-                                          (click)="setDetailTaskStatus(t, 'deferred')">Deferred</button>
-                                </fieldset>
+                                <div class="ca-dp-detail-value">
+                                  <select class="ca-dp-select" [(ngModel)]="t.status"
+                                          (change)="onTaskStatusChange(ti)">
+                                    <option value="new">New</option>
+                                    <option value="in-progress">In progress</option>
+                                    <option value="completed">Completed</option>
+                                    <option value="not-performed">Not performed</option>
+                                    <option value="deferred">Deferred</option>
+                                    <option value="cancelled">Cancelled</option>
+                                  </select>
+                                </div>
                               </div>
+
+                              <!-- Mandatory comment for terminal statuses -->
+                              <ng-container *ngIf="t.status === 'cancelled' || t.status === 'deferred' || t.status === 'not-performed'">
+                                <!-- Edit mode -->
+                                <div class="ca-dp-detail-row ca-dp-status-comment-row" *ngIf="!statusCommentSavedMap[ti]">
+                                  <span class="ca-dp-detail-label ca-dp-detail-label--required">
+                                    {{ t.status === 'not-performed' ? 'Reason not performed' : t.status === 'deferred' ? 'Reason for deferral' : 'Reason for cancellation' }}:
+                                  </span>
+                                  <div class="ca-dp-detail-value">
+                                    <textarea class="ca-dp-comment-textarea" rows="2"
+                                              [placeholder]="t.status === 'not-performed' ? 'Why was this task not performed?' : t.status === 'deferred' ? 'Why was this task deferred?' : 'Why was this task cancelled?'"
+                                              [(ngModel)]="t.comment"></textarea>
+                                    <div class="ca-dp-comment-actions mt-1">
+                                      <button type="button" class="btn btn-sm btn-primary"
+                                              [disabled]="!t.comment || t.comment.trim() === ''"
+                                              (click)="saveStatusComment(ti)">Save comment</button>
+                                    </div>
+                                  </div>
+                                </div>
+                                <!-- Read-only mode -->
+                                <div class="ca-dp-detail-row" *ngIf="statusCommentSavedMap[ti]">
+                                  <span class="ca-dp-detail-label">Comment:</span>
+                                  <span class="ca-dp-detail-value ca-dp-detail-text">{{ t.comment }}</span>
+                                </div>
+                              </ng-container>
 
                               <!-- Responsible clinician -->
                               <div class="ca-dp-detail-row">
@@ -458,6 +472,76 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
                         </div>
                       </div>
 
+                    </div>
+                  </div>
+                </div>
+
+                <!-- ── Performed tasks section ── -->
+                <div class="ca-dp-section ca-dp-performed-section" *ngIf="performedTasks(selectedOrderDetail.tasks).length > 0">
+                  <!-- Section collapse toggle -->
+                  <button type="button" class="ca-dp-collapsible-header"
+                          (click)="performedTasksCollapsed = !performedTasksCollapsed"
+                          [attr.aria-expanded]="!performedTasksCollapsed">
+                    <span>Performed tasks</span>
+                    <span class="ca-dp-collapsible-count">{{ performedTasks(selectedOrderDetail.tasks).length }}</span>
+                    <span class="ca-dp-collapsible-chevron"
+                          [class.ca-dp-collapsible-chevron--open]="!performedTasksCollapsed">
+                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 6l4 4 4-4" stroke="#282c2f" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </span>
+                  </button>
+
+                  <!-- Accordion list matching Next tasks style -->
+                  <div class="ca-dp-task-accordion accordion-bordered" *ngIf="!performedTasksCollapsed">
+                    <div class="accordion-item"
+                         *ngFor="let t of performedTasks(selectedOrderDetail.tasks); let pi = index">
+                      <!-- Header -->
+                      <h2 class="accordion-header" style="margin:0;padding:0">
+                        <button type="button"
+                                class="ca-dp-acc-btn ca-dp-perf-btn accordion-button"
+                                [class.collapsed]="expandedPerformedIdx !== pi"
+                                (click)="expandedPerformedIdx = expandedPerformedIdx === pi ? null : pi">
+                          <span class="ca-status-icon" style="width:20px;height:20px;flex-shrink:0" [innerHTML]="statusIcon(t.status)"></span>
+                          <span class="ca-dp-task-name" style="flex:1;min-width:0">{{ t.name }}</span>
+                          <span class="ca-dp-perf-date" *ngIf="t.performedAt">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9.75" stroke="#64676a" stroke-width="1.5"/><path d="M12 7.5v4.5l3 3" stroke="#64676a" stroke-width="1.5" stroke-linecap="round"/></svg>
+                            <span class="ca-dp-perf-date-val">{{ (t.performedAt || '').split(' ')[0] }}</span>
+                            <span class="ca-dp-perf-time-val">{{ (t.performedAt || '').split(' ')[1] }}</span>
+                          </span>
+                          <span class="ca-dp-perf-chevron" [class.ca-dp-perf-chevron--open]="expandedPerformedIdx === pi">
+                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 6l4 4 4-4" stroke="#282c2f" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                          </span>
+                        </button>
+                      </h2>
+                      <!-- Body (read-only) -->
+                      <div class="accordion-collapse collapse" [class.show]="expandedPerformedIdx === pi">
+                        <div class="accordion-body">
+                        <div class="ca-dp-perf-body">
+                          <div class="ca-dp-perf-row">
+                            <span class="ca-dp-perf-label">Performed by</span>
+                            <span class="ca-dp-perf-value">{{ t.responsibleClinician || t.assignee || selectedOrderDetail.responsibleValue }}</span>
+                          </div>
+                          <div class="ca-dp-perf-row">
+                            <span class="ca-dp-perf-label">Executing unit:</span>
+                            <span class="ca-dp-perf-value">{{ selectedOrder.unit }}</span>
+                          </div>
+                          <div class="ca-dp-perf-row">
+                            <span class="ca-dp-perf-label">Billing</span>
+                            <span class="ca-dp-perf-value">
+                              <ng-container *ngIf="t.billingCode">{{ t.billingCode }}<ng-container *ngIf="t.billingDuration"> · {{ t.billingDuration }} min</ng-container></ng-container>
+                              <ng-container *ngIf="!t.billingCode">—</ng-container>
+                            </span>
+                          </div>
+                          <div class="ca-dp-perf-row">
+                            <span class="ca-dp-perf-label">Time spent</span>
+                            <span class="ca-dp-perf-value">{{ t.timeSpent ? t.timeSpent + ' min' : '—' }}</span>
+                          </div>
+                          <div class="ca-dp-perf-row" *ngIf="t.comment">
+                            <span class="ca-dp-perf-label">Comment</span>
+                            <span class="ca-dp-perf-value">{{ t.comment }}</span>
+                          </div>
+                        </div>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -545,220 +629,263 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
             </div><!-- /.ca-table-scroll -->
 
             <!-- ===== TASK DETAIL PANEL ===== -->
-            <div class="ca-detail-panel" *ngIf="selectedTaskRow">
+            <ng-container *ngIf="selectedTaskRow" [ngTemplateOutlet]="taskDetailPanelTpl"></ng-container>
+          </div><!-- /.ca-orders-area (tasks) -->
+
+          <ng-template #taskDetailPanelTpl>
+          <div class="ca-detail-panel" *ngIf="selectedTaskRow">
               <!-- Header -->
               <div class="ca-dp-header">
-                <span class="ca-dp-title">{{ selectedTaskRow.task }}</span>
-                <button type="button" class="ca-dp-close" aria-label="Close" (click)="closeTaskDetail()"><svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M17.0606 16L21.5303 11.5303C21.8233 11.2376 21.8233 10.7625 21.5303 10.4697C21.2374 10.1768 20.7627 10.1768 20.4698 10.4697L16 14.9395L11.5303 10.4697C11.2373 10.1768 10.7627 10.1768 10.4697 10.4697C10.1768 10.7624 10.1768 11.2375 10.4697 11.5303L14.9395 16L10.4697 20.4698C10.1768 20.7625 10.1768 21.2376 10.4697 21.5303C10.6162 21.6768 10.8081 21.7501 11 21.7501C11.1918 21.7501 11.3838 21.6768 11.5302 21.5303L16 17.0606L20.4697 21.5303C20.6162 21.6768 20.8081 21.7501 21 21.7501C21.1918 21.7501 21.3838 21.6768 21.5302 21.5303C21.8232 21.2376 21.8232 20.7625 21.5302 20.4698L17.0606 16Z" fill="#282C2F"/></svg></button>
-              </div>
-              <div class="ca-dp-meta">
-                <span class="ca-dp-meta-date">{{ selectedTaskRow.assigned }}</span>
-                <span class="ca-dp-meta-sep">·</span>
-                <span class="ca-dp-meta-user">{{ selectedTaskRow.assignedBy }}</span>
+                <span class="ca-dp-panel-label">Task</span>
+                <button type="button" class="ca-dp-close" aria-label="Close" (click)="closeTaskDetail()">
+                  <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M14 4L4 14M4 4l10 10" stroke="#282C2F" stroke-width="1.5" stroke-linecap="round"/></svg>
+                </button>
               </div>
 
+              <!-- Task name + source + Actions button -->
+              <div class="ca-dp-subtitle-row">
+                <span class="ca-dp-order-name">{{ selectedTaskRow.task }}</span>
+                <span class="ca-dp-order-type">&nbsp;· {{ selectedTaskRow.sourceLabel }}</span>
+                <div class="ca-dp-actions-wrap">
+                  <button type="button" class="ca-dp-actions-btn">
+                    Actions
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M7 10l5 5 5-5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Date / responsible meta -->
+              <div class="ca-dp-meta">
+                <span class="ca-dp-meta-text">{{ selectedTaskRow.assigned }}&nbsp;&nbsp;&nbsp;{{ selectedTaskRow.nurse }}</span>
+              </div>
+
+              <!-- Severity badge -->
+              <div class="ca-dp-severity-badge" *ngIf="selectedTaskRow.severity === 'critical'">
+                Critical
+              </div>
+
+              <!-- Patient + Source info card -->
+              <div class="ca-dp-info-card">
+                <div class="ca-dp-info-row">
+                  <span class="ca-dp-info-label">Patient</span>
+                  <span class="ca-dp-info-value">{{ selectedTaskRow.pid }} {{ selectedTaskRow.patient }}</span>
+                </div>
+                <div class="ca-dp-info-row">
+                  <span class="ca-dp-info-label">Source order</span>
+                  <span class="ca-dp-info-value">
+                    <a href="#" class="ca-dp-source-link" (click)="$event.preventDefault()">{{ selectedTaskRow.sourceLabel }}</a>
+                  </span>
+                </div>
+              </div>
+
+              <!-- Scrollable body -->
               <div class="ca-dp-body">
-                <!-- Task details section -->
+
+                <!-- ── Upcoming occurrences section ── -->
                 <div class="ca-dp-section">
-                  <div class="ca-dp-section-title">Task details</div>
-                  <div class="ca-dp-field-row">
-                    <span class="ca-dp-label">Patient:</span>
-                    <span class="ca-dp-value">
-                      {{ selectedTaskRow.patient }}
-                      <span class="ca-dp-responsible-kind">{{ selectedTaskRow.pid }}</span>
-                    </span>
+                  <div class="ca-dp-section-title">
+                    Upcoming occurrences
+                    <button type="button" class="ca-dp-add-task-btn ms-auto" aria-label="Add occurrence">
+                      <span class="icon icon-add icon-size-3"></span>
+                    </button>
                   </div>
-                  <div class="ca-dp-field-row" *ngIf="selectedTaskRow.severity === 'critical'">
-                    <span class="ca-dp-label">Priority:</span>
-                    <span class="ca-dp-value">
-                      <span spineStatusBadge type="critical">Critical</span>
-                    </span>
+                  <div class="ca-dp-tasks-hint" *ngIf="upcomingOccurrences(selectedTaskRow).length === 0">
+                    No upcoming occurrences.
                   </div>
-                  <div class="ca-dp-field-row">
-                    <span class="ca-dp-label">Source:</span>
-                    <span class="ca-dp-value">
-                      <a href="#" class="ca-source-link" (click)="$event.preventDefault()">{{ selectedTaskRow.sourceLabel }}</a>
-                    </span>
-                  </div>
-                  <div class="ca-dp-field-row">
-                    <span class="ca-dp-label">Execution:</span>
-                    <span class="ca-dp-value">{{ selectedTaskRow.execution }}</span>
-                  </div>
-                  <div class="ca-dp-field-row">
-                    <span class="ca-dp-label">Responsible nurse:</span>
-                    <span class="ca-dp-value">{{ selectedTaskRow.nurse }}</span>
-                  </div>
-                  <div class="ca-dp-field-row">
-                    <span class="ca-dp-label">Executing unit:</span>
-                    <span class="ca-dp-value">{{ selectedTaskRow.unit }}</span>
-                  </div>
-                  <div class="ca-dp-field-row">
-                    <span class="ca-dp-label">Assigned by:</span>
-                    <span class="ca-dp-value">{{ selectedTaskRow.assignedBy }}</span>
-                  </div>
-                  <div class="ca-dp-field-row" *ngIf="selectedTaskRow.billingCode">
-                    <span class="ca-dp-label">Billing code:</span>
-                    <span class="ca-dp-value">
-                      <span class="ca-dp-billing-chip">{{ selectedTaskRow.billingCode }}
-                        <span *ngIf="selectedTaskRow.billingDuration" class="ca-dp-billing-duration">&nbsp;·&nbsp;{{ selectedTaskRow.billingDuration }} min</span>
-                      </span>
-                    </span>
+
+                  <div ngbAccordion [closeOthers]="true" class="ca-dp-task-accordion accordion-bordered">
+                    <div ngbAccordionItem [destroyOnHide]="false"
+                         *ngFor="let occ of upcomingOccurrences(selectedTaskRow); let oi = index">
+
+                      <h2 ngbAccordionHeader class="ca-dp-acc-header">
+                        <button ngbAccordionButton class="ca-dp-acc-btn">
+                          <span class="ca-dp-task-status-icon ca-status-icon" [innerHTML]="statusIcon(occ.status)"></span>
+                          <span class="ca-dp-task-name">{{ selectedTaskRow.task }}</span>
+                          <span class="ca-dp-task-sched">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9.75" stroke="#64676a" stroke-width="1.5"/><path d="M12 7.5v4.5l3 3" stroke="#64676a" stroke-width="1.5" stroke-linecap="round"/></svg>
+                            <span class="ca-dp-task-next">{{ (occ.scheduledAt || '').split(' ')[1] || occ.scheduledAt }}</span>
+                          </span>
+                          <span class="ca-dp-task-freq-label">{{ (occ.scheduledAt || '').split(' ')[0] }}</span>
+                        </button>
+                      </h2>
+
+                      <div ngbAccordionCollapse>
+                        <div ngbAccordionBody>
+                          <ng-template>
+                            <div class="ca-dp-task-detail">
+                              <!-- Status row -->
+                              <div class="ca-dp-detail-row">
+                                <span class="ca-dp-detail-label">Status:</span>
+                                <div class="ca-dp-detail-value">
+                                  <select class="ca-dp-select" [(ngModel)]="occ.status"
+                                          (change)="onOccStatusChange(oi)">
+                                    <option value="planned">Planned</option>
+                                    <option value="completed">Completed</option>
+                                    <option value="not-performed">Not performed</option>
+                                    <option value="deferred">Deferred</option>
+                                    <option value="cancelled">Cancelled</option>
+                                  </select>
+                                </div>
+                              </div>
+
+                              <!-- Mandatory comment for terminal statuses -->
+                              <ng-container *ngIf="occ.status === 'cancelled' || occ.status === 'deferred' || occ.status === 'not-performed'">
+                                <div class="ca-dp-detail-row ca-dp-status-comment-row" *ngIf="!taskOccStatusCommentSavedMap[oi]">
+                                  <span class="ca-dp-detail-label ca-dp-detail-label--required">
+                                    {{ occ.status === 'not-performed' ? 'Reason not performed' : occ.status === 'deferred' ? 'Reason for deferral' : 'Reason for cancellation' }}:
+                                  </span>
+                                  <div class="ca-dp-detail-value">
+                                    <textarea class="ca-dp-comment-textarea" rows="2"
+                                              [placeholder]="occ.status === 'not-performed' ? 'Why was this not performed?' : occ.status === 'deferred' ? 'Why was this deferred?' : 'Why was this cancelled?'"
+                                              [(ngModel)]="occ.comment"></textarea>
+                                    <div class="ca-dp-comment-actions mt-1">
+                                      <button type="button" class="btn btn-sm btn-primary"
+                                              [disabled]="!occ.comment || occ.comment.trim() === ''"
+                                              (click)="saveOccStatusComment(oi)">Save comment</button>
+                                    </div>
+                                  </div>
+                                </div>
+                                <div class="ca-dp-detail-row" *ngIf="taskOccStatusCommentSavedMap[oi]">
+                                  <span class="ca-dp-detail-label">Comment:</span>
+                                  <span class="ca-dp-detail-value ca-dp-detail-text">{{ occ.comment }}</span>
+                                </div>
+                              </ng-container>
+
+                              <!-- Responsible clinician -->
+                              <div class="ca-dp-detail-row">
+                                <span class="ca-dp-detail-label">Responsible clinician</span>
+                                <div class="ca-dp-detail-value">
+                                  <input type="text" class="ca-dp-text-input"
+                                         [value]="occ.executor || selectedTaskRow.nurse || ''"
+                                         placeholder="—" readonly />
+                                </div>
+                              </div>
+
+                              <!-- Billing -->
+                              <div class="ca-dp-detail-row">
+                                <span class="ca-dp-detail-label">Billing</span>
+                                <div class="ca-dp-detail-value">
+                                  <select class="ca-dp-select">
+                                    <option value="">Not coded</option>
+                                    <option *ngIf="selectedTaskRow.billingCode" [value]="selectedTaskRow.billingCode" selected>
+                                      {{ selectedTaskRow.billingCode }}<ng-container *ngIf="selectedTaskRow.billingDuration"> · {{ selectedTaskRow.billingDuration }} min</ng-container>
+                                    </option>
+                                  </select>
+                                </div>
+                              </div>
+
+                              <!-- Time spent -->
+                              <div class="ca-dp-detail-row">
+                                <span class="ca-dp-detail-label">Time spent:</span>
+                                <div class="ca-dp-detail-value ca-dp-time-wrap">
+                                  <input type="number" min="0" max="999" class="ca-dp-time-input"
+                                         placeholder="—" [(ngModel)]="occ.timeSpent" />
+                                  <span class="ca-dp-time-unit">min</span>
+                                </div>
+                              </div>
+                            </div>
+                          </ng-template>
+                        </div>
+                      </div>
+
+                    </div>
                   </div>
                 </div>
 
-                <!-- Occurrences section -->
-                <div class="ca-dp-section">
-                  <div class="ca-dp-section-title">
-                    Occurrences
-                    <span class="ca-dp-occ-count">{{ occurrenceRecordedCount(selectedTaskRow) }} of {{ selectedTaskRow.occurrences?.length || 0 }} recorded</span>
-                  </div>
-
-                  <div class="ca-dp-occurrence-list" *ngIf="selectedTaskRow.occurrences && selectedTaskRow.occurrences.length > 0">
-                    <div *ngFor="let occ of selectedTaskRow.occurrences; let oi = index"
-                         class="ca-dp-occurrence-item">
-                      <!-- Summary row -->
-                      <div class="ca-dp-task-summary"
-                           (click)="expandedOccurrenceIdx = expandedOccurrenceIdx === oi ? null : oi; savedOccurrenceCommentIdx = null"
-                           [class.ca-dp-task-summary--expanded]="expandedOccurrenceIdx === oi">
-                        <span class="ca-dp-task-status-icon">
-                          <span class="icon icon-size-2"
-                                [class.icon-status-ongoing]="occ.status === 'planned'"
-                                [class.icon-status-success]="occ.status === 'completed'"
-                                [class.icon-status-fail]="occ.status === 'not-performed'"
-                                [class.icon-status-warning]="occ.status === 'deferred'"></span>
-                        </span>
-                        <span class="ca-dp-occ-datetime">{{ occ.scheduledAt }}</span>
-                        <span class="ca-dp-occ-executor" *ngIf="occ.executor">{{ occ.executor }}</span>
-                        <span class="ca-dp-task-time-chip" *ngIf="occ.timeSpent">{{ occ.timeSpent }} min</span>
-                        <span class="ca-dp-task-expand-icon">
-                          <span class="icon icon-size-2"
-                                [class.icon-expand-tiny]="expandedOccurrenceIdx !== oi"
-                                [class.icon-collapse-tiny]="expandedOccurrenceIdx === oi"></span>
-                        </span>
-                      </div>
-                      <!-- Expanded detail -->
-                      <div class="ca-dp-task-detail" *ngIf="expandedOccurrenceIdx === oi">
-
-                        <!-- ══ ALREADY RECORDED (completed / not-performed / deferred) ══ READ-ONLY ══ -->
-                        <ng-container *ngIf="occ.status !== 'planned'">
-                          <div class="ca-dp-task-detail-row">
-                            <span class="ca-dp-detail-label">Performed by</span>
-                            <span class="ca-dp-detail-value">{{ occ.executor || '—' }}</span>
-                          </div>
-                          <div class="ca-dp-task-detail-row">
-                            <span class="ca-dp-detail-label">Status</span>
-                            <span class="ca-dp-detail-value">
-                              <span class="ca-dp-status-readonly"
-                                    [class.ca-dp-status-readonly--completed]="occ.status === 'completed'"
-                                    [class.ca-dp-status-readonly--fail]="occ.status === 'not-performed'"
-                                    [class.ca-dp-status-readonly--deferred]="occ.status === 'deferred'">
-                                <span class="icon icon-size-3"
-                                      [class.icon-status-success]="occ.status === 'completed'"
-                                      [class.icon-status-fail]="occ.status === 'not-performed'"
-                                      [class.icon-status-warning]="occ.status === 'deferred'"></span>
-                                {{ occ.status === 'completed' ? 'Completed' : occ.status === 'not-performed' ? 'Not performed' : 'Deferred' }}
+                <!-- ── Performed occurrences section (= Performed tasks) ── -->
+                <div class="ca-dp-section ca-dp-performed-section"
+                     *ngIf="performedOccurrences(selectedTaskRow).length > 0">
+                  <button type="button" class="ca-dp-collapsible-header"
+                          (click)="taskPerfOccCollapsed = !taskPerfOccCollapsed"
+                          [attr.aria-expanded]="!taskPerfOccCollapsed">
+                    <span>Performed occurrences</span>
+                    <span class="ca-dp-collapsible-count">{{ performedOccurrences(selectedTaskRow).length }}</span>
+                    <span class="ca-dp-collapsible-chevron"
+                          [class.ca-dp-collapsible-chevron--open]="!taskPerfOccCollapsed">
+                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 6l4 4 4-4" stroke="#282c2f" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </span>
+                  </button>
+                  <div class="ca-dp-task-accordion accordion-bordered" *ngIf="!taskPerfOccCollapsed">
+                    <div class="accordion-item"
+                         *ngFor="let occ of performedOccurrences(selectedTaskRow); let pi = index">
+                      <h2 class="accordion-header" style="margin:0;padding:0">
+                        <button type="button"
+                                class="ca-dp-acc-btn ca-dp-perf-btn accordion-button"
+                                [class.collapsed]="taskExpandedPerfOccIdx !== pi"
+                                (click)="taskExpandedPerfOccIdx = taskExpandedPerfOccIdx === pi ? null : pi">
+                          <span class="ca-status-icon" style="width:20px;height:20px;flex-shrink:0" [innerHTML]="statusIcon(occ.status)"></span>
+                          <span class="ca-dp-task-name" style="flex:1;min-width:0">{{ selectedTaskRow.task }}</span>
+                          <span class="ca-dp-perf-date" *ngIf="occ.scheduledAt">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9.75" stroke="#64676a" stroke-width="1.5"/><path d="M12 7.5v4.5l3 3" stroke="#64676a" stroke-width="1.5" stroke-linecap="round"/></svg>
+                            <span class="ca-dp-perf-date-val">{{ (occ.scheduledAt || '').split(' ')[0] }}</span>
+                            <span class="ca-dp-perf-time-val">{{ (occ.scheduledAt || '').split(' ')[1] }}</span>
+                          </span>
+                          <span class="ca-dp-perf-chevron" [class.ca-dp-perf-chevron--open]="taskExpandedPerfOccIdx === pi">
+                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 6l4 4 4-4" stroke="#282c2f" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                          </span>
+                        </button>
+                      </h2>
+                      <div class="accordion-collapse collapse" [class.show]="taskExpandedPerfOccIdx === pi">
+                        <div class="accordion-body">
+                          <div class="ca-dp-perf-body">
+                            <div class="ca-dp-perf-row">
+                              <span class="ca-dp-perf-label">Performed by</span>
+                              <span class="ca-dp-perf-value">{{ occ.executor || selectedTaskRow.nurse }}</span>
+                            </div>
+                            <div class="ca-dp-perf-row">
+                              <span class="ca-dp-perf-label">Executing unit:</span>
+                              <span class="ca-dp-perf-value">{{ selectedTaskRow.unit }}</span>
+                            </div>
+                            <div class="ca-dp-perf-row">
+                              <span class="ca-dp-perf-label">Billing</span>
+                              <span class="ca-dp-perf-value">
+                                <ng-container *ngIf="selectedTaskRow.billingCode">{{ selectedTaskRow.billingCode }}<ng-container *ngIf="selectedTaskRow.billingDuration"> · {{ selectedTaskRow.billingDuration }} min</ng-container></ng-container>
+                                <ng-container *ngIf="!selectedTaskRow.billingCode">—</ng-container>
                               </span>
-                            </span>
-                          </div>
-                          <div class="ca-dp-task-detail-row" *ngIf="occ.comment">
-                            <span class="ca-dp-detail-label">Comment</span>
-                            <span class="ca-dp-detail-value ca-dp-detail-muted">{{ occ.comment }}</span>
-                          </div>
-                          <div class="ca-dp-task-detail-row" *ngIf="occ.timeSpent">
-                            <span class="ca-dp-detail-label">Time spent</span>
-                            <span class="ca-dp-detail-value">{{ occ.timeSpent }} min</span>
-                          </div>
-                          <div class="ca-dp-occ-locked-notice">
-                            <span class="ca-dp-locked-icon">🔒</span>
-                            This occurrence has been recorded and cannot be edited.
-                          </div>
-                        </ng-container>
-
-                        <!-- ══ FUTURE PLANNED (not yet due) ══ VIEW-ONLY ══ -->
-                        <ng-container *ngIf="occ.status === 'planned' && isOccurrenceFuture(occ)">
-                          <div class="ca-dp-task-detail-row">
-                            <span class="ca-dp-detail-label">Planned for</span>
-                            <span class="ca-dp-detail-value ca-dp-detail-muted">{{ occ.scheduledAt }}</span>
-                          </div>
-                          <div class="ca-dp-task-detail-row" *ngIf="occ.executor">
-                            <span class="ca-dp-detail-label">Assigned to</span>
-                            <span class="ca-dp-detail-value ca-dp-detail-muted">{{ occ.executor }}</span>
-                          </div>
-                          <div class="ca-dp-occ-future-notice">
-                            <span class="ca-dp-locked-icon">🕐</span>
-                            Not yet due — recording will be possible on the scheduled date.
-                          </div>
-                        </ng-container>
-
-                        <!-- ══ PAST PLANNED (overdue / due today) ══ EDITABLE ══ -->
-                        <ng-container *ngIf="occ.status === 'planned' && !isOccurrenceFuture(occ)">
-                          <!-- Performed by row -->
-                          <div class="ca-dp-task-detail-row">
-                            <span class="ca-dp-detail-label">Performed by</span>
-                            <span class="ca-dp-detail-value">{{ occ.executor || '—' }}</span>
-                          </div>
-                          <!-- Status change row -->
-                          <div class="ca-dp-task-detail-row">
-                            <span class="ca-dp-detail-label">Status</span>
-                            <select class="form-select form-select-sm ca-dp-status-select"
-                                    [(ngModel)]="occ.status"
-                                    (ngModelChange)="savedOccurrenceCommentIdx = null"
-                                    (click)="$event.stopPropagation()">
-                              <option value="planned">Planned</option>
-                              <option value="completed">Completed</option>
-                              <option value="not-performed">Not performed</option>
-                              <option value="deferred">Deferred</option>
-                            </select>
-                          </div>
-                          <!-- Comment row — not-performed / deferred -->
-                          <div class="ca-dp-task-detail-row ca-dp-task-comment-row"
-                               *ngIf="$any(occ.status) === 'not-performed' || $any(occ.status) === 'deferred'">
-                            <div class="ca-dp-comment-field">
-                              <label class="ca-dp-comment-label">
-                                {{ $any(occ.status) === 'not-performed' ? 'Reason not performed' : 'Reason for deferral' }}
-                              </label>
-                              <textarea class="ca-dp-comment-textarea" rows="2"
-                                        [placeholder]="$any(occ.status) === 'not-performed' ? 'Why was this task not performed?' : 'Why was this task deferred?'"
-                                        [(ngModel)]="occ.comment"
-                                        (ngModelChange)="savedOccurrenceCommentIdx = null"
-                                        (click)="$event.stopPropagation()"></textarea>
-                              <div class="ca-dp-comment-actions">
-                                <button type="button" class="btn btn-sm"
-                                        [class.btn-primary]="savedOccurrenceCommentIdx !== oi"
-                                        [class.btn-outline-success]="savedOccurrenceCommentIdx === oi"
-                                        [disabled]="!occ.comment || occ.comment.trim() === ''"
-                                        (click)="savedOccurrenceCommentIdx = oi; $event.stopPropagation()">
-                                  {{ savedOccurrenceCommentIdx === oi ? 'Saved' : 'Save comment' }}
-                                </button>
-                              </div>
+                            </div>
+                            <div class="ca-dp-perf-row">
+                              <span class="ca-dp-perf-label">Time spent</span>
+                              <span class="ca-dp-perf-value">{{ occ.timeSpent ? occ.timeSpent + ' min' : '—' }}</span>
+                            </div>
+                            <div class="ca-dp-perf-row" *ngIf="occ.comment">
+                              <span class="ca-dp-perf-label">Comment</span>
+                              <span class="ca-dp-perf-value">{{ occ.comment }}</span>
                             </div>
                           </div>
-                          <!-- Time spent row -->
-                          <div class="ca-dp-task-detail-row ca-dp-task-time-row">
-                            <span class="ca-dp-detail-label">Time spent</span>
-                            <div class="ca-dp-time-spent-field" (click)="$event.stopPropagation()">
-                              <input type="number" min="0" max="999" class="ca-dp-time-input"
-                                     placeholder="—" [(ngModel)]="occ.timeSpent" />
-                              <span class="ca-dp-time-unit">min</span>
-                            </div>
-                          </div>
-                        </ng-container>
-
+                        </div>
                       </div>
                     </div>
                   </div>
+                </div>
 
-                  <div class="ca-dp-tasks-hint"
-                       *ngIf="!selectedTaskRow.occurrences || selectedTaskRow.occurrences.length === 0">
-                    No occurrences scheduled.
+                <!-- ── Details section ── -->
+                <div class="ca-dp-section ca-dp-details-section">
+                  <div class="ca-dp-section-title">Details</div>
+                  <div class="ca-dp-detail-row ca-dp-detail-row--info">
+                    <span class="ca-dp-detail-label">Task source</span>
+                    <span class="ca-dp-detail-value"><a href="#" class="ca-dp-source-link" (click)="$event.preventDefault()">{{ selectedTaskRow.sourceLabel }}</a></span>
+                  </div>
+                  <div class="ca-dp-detail-row ca-dp-detail-row--info">
+                    <span class="ca-dp-detail-label">Responsible clinician:</span>
+                    <span class="ca-dp-detail-value ca-dp-detail-text">{{ selectedTaskRow.nurse }}</span>
+                  </div>
+                  <div class="ca-dp-detail-row ca-dp-detail-row--info">
+                    <span class="ca-dp-detail-label">Executing unit:</span>
+                    <span class="ca-dp-detail-value ca-dp-detail-text">{{ selectedTaskRow.unit }}</span>
+                  </div>
+                  <div class="ca-dp-detail-row ca-dp-detail-row--info">
+                    <span class="ca-dp-detail-label">Assigned by:</span>
+                    <span class="ca-dp-detail-value ca-dp-detail-text">{{ selectedTaskRow.assignedBy }}</span>
                   </div>
                 </div>
+
               </div><!-- /.ca-dp-body -->
-            </div><!-- /.ca-detail-panel -->
-          </div><!-- /.ca-orders-area (tasks) -->
+          </div><!-- /.ca-detail-panel -->
+          </ng-template>
 
           <!-- ===== SCHEDULE VIEW ===== -->
-          <div class="ca-schedule" *ngIf="activeTab === 'schedule'">
+          <div class="ca-schedule-area" *ngIf="activeTab === 'schedule'">
+          <div class="ca-schedule">
 
             <!-- Timeline grid v2 — Figma DS 197:260648 -->
             <div class="ca-sched-v2-wrap">
@@ -797,7 +924,7 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
                   <!-- Task sub-rows -->
                   <div class="ca-sched-v2-task-row" *ngFor="let grp of getSchedTaskGroupRows(patient.pid); let i = index"
                        [class.ca-sched-v2-row-alt]="i % 2 === 1">
-                    <div class="ca-sched-v2-lc ca-sched-v2-task-name-cell">{{ grp.taskName }}</div>
+                    <div class="ca-sched-v2-lc ca-sched-v2-task-name-cell ca-sched-v2-task-name-cell--clickable" (click)="openTaskDetailByName(patient.pid, grp.taskName)">{{ grp.taskName }}</div>
                     <div class="ca-sched-v2-tc ca-sched-v2-occ-cell" *ngFor="let h of schedHours">
                       <ng-container *ngFor="let occ of grp.occurrences">
                         <button *ngIf="occ.hour === h"
@@ -815,7 +942,7 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
                   <!-- If-needed (PRN) task rows -->
                   <div class="ca-sched-v2-task-row ca-sched-if-needed-task-row"
                        *ngFor="let t of getPatientIfNeededTasks(patient.pid)">
-                    <div class="ca-sched-v2-lc ca-sched-v2-task-name-cell">{{ t.task }}</div>
+                    <div class="ca-sched-v2-lc ca-sched-v2-task-name-cell ca-sched-v2-task-name-cell--clickable" (click)="openTaskDetailByName(patient.pid, t.task)">{{ t.task }}</div>
                     <div class="ca-sched-v2-notes-text">
                       <span class="ca-sched-if-needed-chip ca-sched-if-needed-chip--clickable" (click)="openIfNeededRecord(t)">if needed</span>
                       <span style="margin-left:8px; font-size:12px; color:#64676a;">{{ t.source }}</span>
@@ -855,7 +982,9 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
               </div>
             </div>
 
-          </div>
+          </div><!-- /.ca-schedule -->
+          <ng-container *ngIf="selectedTaskRow" [ngTemplateOutlet]="taskDetailPanelTpl"></ng-container>
+          </div><!-- /.ca-schedule-area -->
           <!-- ===== END SCHEDULE VIEW ===== -->
 
     <!-- Status change dropdown (position:fixed) -->
@@ -1198,9 +1327,12 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
       padding: 12px 16px 8px;
     }
 
-    /* Details section restores full padding for its label/value rows */
+    /* Details section: padding for the rows; title overrides its own padding to avoid double-indent */
     .ca-dp-details-section {
       padding: 12px 16px 12px;
+    }
+    .ca-dp-details-section .ca-dp-section-title {
+      padding: 0 0 8px 0;
     }
 
     .ca-dp-add-task-btn {
@@ -1209,12 +1341,77 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
       background: #fff; cursor: pointer; flex-shrink: 0; color: #1861f2;
     }
     .ca-dp-add-task-btn:hover { background: #f0f4ff; border-color: #1861f2; }
-    /* Force Spine icon mask to show in primary blue */
-    .ca-dp-add-task-btn .icon { background-color: #1861f2; }
+    /* Force Spine icon mask to show in black */
+    .ca-dp-add-task-btn .icon { background-color: #282c2f; }
 
     .ca-dp-tasks-hint {
       font-family: 'Inter', sans-serif; font-size: 13px; color: #64676a;
       margin: 0 16px 8px; font-style: italic;
+    }
+
+    /* ── Performed tasks collapsible section ── */
+    /* Title button — matches Next tasks section title style, no border-top separator */
+    .ca-dp-collapsible-header {
+      display: flex; align-items: center; gap: 8px; width: 100%;
+      padding: 12px 16px 8px; background: none; border: none; cursor: pointer;
+      font-family: 'Inter', sans-serif; font-size: 16px; font-weight: 600; line-height: 24px;
+      color: #282c2f;
+    }
+    .ca-dp-collapsible-header:hover { background: #f4f5f7; }
+    .ca-dp-collapsible-count {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px;
+      background: #e0e1e3; font-size: 12px; font-weight: 500; color: #64676a;
+    }
+    .ca-dp-collapsible-chevron { margin-left: auto; display: flex; align-items: center; transition: transform 0.2s; }
+    .ca-dp-collapsible-chevron--open { transform: rotate(180deg); }
+
+    /* Performed tasks accordion — same chrome and margins as Next tasks */
+    .ca-dp-performed-section .ca-dp-task-accordion {
+      margin-top: 0;
+    }
+    .ca-dp-performed-section .accordion-item {
+      border: none !important; border-radius: 0 !important;
+      background: #fff;
+      border-bottom: 1px solid #cbcccd !important;
+    }
+    /* Override accordion-button chevron — we render our own chevron */
+    .ca-dp-perf-btn.accordion-button::after { display: none !important; }
+    .ca-dp-perf-btn.accordion-button {
+      display: flex; flex-direction: row !important; align-items: center; gap: 8px;
+      padding: 8px 16px; background: transparent !important; box-shadow: none !important;
+      font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 400; color: #282c2f;
+      border-radius: 0 !important; cursor: pointer;
+    }
+    .ca-dp-perf-btn.accordion-button:hover { background: rgba(0,0,0,0.03) !important; }
+    /* Chevron in performed task header */
+    .ca-dp-perf-chevron {
+      display: flex; align-items: center; flex-shrink: 0; margin-left: 4px;
+      transition: transform 0.2s;
+    }
+    .ca-dp-perf-chevron--open { transform: rotate(180deg); }
+    /* Date/time cluster in performed header */
+    .ca-dp-perf-date { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+    .ca-dp-perf-date-val {
+      font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 700;
+      color: #282c2f; white-space: nowrap;
+    }
+    .ca-dp-perf-time-val {
+      font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 500;
+      color: #64676a; white-space: nowrap; width: 44px;
+    }
+    /* Performed task body rows — 200px label, 16px value per Figma */
+    .ca-dp-perf-body {
+      padding: 8px 16px 12px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .ca-dp-perf-row { display: flex; align-items: flex-start; width: 100%; }
+    .ca-dp-perf-label {
+      font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 500;
+      color: #64676a; width: 200px; flex-shrink: 0; line-height: 20px;
+    }
+    .ca-dp-perf-value {
+      font-family: 'Inter', sans-serif; font-size: 16px; font-weight: 400;
+      color: #282c2f; flex: 1; min-width: 0; line-height: 24px;
     }
 
     /* ── ngb accordion overrides for task list ── */
@@ -1233,7 +1430,7 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
     }
     /* Accordion button: custom content layout */
     .ca-dp-acc-btn.accordion-button {
-      display: flex; align-items: center; gap: 8px;
+      display: flex; flex-direction: row !important; align-items: center; gap: 8px;
       padding: 8px 16px;
       background: transparent !important;
       color: inherit;
@@ -1247,9 +1444,9 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
     .ca-dp-acc-btn.accordion-button:hover {
       background: rgba(0,0,0,0.03) !important;
     }
-    /* Push ngb's built-in chevron to the right after our content */
+    /* Push ngb's built-in chevron to the far right */
     .ca-dp-acc-btn.accordion-button::after {
-      margin-left: 0; flex-shrink: 0;
+      margin-left: auto; flex-shrink: 0;
       width: 16px; height: 16px; background-size: 16px;
     }
     /* Body: no extra padding, just top border from Spine bordered */
@@ -1259,7 +1456,7 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
 
     .ca-dp-task-status-icon { flex-shrink: 0; display: flex; align-items: center; }
     .ca-dp-task-name {
-      flex: 1; font-family: 'Inter', sans-serif; font-size: 14px;
+      flex: 1; font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 400;
       color: #282c2f; min-width: 0; line-height: 1.4;
       text-align: left; white-space: normal;
     }
@@ -1270,15 +1467,15 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
       font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 700;
       color: #282c2f; white-space: nowrap;
     }
-    /* Frequency label (e.g. "every 4h") — 75px slot, gray */
+    /* Frequency label (e.g. "every 4h") — right slot, gray */
     .ca-dp-task-freq-label {
       font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 500;
-      color: #64676a; width: 75px; flex-shrink: 0; text-align: left;
+      color: #64676a; width: 80px; flex-shrink: 0; text-align: left; white-space: nowrap;
     }
-    /* "if needed" label — 75px slot, primary */
+    /* "if needed" label — right slot, primary */
     .ca-dp-task-ifneeded {
       font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 500;
-      color: #282c2f; width: 75px; flex-shrink: 0; text-align: left;
+      color: #282c2f; width: 80px; flex-shrink: 0; text-align: left; white-space: nowrap;
     }
 
     /* Expanded detail */
@@ -1297,7 +1494,7 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
       font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 700; color: #282c2f;
     }
     .ca-dp-sched-chips {
-      display: flex; align-items: center; gap: 6px; height: 32px; flex-wrap: wrap;
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-height: 32px;
     }
     .ca-dp-sched-sep {
       font-family: 'Inter', sans-serif; font-size: 14px; color: #282c2f;
@@ -1314,8 +1511,8 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
     }
     /* Details section label override */
     .ca-dp-detail-row--info .ca-dp-detail-label {
-      font-size: 14px; font-weight: 500; color: #64676a;
-      min-width: 200px; width: 200px;
+      font-size: 14px; font-weight: 400; color: #64676a;
+      min-width: 150px; width: 150px;
     }
     .ca-dp-detail-value {
       font-family: 'Inter', sans-serif; font-size: 16px; color: #282c2f;
@@ -1325,9 +1522,21 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
     /* Details section value: stretch */
     .ca-dp-detail-row--info .ca-dp-detail-value {
       flex: 1; width: auto; min-width: 0; display: block;
+      font-size: 14px;
     }
-    .ca-dp-detail-text { font-size: 16px; color: #282c2f; }
+    .ca-dp-detail-text { font-size: 14px; color: #282c2f; }
     .ca-dp-detail-muted { color: #64676a; font-style: italic; }
+    /* Status comment row */
+    .ca-dp-status-comment-row { align-items: flex-start; }
+    .ca-dp-status-comment-row .ca-dp-detail-value { flex: 1; width: auto; display: block; }
+    .ca-dp-detail-label--required::after { content: ' *'; color: #c0392b; }
+    .ca-dp-comment-textarea {
+      width: 100%; font-family: 'Inter', sans-serif; font-size: 14px;
+      border: 1px solid #c5c7d0; border-radius: 4px; padding: 6px 8px;
+      resize: vertical; color: #282c2f;
+    }
+    .ca-dp-comment-textarea:focus { outline: none; border-color: #1861f2; }
+    .ca-dp-comment-actions { display: flex; justify-content: flex-end; }
 
     /* Schedule chips — gray per Figma */
     .ca-dp-freq-chip {
@@ -1350,18 +1559,6 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
       border-radius: 4px;
     }
     .ca-dp-sched-edit-btn:hover { background: #edeeee; }
-
-    /* Status row — label above btn-group */
-    .ca-dp-task-status-row {
-      display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
-    }
-    /* Spine btn-group buttons: show icon in correct color */
-    .ca-dp-task-status-row .btn-group .btn {
-      display: inline-flex; align-items: center; justify-content: center; gap: 4px;
-      flex: 1; font-size: 13px;
-    }
-    .ca-dp-task-status-row .btn-group .btn .icon { background-color: var(--text-secondary); flex-shrink: 0; }
-    .ca-dp-task-status-row .btn-group .btn.active .icon { background-color: #fff; }
 
     /* Schedule view — status select dropdown */
     .ca-dp-status-select { width: 160px; flex-shrink: 0; }
@@ -1498,7 +1695,10 @@ import type { CreatedOrder } from '../create-order-modal/create-order-modal';
     /* ======================================================
        SCHEDULE VIEW
        ====================================================== */
-    .ca-schedule { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+    .ca-schedule-area { flex: 1; overflow: hidden; display: flex; flex-direction: row; }
+    .ca-schedule { flex: 1; overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
+    .ca-sched-v2-task-name-cell--clickable { cursor: pointer; }
+    .ca-sched-v2-task-name-cell--clickable:hover { background: rgba(0,0,0,0.04); }
 
     /* Nav prev/next buttons */
     .ca-sched-nav-btn {
@@ -2366,23 +2566,56 @@ export class CareActions implements OnChanges {
   selectedOrderDetail: OrderDetail | null = null;
 
   // ── Task row detail panel ────────────────────────────────────────────────
-  selectedTaskRow:           TaskRow | null = null;
-  taskCommentSaved           = false;
-  expandedOccurrenceIdx:     number | null  = null;
-  savedOccurrenceCommentIdx: number | null  = null;
+  selectedTaskRow:              TaskRow | null = null;
+  taskCommentSaved              = false;
+  expandedOccurrenceIdx:        number | null  = null;
+  savedOccurrenceCommentIdx:    number | null  = null;
+  taskExpandedNextOccIdx:       number | null  = null;
+  taskExpandedPerfOccIdx:       number | null  = null;
+  taskPerfOccCollapsed                         = true;
+  taskOccStatusCommentSavedMap: Record<number, boolean> = {};
+
+  openTaskDetailByName(pid: string, taskName: string): void {
+    const task = this.taskRows.find(t => t.pid === pid && t.task === taskName);
+    if (task) this.openTaskDetail(task);
+  }
 
   openTaskDetail(task: TaskRow): void {
-    this.selectedTaskRow           = task;
-    this.taskCommentSaved          = false;
-    this.expandedOccurrenceIdx     = null;
-    this.savedOccurrenceCommentIdx = null;
+    this.selectedTaskRow              = task;
+    this.taskCommentSaved             = false;
+    this.expandedOccurrenceIdx        = null;
+    this.savedOccurrenceCommentIdx    = null;
+    this.taskExpandedNextOccIdx       = null;
+    this.taskExpandedPerfOccIdx       = null;
+    this.taskPerfOccCollapsed         = true;
+    this.taskOccStatusCommentSavedMap = {};
   }
 
   closeTaskDetail(): void {
-    this.selectedTaskRow           = null;
-    this.taskCommentSaved          = false;
-    this.expandedOccurrenceIdx     = null;
-    this.savedOccurrenceCommentIdx = null;
+    this.selectedTaskRow              = null;
+    this.taskCommentSaved             = false;
+    this.expandedOccurrenceIdx        = null;
+    this.savedOccurrenceCommentIdx    = null;
+    this.taskExpandedNextOccIdx       = null;
+    this.taskExpandedPerfOccIdx       = null;
+    this.taskPerfOccCollapsed         = true;
+    this.taskOccStatusCommentSavedMap = {};
+  }
+
+  upcomingOccurrences(task: TaskRow): TaskOccurrence[] {
+    return (task.occurrences ?? []).filter(o => o.status === 'planned');
+  }
+
+  performedOccurrences(task: TaskRow): TaskOccurrence[] {
+    return (task.occurrences ?? []).filter(o => o.status !== 'planned');
+  }
+
+  onOccStatusChange(idx: number): void {
+    this.taskOccStatusCommentSavedMap[idx] = false;
+  }
+
+  saveOccStatusComment(idx: number): void {
+    this.taskOccStatusCommentSavedMap[idx] = true;
   }
 
   setTaskRowStatus(task: TaskRow, status: TaskRow['status']): void {
@@ -2409,22 +2642,48 @@ export class CareActions implements OnChanges {
     return this.parseOccurrenceDate(occ.scheduledAt) > endOfToday;
   }
 
+  statusCommentSavedMap: Record<number, boolean> = {};
+  performedTasksCollapsed = false;
+  expandedPerformedIdx: number | null = null;
+
+  nextTasks(tasks: import('../orders.service').OrderDetailTask[]): import('../orders.service').OrderDetailTask[] {
+    return tasks.filter(t => t.status === 'new' || t.status === 'in-progress' || t.status === 'overdue');
+  }
+
+  performedTasks(tasks: import('../orders.service').OrderDetailTask[]): import('../orders.service').OrderDetailTask[] {
+    return tasks.filter(t => t.status === 'completed' || t.status === 'cancelled' || t.status === 'not-performed' || t.status === 'deferred');
+  }
+
+  onTaskStatusChange(ti: number): void {
+    delete this.statusCommentSavedMap[ti];
+  }
+
+  saveStatusComment(ti: number): void {
+    this.statusCommentSavedMap[ti] = true;
+  }
+
   openOrderDetail(order: OrderRow): void {
-    this.selectedOrder       = order;
-    this.selectedOrderDetail = this.ordersService.getOrderDetail(order);
-    this.expandedTaskIdx     = null;
-    this.savedCommentTaskIdx = null;
-    this.actionsMenuOpen     = false;
-    this.cancelConfirmOpen   = false;
+    this.selectedOrder             = order;
+    this.selectedOrderDetail       = this.ordersService.getOrderDetail(order);
+    this.expandedTaskIdx           = null;
+    this.savedCommentTaskIdx       = null;
+    this.statusCommentSavedMap     = {};
+    this.performedTasksCollapsed   = false;
+    this.expandedPerformedIdx      = null;
+    this.actionsMenuOpen           = false;
+    this.cancelConfirmOpen         = false;
   }
 
   closeOrderDetail(): void {
-    this.selectedOrder       = null;
-    this.selectedOrderDetail = null;
-    this.expandedTaskIdx     = null;
-    this.savedCommentTaskIdx = null;
-    this.actionsMenuOpen     = false;
-    this.cancelConfirmOpen   = false;
+    this.selectedOrder             = null;
+    this.selectedOrderDetail       = null;
+    this.expandedTaskIdx           = null;
+    this.savedCommentTaskIdx       = null;
+    this.statusCommentSavedMap     = {};
+    this.performedTasksCollapsed   = false;
+    this.expandedPerformedIdx      = null;
+    this.actionsMenuOpen           = false;
+    this.cancelConfirmOpen         = false;
   }
 
   actionsMenuOpen   = false;
@@ -2470,7 +2729,7 @@ export class CareActions implements OnChanges {
     this.expandedTaskIdx = this.expandedTaskIdx === idx ? null : idx;
   }
 
-  setDetailTaskStatus(task: import('../orders.service').OrderDetailTask, status: 'new' | 'in-progress' | 'planned' | 'completed' | 'overdue' | 'not-performed' | 'deferred'): void {
+  setDetailTaskStatus(task: import('../orders.service').OrderDetailTask, status: 'new' | 'in-progress' | 'completed' | 'overdue' | 'not-performed' | 'deferred' | 'cancelled'): void {
     task.status = status;
     // Clear saved indicator when status changes
     this.savedCommentTaskIdx = null;
@@ -2592,6 +2851,8 @@ export class CareActions implements OnChanges {
         `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="8" cy="8" r="8" fill="#86888b"/><path d="M5.5 5.5L10.5 10.5M10.5 5.5L5.5 10.5" stroke="white" stroke-width="1.5" stroke-linecap="round"/></svg>`,
       'deferred':
         `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="8" cy="8" r="6.5" stroke="#86888b" stroke-width="1.5" stroke-dasharray="3 2"/></svg>`,
+      'overdue':
+        `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="8" cy="8" r="8" fill="#f89a2e"/><path d="M8 4.5V8.5L10.5 11" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
       'planned':
         `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="8" cy="8" r="6.5" stroke="#0097ff" stroke-width="1.5"/><circle cx="8" cy="8" r="2" fill="#0097ff"/></svg>`,
     };

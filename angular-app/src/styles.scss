@@ -22,3 +22,40 @@ app-root {
   position: relative;
   z-index: 1;
 }
+
+/* ── Settings page: accordion + tab overrides ──────────────────────────────
+   These MUST be global (not component-scoped) so they load after Bootstrap
+   and override .accordion-button / .nav-tabs .nav-link correctly.
+   ────────────────────────────────────────────────────────────────────────── */
+
+/* Accordion header buttons inside the settings detail panel */
+.adm-detail-accordion .accordion-button {
+  font-family: 'Inter', sans-serif !important;
+  font-size: 16px !important;
+  font-weight: 600 !important;
+  line-height: 24px !important;
+  color: #282c2f !important;
+  background-color: #f6f6f7 !important;
+  box-shadow: none !important;
+}
+.adm-detail-accordion .accordion-button:not(.collapsed) {
+  color: #282c2f !important;
+  background-color: #f6f6f7 !important;
+  box-shadow: none !important;
+}
+.adm-detail-accordion .accordion-button::after {
+  filter: brightness(0) saturate(100%) invert(42%) sepia(6%) saturate(404%)
+          hue-rotate(166deg) brightness(96%) contrast(88%);
+}
+.adm-detail-accordion .accordion-item {
+  border: 1px solid #cbcccd !important;
+  border-radius: 8px !important;
+  overflow: hidden;
+  margin-bottom: 0;
+}
+.adm-detail-accordion .accordion-body {
+  padding: 16px;
+  background: #f6f6f7 !important;
+}
+
+/* Tab bar is now component-scoped CSS in settings.ts; no global overrides needed */

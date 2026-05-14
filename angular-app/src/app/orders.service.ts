@@ -76,7 +76,7 @@ export interface TaskRow {
 
 export interface TaskOccurrence {
   scheduledAt: string;           // e.g. "11.05.2026 08:00"
-  status: 'planned' | 'completed' | 'not-performed' | 'deferred';
+  status: 'planned' | 'completed' | 'not-performed' | 'deferred' | 'cancelled';
   executor?: string;
   timeSpent?: number;
   comment?: string;
@@ -103,7 +103,7 @@ export interface OrderDetailTask {
   name: string;
   freq: string;                                    // e.g. 'Daily', 'If needed', 'Every 4h', 'Once'
   schedTimes?: string[];                           // e.g. ['08:00', '20:00'] — times shown in panel
-  status: 'new' | 'in-progress' | 'planned' | 'completed' | 'overdue' | 'not-performed' | 'deferred';
+  status: 'new' | 'in-progress' | 'completed' | 'overdue' | 'not-performed' | 'deferred' | 'cancelled';
   assignee?: string;
   comment?: string;
   billingCode?: string;                            // e.g. 'AL.10.10' — from catalogue
@@ -111,6 +111,7 @@ export interface OrderDetailTask {
   estimatedTime?: number;                          // estimated minutes
   timeSpent?: number;                              // minutes actually spent (recorded by executor)
   responsibleClinician?: string;                   // person responsible for this specific task
+  performedAt?: string;                            // e.g. '23.04.2026 06:02' — when task was performed
 }
 
 export interface OrderDetail {
@@ -185,11 +186,14 @@ const ORDER_DETAIL_MAP: Record<string, OrderDetail> = {
     clinicalIntent: 'Patient post abdominal surgery, day 4. Monitor vitals and pain every 4 hours. Wound drain in situ — inspect and document output. Ensure IV line is patent.',
     responsibleKind: 'Person', responsibleValue: 'Nurse Sarah Dawson', speciality: 'Surgery',
     tasks: [
-      { name: 'Vital signs — BP, HR, RR, SpO₂, Temp',    freq: 'Every 4h',  schedTimes: ['06:00','10:00','14:00','18:00','22:00'], status: 'planned', assignee: 'Nurse Sarah Dawson', estimatedTime: 10, responsibleClinician: 'Nurse Sarah Dawson' },
-      { name: 'IV access patency check',                   freq: 'Every 8h',  schedTimes: ['06:00','14:00','22:00'],                 status: 'planned', assignee: 'Nurse Sarah Dawson', estimatedTime: 5,  responsibleClinician: 'Nurse Sarah Dawson' },
-      { name: 'Pain assessment — NRS scale',               freq: '3× daily',  schedTimes: ['08:00','14:00','20:00'],                 status: 'planned', assignee: 'Nurse Sarah Dawson', estimatedTime: 8  },
-      { name: 'Wound drain inspection — document output',  freq: '2× daily',  schedTimes: ['08:00','18:00'],                         status: 'planned', assignee: 'Nurse Sarah Dawson', estimatedTime: 15 },
-      { name: 'Rescue analgesia — IV morphine 2mg',        freq: 'If needed', status: 'planned', assignee: 'Nurse Sarah Dawson', estimatedTime: 10 },
+      { name: 'Vital signs — BP, HR, RR, SpO₂, Temp',    freq: 'Every 4h',  schedTimes: ['06:00','10:00','14:00','18:00','22:00'], status: 'new', assignee: 'Nurse Sarah Dawson', estimatedTime: 10, responsibleClinician: 'Nurse Sarah Dawson' },
+      { name: 'IV access patency check',                   freq: 'Every 8h',  schedTimes: ['06:00','14:00','22:00'],                 status: 'new', assignee: 'Nurse Sarah Dawson', estimatedTime: 5,  responsibleClinician: 'Nurse Sarah Dawson' },
+      { name: 'Pain assessment — NRS scale',               freq: '3× daily',  schedTimes: ['08:00','14:00','20:00'],                 status: 'new', assignee: 'Nurse Sarah Dawson', estimatedTime: 8  },
+      { name: 'Wound drain inspection — document output',  freq: '2× daily',  schedTimes: ['08:00','18:00'],                         status: 'new', assignee: 'Nurse Sarah Dawson', estimatedTime: 15 },
+      { name: 'Rescue analgesia — IV morphine 2mg',        freq: 'If needed', status: 'new', assignee: 'Nurse Sarah Dawson', estimatedTime: 10 },
+      { name: 'Vital signs — BP, HR, RR, SpO₂, Temp',    freq: 'Every 4h',  schedTimes: [], status: 'completed', assignee: 'Nurse Sarah Dawson', responsibleClinician: 'Nurse Sarah Dawson', timeSpent: 12, billingCode: 'AL.10.10', billingDuration: 15, performedAt: '13.05.2026 06:02' },
+      { name: 'IV access patency check',                   freq: 'Every 8h',  schedTimes: [], status: 'completed', assignee: 'Nurse Sarah Dawson', responsibleClinician: 'Nurse Sarah Dawson', timeSpent: 5,  billingCode: 'AL.10.12', performedAt: '13.05.2026 06:08' },
+      { name: 'Pain assessment — NRS scale',               freq: '3× daily',  schedTimes: [], status: 'not-performed', assignee: 'Nurse Sarah Dawson', comment: 'Patient was asleep — rescheduled to next round', performedAt: '13.05.2026 08:00' },
     ],
   },
   o2: {
@@ -198,9 +202,9 @@ const ORDER_DETAIL_MAP: Record<string, OrderDetail> = {
     clinicalIntent: 'IV cefuroxime for surgical site infection prophylaxis. 7-day course. Monitor renal function and signs of allergic reaction.',
     responsibleKind: 'Person', responsibleValue: 'Nurse Sarah Dawson', speciality: 'Infectious Disease',
     tasks: [
-      { name: 'Administer IV cefuroxime 750mg',              freq: 'Every 8h',  schedTimes: ['06:00','14:00','22:00'], status: 'planned', assignee: 'Nurse Sarah Dawson', billingCode: 'MD.30.05', billingDuration: 15, estimatedTime: 15, responsibleClinician: 'Nurse Sarah Dawson' },
-      { name: 'Renal function — urea & creatinine sample',   freq: '2× daily',  schedTimes: ['07:00','19:00'],         status: 'planned', assignee: 'Lab technician',     billingCode: 'LA.05.01', billingDuration: 10, estimatedTime: 10 },
-      { name: 'Document IV site — signs of phlebitis',       freq: 'Every 8h',  schedTimes: ['06:00','14:00','22:00'], status: 'planned', assignee: 'Nurse Sarah Dawson', estimatedTime: 5  },
+      { name: 'Administer IV cefuroxime 750mg',              freq: 'Every 8h',  schedTimes: ['06:00','14:00','22:00'], status: 'new', assignee: 'Nurse Sarah Dawson', billingCode: 'MD.30.05', billingDuration: 15, estimatedTime: 15, responsibleClinician: 'Nurse Sarah Dawson' },
+      { name: 'Renal function — urea & creatinine sample',   freq: '2× daily',  schedTimes: ['07:00','19:00'],         status: 'new', assignee: 'Lab technician',     billingCode: 'LA.05.01', billingDuration: 10, estimatedTime: 10 },
+      { name: 'Document IV site — signs of phlebitis',       freq: 'Every 8h',  schedTimes: ['06:00','14:00','22:00'], status: 'new', assignee: 'Nurse Sarah Dawson', estimatedTime: 5  },
     ],
   },
   o3: {
@@ -210,9 +214,9 @@ const ORDER_DETAIL_MAP: Record<string, OrderDetail> = {
     responsibleKind: 'Person', responsibleValue: 'Nurse Claire Morton',
     tasks: [
       { name: '12-lead ECG recording',                         freq: '2× daily',  schedTimes: ['08:00','20:00'],                         status: 'completed', assignee: 'Nurse Claire Morton', billingCode: 'AL.10.10', billingDuration: 15 },
-      { name: 'Vital signs + telemetry check',                 freq: 'Every 4h',  schedTimes: ['06:00','10:00','14:00','18:00','22:00'],  status: 'planned',   assignee: 'Nurse Claire Morton' },
-      { name: 'Blood glucose check',                           freq: '3× daily',  schedTimes: ['07:00','12:00','18:00'],                  status: 'planned',   assignee: 'Nurse Claire Morton' },
-      { name: 'Document cardiac rhythm — Holter output',       freq: 'Once',      schedTimes: ['16:00'],                                 status: 'planned',   assignee: 'Dr. Owen Clarke'     },
+      { name: 'Vital signs + telemetry check',                 freq: 'Every 4h',  schedTimes: ['06:00','10:00','14:00','18:00','22:00'],  status: 'new',   assignee: 'Nurse Claire Morton' },
+      { name: 'Blood glucose check',                           freq: '3× daily',  schedTimes: ['07:00','12:00','18:00'],                  status: 'new',   assignee: 'Nurse Claire Morton' },
+      { name: 'Document cardiac rhythm — Holter output',       freq: 'Once',      schedTimes: ['16:00'],                                 status: 'new',   assignee: 'Dr. Owen Clarke'     },
       { name: 'Patient education — activity restrictions',     freq: 'Once',      schedTimes: ['11:00'],                                 status: 'completed', assignee: 'Nurse Claire Morton' },
     ],
   },
@@ -222,9 +226,9 @@ const ORDER_DETAIL_MAP: Record<string, OrderDetail> = {
     clinicalIntent: 'Enoxaparin 80mg SC once daily for DVT prophylaxis. Continue until fully ambulatory. Monitor platelet count.',
     responsibleKind: 'Person', responsibleValue: 'Nurse Claire Morton',
     tasks: [
-      { name: 'Administer enoxaparin 80mg SC',        freq: 'Daily',    schedTimes: ['21:00'],         status: 'planned',   assignee: 'Nurse Claire Morton', billingCode: 'MD.30.10', billingDuration: 10 },
-      { name: 'Platelet count — blood sample',        freq: '2× daily', schedTimes: ['07:00','19:00'], status: 'planned',   assignee: 'Lab technician',      billingCode: 'LA.05.02', billingDuration: 10 },
-      { name: 'Document injection site — bruising',   freq: 'Daily',    schedTimes: ['21:00'],         status: 'planned',   assignee: 'Nurse Claire Morton' },
+      { name: 'Administer enoxaparin 80mg SC',        freq: 'Daily',    schedTimes: ['21:00'],         status: 'new',   assignee: 'Nurse Claire Morton', billingCode: 'MD.30.10', billingDuration: 10 },
+      { name: 'Platelet count — blood sample',        freq: '2× daily', schedTimes: ['07:00','19:00'], status: 'new',   assignee: 'Lab technician',      billingCode: 'LA.05.02', billingDuration: 10 },
+      { name: 'Document injection site — bruising',   freq: 'Daily',    schedTimes: ['21:00'],         status: 'new',   assignee: 'Nurse Claire Morton' },
       { name: 'Ambulation assessment',                freq: 'Daily',    schedTimes: ['10:00'],         status: 'completed', assignee: 'Nurse Claire Morton' },
     ],
   },
@@ -234,11 +238,11 @@ const ORDER_DETAIL_MAP: Record<string, OrderDetail> = {
     clinicalIntent: 'Post left hip fracture fixation rehabilitation. Patient mobilising with walking frame. Goal: independent on flat surface by discharge.',
     responsibleKind: 'Person', responsibleValue: 'Physiotherapist R. King',
     tasks: [
-      { name: 'Physiotherapy — gait training',        freq: 'Daily',     schedTimes: ['10:00'],                 status: 'planned',   assignee: 'Physiotherapist R. King', billingCode: 'PT.20.15', billingDuration: 45 },
-      { name: 'Pain assessment — NRS scale',          freq: '3× daily',  schedTimes: ['08:00','14:00','20:00'], status: 'planned',   assignee: 'Nurse Sarah Dawson' },
+      { name: 'Physiotherapy — gait training',        freq: 'Daily',     schedTimes: ['10:00'],                 status: 'new',   assignee: 'Physiotherapist R. King', billingCode: 'PT.20.15', billingDuration: 45 },
+      { name: 'Pain assessment — NRS scale',          freq: '3× daily',  schedTimes: ['08:00','14:00','20:00'], status: 'new',   assignee: 'Nurse Sarah Dawson' },
       { name: 'Anti-thrombotic stockings',            freq: 'Daily',     schedTimes: ['07:00'],                 status: 'completed', assignee: 'Nurse Sarah Dawson',      billingCode: 'NU.15.05', billingDuration: 10 },
-      { name: 'Oral paracetamol 1g',                  freq: '3× daily',  schedTimes: ['08:00','14:00','20:00'], status: 'planned',   assignee: 'Nurse Sarah Dawson' },
-      { name: 'Wound inspection and dressing',        freq: 'If needed', schedTimes: [],                        status: 'planned',   assignee: 'Nurse Sarah Dawson' },
+      { name: 'Oral paracetamol 1g',                  freq: '3× daily',  schedTimes: ['08:00','14:00','20:00'], status: 'new',   assignee: 'Nurse Sarah Dawson' },
+      { name: 'Wound inspection and dressing',        freq: 'If needed', schedTimes: [],                        status: 'new',   assignee: 'Nurse Sarah Dawson' },
     ],
   },
   o6: {
@@ -249,9 +253,9 @@ const ORDER_DETAIL_MAP: Record<string, OrderDetail> = {
     tasks: [
       { name: 'Wound dressing change — Betadine compress',  freq: 'Daily',     schedTimes: ['09:00'],         status: 'completed', assignee: 'Nurse Tom Bradley', billingCode: 'NU.15.10', billingDuration: 20 },
       { name: 'Swab culture — wound bed',                   freq: 'Once',      schedTimes: ['09:00'],         status: 'completed', assignee: 'Lab technician',    billingCode: 'LA.05.01', billingDuration: 10 },
-      { name: 'Compression therapy — lower limb',           freq: 'Daily',     schedTimes: ['08:00'],         status: 'planned',   assignee: 'Nurse Tom Bradley' },
-      { name: 'Oral amoxicillin 500mg',                     freq: '2× daily',  schedTimes: ['08:00','20:00'], status: 'planned',   assignee: 'Nurse Tom Bradley' },
-      { name: 'Photograph and measure wound',               freq: 'If needed', schedTimes: [],                status: 'planned',   assignee: 'Nurse Tom Bradley' },
+      { name: 'Compression therapy — lower limb',           freq: 'Daily',     schedTimes: ['08:00'],         status: 'new',   assignee: 'Nurse Tom Bradley' },
+      { name: 'Oral amoxicillin 500mg',                     freq: '2× daily',  schedTimes: ['08:00','20:00'], status: 'new',   assignee: 'Nurse Tom Bradley' },
+      { name: 'Photograph and measure wound',               freq: 'If needed', schedTimes: [],                status: 'new',   assignee: 'Nurse Tom Bradley' },
     ],
   },
   o8: {
@@ -260,10 +264,10 @@ const ORDER_DETAIL_MAP: Record<string, OrderDetail> = {
     clinicalIntent: 'COPD exacerbation. Nebuliser salbutamol/ipratropium 4× daily. Oxygen 2L/min nasal cannula. SpO₂ target 88–92%.',
     responsibleKind: 'Person', responsibleValue: 'Nurse Jane Abbott',
     tasks: [
-      { name: 'Nebuliser — salbutamol/ipratropium',     freq: '4× daily',  schedTimes: ['08:00','12:00','16:00','20:00'],          status: 'planned',   assignee: 'Nurse Jane Abbott', billingCode: 'NU.20.10', billingDuration: 20 },
-      { name: 'SpO₂ monitoring — check and document',   freq: 'Every 4h',  schedTimes: ['06:00','10:00','14:00','18:00','22:00'],  status: 'planned',   assignee: 'Nurse Jane Abbott' },
-      { name: 'Administer oxygen 2L/min — document',    freq: 'Every 4h',  schedTimes: ['06:00','10:00','14:00','18:00','22:00'],  status: 'planned',   assignee: 'Nurse Jane Abbott' },
-      { name: 'Blood gas sample — ABG',                  freq: '2× daily',  schedTimes: ['07:00','19:00'],                         status: 'planned',   assignee: 'Lab technician',    billingCode: 'LA.05.03', billingDuration: 15 },
+      { name: 'Nebuliser — salbutamol/ipratropium',     freq: '4× daily',  schedTimes: ['08:00','12:00','16:00','20:00'],          status: 'new',   assignee: 'Nurse Jane Abbott', billingCode: 'NU.20.10', billingDuration: 20 },
+      { name: 'SpO₂ monitoring — check and document',   freq: 'Every 4h',  schedTimes: ['06:00','10:00','14:00','18:00','22:00'],  status: 'new',   assignee: 'Nurse Jane Abbott' },
+      { name: 'Administer oxygen 2L/min — document',    freq: 'Every 4h',  schedTimes: ['06:00','10:00','14:00','18:00','22:00'],  status: 'new',   assignee: 'Nurse Jane Abbott' },
+      { name: 'Blood gas sample — ABG',                  freq: '2× daily',  schedTimes: ['07:00','19:00'],                         status: 'new',   assignee: 'Lab technician',    billingCode: 'LA.05.03', billingDuration: 15 },
     ],
   },
   o10: {
@@ -272,9 +276,9 @@ const ORDER_DETAIL_MAP: Record<string, OrderDetail> = {
     clinicalIntent: 'Type 2 DM with poor glycaemic control. Basal-bolus insulin regime. Target glucose 6–10 mmol/L. Record all readings and doses.',
     responsibleKind: 'Person', responsibleValue: 'Nurse Angela Perry',
     tasks: [
-      { name: 'Blood glucose check — capillary',          freq: '4× daily',  schedTimes: ['07:00','11:00','17:00','21:00'], status: 'planned',   assignee: 'Nurse Angela Perry' },
-      { name: 'Administer insulin — per sliding scale',   freq: '3× daily',  schedTimes: ['08:00','13:00','21:00'],         status: 'planned',   assignee: 'Nurse Angela Perry', billingCode: 'MD.30.15', billingDuration: 10 },
-      { name: 'Nutrition observation — meal intake',      freq: '3× daily',  schedTimes: ['08:00','13:00','18:00'],         status: 'planned',   assignee: 'Nurse Angela Perry' },
+      { name: 'Blood glucose check — capillary',          freq: '4× daily',  schedTimes: ['07:00','11:00','17:00','21:00'], status: 'new',   assignee: 'Nurse Angela Perry' },
+      { name: 'Administer insulin — per sliding scale',   freq: '3× daily',  schedTimes: ['08:00','13:00','21:00'],         status: 'new',   assignee: 'Nurse Angela Perry', billingCode: 'MD.30.15', billingDuration: 10 },
+      { name: 'Nutrition observation — meal intake',      freq: '3× daily',  schedTimes: ['08:00','13:00','18:00'],         status: 'new',   assignee: 'Nurse Angela Perry' },
     ],
   },
 };
@@ -613,7 +617,7 @@ export class OrdersService {
         name:       t.name,
         freq:       t.schedFreqOverride ?? 'Once',
         schedTimes: t.schedTimeOverride ? [t.schedTimeOverride] : [],
-        status:     'planned' as const,
+        status:     'new' as const,
         assignee:   t.assigneeOverride ?? undefined,
       })),
     };
@@ -683,12 +687,12 @@ export class OrdersService {
 
   /** Merges edited (planned) tasks back into existing detail, preserving non-planned tasks unchanged. */
   updateOrderDetail(orderId: string, result: CreatedOrder, existingDetail: OrderDetail): void {
-    const preserved = existingDetail.tasks.filter(t => t.status !== 'planned');
+    const preserved = existingDetail.tasks.filter(t => t.status !== 'new');
     const edited = result.tasks.map(t => ({
       name:       t.name,
       freq:       t.schedFreqOverride ?? 'Once',
       schedTimes: t.schedTimeOverride ? [t.schedTimeOverride] : [],
-      status:     'planned' as const,
+      status:     'new' as const,
       assignee:   t.assigneeOverride ?? undefined,
     }));
     this._runtimeDetails[orderId] = {
