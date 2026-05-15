@@ -246,9 +246,9 @@ const ORDER_SETS: OrderSet[] = [
         { id: 'o2', name: 'Basic metabolic panel', recommended: true, schedule: 'Daily' },
         { id: 'o3', name: 'Coagulation screen', recommended: false, schedule: 'Once', warning: 'Check bleeding risk' },
       ]},
-      { id: 'os1-meds', name: 'Medications', orders: [
-        { id: 'o4', name: 'Paracetamol 1g IV', recommended: true, doseOptions: ['500mg', '1g'], defaultDose: '1g', schedule: 'Every 6h', defaultBillingCode: 'LEP-A4' },
-        { id: 'o5', name: 'Morphine 5mg IV PRN', recommended: true, schedule: 'If needed', warning: 'Check BP first', defaultBillingCode: 'LEP-A4' },
+      { id: 'os1-fluids', name: 'Fluids', orders: [
+        { id: 'o4', name: 'Normal saline 0.9% 500ml IV', recommended: true, schedule: 'Every 8h', defaultBillingCode: 'LEP-A4' },
+        { id: 'o5', name: 'Ringer’s lactate 1000ml IV', recommended: true, schedule: 'Every 12h', defaultBillingCode: 'LEP-A4' },
       ]},
       { id: 'os1-nursing', name: 'Nursing orders', orders: [
         { id: 'o6', name: 'Wound dressing', recommended: true, schedule: 'Daily', defaultBillingCode: 'LEP-B1' },

@@ -1057,9 +1057,6 @@
                       </div>
                       <label class="form-check-label flex-grow-1 mb-0" [for]="'os-chk-' + order.id">
                         <span class="fw-medium">{{ order.name }}</span>
-                        @if (!order.recommended) {
-                          <span spineDecorativeBadge color="warm-gray" class="ms-2">optional</span>
-                        }
                       </label>
                       <!-- Dose selector -->
                       @if (order.doseOptions && order.doseOptions.length > 0) {
@@ -1074,10 +1071,6 @@
                           [ngModelOptions]="{standalone: true}"
                           (ngModelChange)="osSetDose(order.id, $event)">
                         </ng-select>
-                      }
-                      <!-- Warning badge -->
-                      @if (order.warning) {
-                        <span spineDecorativeBadge color="fuchsia">⚠ {{ order.warning }}</span>
                       }
                       <!-- Assignee summary badge -->
                       <span spineDecorativeBadge [color]="osGetAssignee(order.id) ? 'sky' : 'warm-gray'">
