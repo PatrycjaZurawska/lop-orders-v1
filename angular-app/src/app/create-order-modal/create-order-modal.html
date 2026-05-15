@@ -7,7 +7,7 @@
   - Billing region change re-runs auto-suggest on all tasks but does not retroactively confirm codes.
   - Billing catalogue is mocked with 8 entries; real catalogue would be a backend API.
   - LEP duration pre-filled per catalogue entry; real system would use code metadata.
-  - canCreate requires orderName + responsibleValue; empty task list is allowed with a visual warning.
+  - canCreate requires orderName + responsibleValue + per-task assignee, schedule, and billing code.
   - Order mode (Single order / Order set) is a UI toggle only; no backend differentiation in prototype.
   - Select template is a free-text input placeholder; no real template lookup.
   - Order ID is mocked as 234.
@@ -29,6 +29,14 @@
     <div class="com-patient-bar">
       <span><span class="com-patient-label">Patient:</span>&nbsp;{{ patient.name }}&nbsp;{{ patient.pid }}</span>
       <span><span class="com-patient-label">Order ID:</span>&nbsp;234</span>
+      <label class="com-critical-check ms-auto">
+        <input
+          type="checkbox"
+          class="form-check-input com-critical-check-input"
+          [checked]="urgency() === 'Critical'"
+          (change)="urgency.set($any($event.target).checked ? 'Critical' : 'Normal')" />
+        <span class="com-critical-badge" [class.com-critical-badge--active]="urgency() === 'Critical'">Critical</span>
+      </label>
     </div>
   }
 
@@ -68,17 +76,18 @@
       <label class="form-label com-field-label" for="com-template">Select template</label>
       <ng-select
         id="com-template"
-        [items]="templateOptions"
+        [items]="templateOptions()"
         bindLabel="label"
         bindValue="value"
         placeholder="No template"
         [clearable]="true"
         [searchable]="true"
+        [disabled]="!form.get('type')?.value"
         appendTo="body"
         dropdownPosition="bottom"
         [ngModel]="selectedTemplate()"
         [ngModelOptions]="{standalone: true}"
-        (ngModelChange)="selectedTemplate.set($event ?? '')">
+        (ngModelChange)="onTemplateChange($event)">
       </ng-select>
     </div>
     <div class="col-4">
@@ -383,9 +392,9 @@
       <div class="com-task-head">
         <span></span><!-- chevron spacer -->
         <span class="com-th">Task</span>
-        <span class="com-th com-th-badge">Assignee</span>
-        <span class="com-th com-th-badge">Schedule</span>
-        <span class="com-th com-th-badge">Billing</span>
+        <span class="com-th com-th-badge">Assignee&nbsp;<span class="com-required-star">*</span></span>
+        <span class="com-th com-th-badge">Schedule&nbsp;<span class="com-required-star">*</span></span>
+        <span class="com-th com-th-badge">Billing&nbsp;<span class="com-required-star">*</span></span>
         <span></span><!-- delete spacer -->
       </div>
 
@@ -416,8 +425,8 @@
           <!-- Assignee badge -->
           <span
             spineDecorativeBadge
-            [color]="taskAssigneeIsInherited(task) ? 'warm-gray' : 'sky'">
-            {{ taskEffectiveAssignee(task) || (taskAssigneeIsInherited(task) ? 'No default' : '—') }}
+            [color]="taskMissingFields(task).assignee ? 'fuchsia' : taskAssigneeIsInherited(task) ? 'warm-gray' : 'sky'">
+            {{ taskEffectiveAssignee(task) || 'Required' }}
             @if (taskAssigneeIsInherited(task) && taskEffectiveAssignee(task)) {
               <em class="com-inh-mark">inh.</em>
             }
@@ -426,8 +435,8 @@
           <!-- Schedule badge -->
           <span
             spineDecorativeBadge
-            [color]="taskSchedIsInherited(task) ? 'warm-gray' : 'sky'">
-            {{ taskEffectiveFreq(task) || (taskSchedIsInherited(task) ? 'No schedule' : '—') }}
+            [color]="taskMissingFields(task).schedule ? 'fuchsia' : taskSchedIsInherited(task) ? 'warm-gray' : 'sky'">
+            {{ taskEffectiveFreq(task) || 'Required' }}
             @if (taskSchedIsInherited(task) && taskEffectiveFreq(task)) {
               <em class="com-inh-mark">inh.</em>
             }
@@ -436,7 +445,7 @@
           <!-- Billing badge -->
           <span
             spineDecorativeBadge
-            [color]="task.billingStatus === 'confirmed' ? 'mint' : task.billingStatus === 'auto' ? 'vintage' : 'warm-gray'">
+            [color]="taskMissingFields(task).billing ? 'fuchsia' : task.billingStatus === 'confirmed' ? 'mint' : task.billingStatus === 'auto' ? 'vintage' : 'warm-gray'">
             @if (task.billingCode) {
               {{ task.billingCode }}
               @if (task.billingStatus === 'auto') {
@@ -865,6 +874,156 @@
           Review &amp; sign
         </button>
       </div>
+
+      <!-- Default schedule row (mirrors Single Order row 2) -->
+      <div class="row g-3 mb-3">
+        <!-- Frequency -->
+        <div class="col-4">
+          <label class="form-label com-field-label">Default schedule</label>
+          <ng-select
+            [items]="defaultFreqOptions"
+            bindLabel="label"
+            bindValue="value"
+            [clearable]="false"
+            [searchable]="false"
+            appendTo="body"
+            dropdownPosition="bottom"
+            [ngModel]="defaultFrequency()"
+            [ngModelOptions]="{standalone: true}"
+            (ngModelChange)="setDefaultFrequency($event ?? 'no-default')">
+          </ng-select>
+        </div>
+
+        <!-- Selected time + Advanced link -->
+        <div class="col-4">
+          @if (defaultFrequency() !== 'no-default' && defaultFrequency() !== 'If needed') {
+            <label class="form-label com-field-label">Selected time</label>
+          } @else {
+            <label class="form-label com-field-label">&nbsp;</label>
+          }
+          @if (defaultFrequency() !== 'no-default' && defaultFrequency() !== 'If needed' && !advancedConfigured()) {
+            <input type="time" class="form-control form-control-sm"
+                   [value]="defaultTime()" (change)="setDefaultTime($event)" />
+          }
+          @if (advancedConfigured()) {
+            <span class="com-adv-summary-text" [title]="advancedSummary()">
+              {{ advancedSummary() }}
+            </span>
+          }
+          @if (defaultFrequency() !== 'no-default' && defaultFrequency() !== 'If needed') {
+            <button
+              type="button"
+              class="btn btn-link p-0 com-adv-link"
+              (click)="toggleAdvancedSchedule()">
+              {{ advancedConfigured() ? 'Edit advanced' : 'Advanced' }}
+            </button>
+          }
+        </div>
+      </div>
+
+      <!-- Advanced schedule panel (progressive disclosure) -->
+      @if (showAdvancedSchedule() && defaultFrequency() !== 'no-default') {
+        <div class="com-advanced-sched mb-3">
+          <div class="com-adv-header">
+            <span class="com-adv-section-label">Advanced schedule</span>
+            <button type="button" class="com-adv-close" (click)="closeAdvancedSchedule()">✕ Close</button>
+          </div>
+          <div class="com-adv-section-label mb-2">Frequency</div>
+          <div class="com-freq-chips-row mb-3">
+            @for (chip of freqChips; track $index) {
+              @if (chip === null) {
+                <div class="com-freq-sep" aria-hidden="true"></div>
+              } @else {
+                <button type="button" class="com-fchip"
+                  [class.com-fchip-on]="advFreq() === chip.key"
+                  (click)="selectAdvFreq(chip.key)">{{ chip.label }}</button>
+              }
+            }
+          </div>
+          <div class="d-flex align-items-center gap-3 mb-3">
+            <div class="com-bubble-row">
+              @for (t of bubbleTimes(); track $index; let i = $index) {
+                @if (editingBubbleIdx() === i) {
+                  <input type="time" class="form-control com-bubble-edit"
+                    [value]="t"
+                    (change)="updateBubbleTime(i, $any($event.target).value)"
+                    (blur)="editingBubbleIdx.set(null)" />
+                } @else {
+                  <span class="com-bubble-wrapper">
+                    <span class="com-bubble-time" (click)="editingBubbleIdx.set(i)" [title]="'Click to edit ' + t">{{ t }}</span>
+                    @if (advFreq() === 'Custom' && bubbleTimes().length > 1) {
+                      <button type="button" class="com-bubble-remove" (click)="removeCustomBubble(i)" title="Remove this time">×</button>
+                    }
+                  </span>
+                }
+              }
+            </div>
+            @if (advFreq() === 'Custom') {
+              <button type="button" class="btn btn-outline-secondary btn-sm" (click)="addCustomBubble()">+ Add time</button>
+            }
+          </div>
+
+          <!-- Start / End row -->
+          <div class="com-adv-three-col mb-3">
+
+            <!-- Start date -->
+            <div>
+              <div class="com-adv-section-label mb-1">Start date</div>
+              <input
+                type="date"
+                class="form-control"
+                [value]="advStartDate()"
+                (change)="setAdvStartDate($any($event.target).value)" />
+            </div>
+
+            <!-- Start time -->
+            <div>
+              <div class="com-adv-section-label mb-1">Start time</div>
+              <input
+                type="time"
+                class="form-control"
+                [value]="advStartTime()"
+                (change)="setAdvStartTime($any($event.target).value)" />
+              <div class="com-adv-hint mt-1" [class.com-adv-hint-warn]="startHintIsWarn()">
+                {{ startHint() }}
+              </div>
+            </div>
+
+            <!-- End / Duration (hidden for Once) -->
+            @if (advFreq() !== 'Once') {
+              <div>
+                <div class="com-adv-section-label mb-1">End / duration</div>
+                <div class="d-flex gap-2 align-items-center">
+                  @if (advEndUnit() !== 'until-cancelled') {
+                    <input
+                      type="number"
+                      class="form-control com-adv-num-input"
+                      [value]="advEndNum()"
+                      min="1"
+                      (change)="advEndNum.set(+$any($event.target).value)" />
+                  } @else {
+                    <span class="com-dur-dash">—</span>
+                  }
+                  <ng-select
+                    [items]="endUnitOptions"
+                    bindLabel="label"
+                    bindValue="value"
+                    [clearable]="false"
+                    [searchable]="false"
+                    appendTo="body"
+                    dropdownPosition="bottom"
+                    [ngModel]="advEndUnit()"
+                    [ngModelOptions]="{standalone: true}"
+                    (ngModelChange)="advEndUnit.set($event ?? 'until-cancelled')">
+                  </ng-select>
+                </div>
+                <div class="com-adv-hint mt-1">{{ endHint() }}</div>
+              </div>
+            }
+
+          </div>
+        </div>
+      }
 
       <!-- Accordion sections -->
       <div class="accordion mb-3" id="os-detail-accordion">

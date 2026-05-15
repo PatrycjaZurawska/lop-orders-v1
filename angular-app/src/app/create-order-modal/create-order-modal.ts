@@ -23,7 +23,8 @@ import {
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
 import { NgSelectModule } from '@ng-select/ng-select';
-import { SpineChip, SpineDecorativeBadge, SpineDecorativeChip, SpineToastService } from '@spine/web-theme';
+import { SpineBadge, SpineChip, SpineDecorativeBadge, SpineDecorativeChip, SpineToastService } from '@spine/web-theme';
+import { OrdersService } from '../orders.service';
 import type { OrderDetail, OrderDetailTask } from '../orders.service';
 
 export interface CreatedOrder {
@@ -157,9 +158,6 @@ const BILLING_REGIONS = [
 ];
 
 const URGENCY_CHIPS: Array<{ value: string; color: 'gray' | 'blue' | 'green' | 'red' | 'orange' | 'yellow' }> = [
-  { value: 'Routine', color: 'green' },
-  { value: 'Normal', color: 'blue' },
-  { value: 'High', color: 'orange' },
   { value: 'Critical', color: 'red' },
 ];
 
@@ -236,7 +234,7 @@ export interface OrderSet {
   sections: OsSection[];
 }
 
-const ORDER_SET_CATEGORIES = ['All', 'Medications', 'Labs', 'Nursing', 'Surgery', 'ICU'];
+const ORDER_SET_CATEGORIES = ['All', 'Medications', 'Labs', 'Nursing', 'Surgery'];
 
 const ORDER_SETS: OrderSet[] = [
   {
@@ -274,28 +272,6 @@ const ORDER_SETS: OrderSet[] = [
       { id: 'os2-nursing', name: 'Nursing orders', orders: [
         { id: 'o13', name: 'Neurological observations', recommended: true, schedule: '2× daily', defaultBillingCode: 'LEP-A5' },
         { id: 'o14', name: 'Swallowing assessment', recommended: true, schedule: 'Once', defaultBillingCode: 'LEP-D1' },
-      ]},
-    ],
-  },
-  {
-    id: 'os3', name: 'ICU admission bundle', department: 'ICU', category: 'ICU',
-    orderCount: 10, lastUpdated: '28 Feb 2026',
-    sections: [
-      { id: 'os3-labs', name: 'Labs & diagnostics', orders: [
-        { id: 'o15', name: 'ABG on admission', recommended: true, schedule: 'Once' },
-        { id: 'o16', name: 'Lactate level', recommended: true, schedule: 'Every 6h', warning: 'Repeat if > 2 mmol/L' },
-        { id: 'o17', name: 'Blood cultures ×2', recommended: true, schedule: 'Once' },
-      ]},
-      { id: 'os3-meds', name: 'Medications', orders: [
-        { id: 'o18', name: 'Noradrenaline infusion', recommended: false, schedule: 'Continuous', warning: 'Central line required', defaultBillingCode: 'LEP-A4' },
-        { id: 'o19', name: 'Propofol sedation', recommended: false, doseOptions: ['Low', 'Standard', 'High'], defaultDose: 'Standard', schedule: 'Continuous', defaultBillingCode: 'LEP-A4' },
-        { id: 'o20', name: 'Heparin prophylaxis', recommended: true, schedule: 'Daily', defaultBillingCode: 'LEP-A4' },
-      ]},
-      { id: 'os3-nursing', name: 'Nursing orders', orders: [
-        { id: 'o21', name: 'Hourly vital signs', recommended: true, schedule: 'Every 1h', defaultBillingCode: 'LEP-A1' },
-        { id: 'o22', name: 'ETT care bundle', recommended: true, schedule: 'Every 4h', defaultBillingCode: 'LEP-B2' },
-        { id: 'o23', name: 'Pressure area care', recommended: true, schedule: 'Every 2h', defaultBillingCode: 'LEP-C1' },
-        { id: 'o24', name: 'Daily weights', recommended: false, schedule: 'Daily', defaultBillingCode: 'LEP-A1' },
       ]},
     ],
   },
@@ -346,13 +322,17 @@ const ORDER_SETS: OrderSet[] = [
   templateUrl: './create-order-modal.html',
   styleUrl: './create-order-modal.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, FormsModule, NgSelectModule, SpineChip, SpineDecorativeBadge, SpineDecorativeChip],
+  imports: [ReactiveFormsModule, FormsModule, NgSelectModule, SpineBadge, SpineChip, SpineDecorativeBadge, SpineDecorativeChip],
 })
 export class CreateOrderModal implements OnInit {
   // ── Services ─────────────────────────────────────────────────────────────
   readonly activeModal = inject(NgbActiveModal);
   private readonly fb = inject(FormBuilder);
   private readonly toastService = inject(SpineToastService);
+  private readonly ordersService = inject(OrdersService);
+
+  // Tracks the form's 'type' field value reactively so templateOptions can be computed
+  private selectedOrderTypeSignal = signal<string>('general');
 
   // ── Patient data — set on componentInstance before NgbModal.open() ───────
   patient?: { name: string; pid: string };
@@ -364,12 +344,15 @@ export class CreateOrderModal implements OnInit {
   editLockedTasks: OrderDetailTask[] = [];
 
   ngOnInit(): void {
+    // Track order type changes to filter template dropdown
+    this.form.get('type')!.valueChanges.subscribe(v => this.selectedOrderTypeSignal.set(v ?? ''));
+
     if (this.editMode && this.editingDetail) {
       const d = this.editingDetail;
       this.form.patchValue({
         type:             d.id ? 'General' : 'General',   // type not stored in detail — default
         orderName:        '', // populated below per orderName not in detail
-        clinicalIntent:   d.clinicalIntent,
+        clinicalIntent:   d.description,
         responsibleKind:  d.responsibleKind,
         responsibleValue: d.responsibleValue,
       });
@@ -397,7 +380,7 @@ export class CreateOrderModal implements OnInit {
 
   // ── Reactive form (main order fields) ────────────────────────────────────
   form = this.fb.group({
-    type: ['General'],
+    type: ['general'],
     orderName: ['', Validators.required],
     clinicalIntent: [''],
     responsibleKind: ['Role'],
@@ -484,28 +467,29 @@ export class CreateOrderModal implements OnInit {
   readonly quickPicks = QUICK_PICKS;
   readonly freqOptions = FREQ_OPTIONS;
   readonly orderTypes = [
-    { value: 'lab',    label: 'Laboratory' },
-    { value: 'rad',    label: 'Radiology' },
-    { value: 'med',    label: 'Medication' },
-    { value: 'proc',   label: 'Procedure' },
-    { value: 'consult',label: 'Consultation' },
-    { value: 'nursing',label: 'Nursing care' },
-    { value: 'diet',   label: 'Diet & nutrition' },
-    { value: 'physio', label: 'Physiotherapy' },
-    { value: 'blood',  label: 'Blood products' },
-    { value: 'microb', label: 'Microbiology' },
-    { value: 'path',   label: 'Pathology' },
-    { value: 'social', label: 'Social services' },
+    { value: 'general',     label: 'General' },
+    { value: 'lab',         label: 'Laboratory' },
+    { value: 'rad',         label: 'Radiology' },
+    { value: 'fluids',      label: 'Fluids' },
+    { value: 'instruction', label: 'Instruction' },
+    { value: 'proc',        label: 'Procedure' },
+    { value: 'consult',     label: 'Consultation' },
+    { value: 'nursing',     label: 'Nursing care' },
+    { value: 'diet',        label: 'Diet & nutrition' },
+    { value: 'physio',      label: 'Physiotherapy' },
+    { value: 'blood',       label: 'Blood products' },
+    { value: 'microb',      label: 'Microbiology' },
+    { value: 'path',        label: 'Pathology' },
+    { value: 'social',      label: 'Social services' },
   ];
-  readonly templateOptions = [
-    { value: 'post-op',       label: 'Post-operative monitoring' },
-    { value: 'stroke-care',   label: 'Stroke care bundle' },
-    { value: 'fall-prev',     label: 'Fall prevention protocol' },
-    { value: 'wound-care',    label: 'Wound care standard' },
-    { value: 'pain-mgmt',     label: 'Pain management protocol' },
-    { value: 'cardiac-obs',   label: 'Cardiac observation' },
-    { value: 'post-surg-nsg', label: 'Post-surgical nursing' },
-  ];
+  // Template options computed from OrdersService, filtered by selected order type label
+  readonly templateOptions = computed(() => {
+    const type = this.selectedOrderTypeSignal();
+    const labelForType = this.orderTypes.find(o => o.value === type)?.label ?? '';
+    return this.ordersService.templates()
+      .filter(t => !labelForType || t.orderType === labelForType)
+      .map(t => ({ value: t.id, label: t.name }));
+  });
   readonly urgencyChips = URGENCY_CHIPS;
   readonly defaultFreqOptions = DEFAULT_FREQ_OPTIONS;
   readonly freqChips = FREQ_CHIPS;
@@ -615,7 +599,59 @@ export class CreateOrderModal implements OnInit {
 
   get canCreate(): boolean {
     const v = this.form.value;
-    return !!(v.orderName?.trim()) && !!(v.responsibleValue?.trim());
+    if (!v.orderName?.trim()) return false;
+    if (!v.responsibleValue?.trim()) return false;
+    // Every task must have an assignee, a schedule, and a confirmed billing code
+    for (const task of this.tasks()) {
+      if (!this.taskEffectiveAssignee(task)) return false;
+      if (!this.taskEffectiveFreq(task))     return false;
+      if (!task.billingCode)                 return false;
+    }
+    return true;
+  }
+
+  /** Returns which required fields are missing on a task, for badge highlighting. */
+  taskMissingFields(task: TaskDraft): { assignee: boolean; schedule: boolean; billing: boolean } {
+    return {
+      assignee: !this.taskEffectiveAssignee(task),
+      schedule: !this.taskEffectiveFreq(task),
+      billing:  !task.billingCode,
+    };
+  }
+
+  /** Called when the Select template ng-select changes. Pre-fills form from template data. */
+  onTemplateChange(id: string | null): void {
+    const val = id ?? '';
+    this.selectedTemplate.set(val);
+    if (!val) return;
+    const tmpl = this.ordersService.templates().find(t => t.id === val);
+    if (!tmpl) return;
+    if (tmpl.description) this.form.patchValue({ clinicalIntent: tmpl.description });
+    if (tmpl.defaultSchedule && tmpl.defaultSchedule !== 'no-default') {
+      this.setDefaultFrequency(tmpl.defaultSchedule);
+    }
+    if (tmpl.tasks.length > 0) {
+      const newTasks: TaskDraft[] = tmpl.tasks.map(t => ({
+        id: `tmpl-${taskIdSeq++}`,
+        name: t.name,
+        catalogueDesc: '',
+        descOverride: null,
+        assigneeOverride: t.assignee || null,
+        schedFreqOverride: t.freq || null,
+        schedTimeOverride: null,
+        billingCode: null,
+        billingStatus: 'none' as const,
+        billingDuration: null,
+        expanded: false,
+      }));
+      this.tasks.set(newTasks);
+    }
+    if (tmpl.responsibleKind && tmpl.responsibleValue) {
+      this.form.patchValue({
+        responsibleKind: tmpl.responsibleKind,
+        responsibleValue: tmpl.responsibleValue,
+      });
+    }
   }
 
   get effectiveDefaultAssignee(): string {
@@ -976,11 +1012,13 @@ export class CreateOrderModal implements OnInit {
       this.osOrderSchedule.set({});
       this.osOrderBilling.set({});
       this.osOrderExpanded.set(new Set());
+      this.defaultFrequency.set('no-default');
     }
   }
 
   osSelectSet(set: OrderSet): void {
     this.osSelectedSet.set(set);
+    this.defaultFrequency.set('no-default');
     // Pre-check all recommended orders
     const recommended = new Set(
       set.sections.flatMap(s => s.orders).filter(o => o.recommended).map(o => o.id)
@@ -1047,7 +1085,12 @@ export class CreateOrderModal implements OnInit {
   osSetAssignee(orderId: string, v: string): void {
     this.osOrderAssignee.update(m => ({ ...m, [orderId]: v }));
   }
-  osGetSchedule(orderId: string, fallback: string): string { return this.osOrderSchedule()[orderId] ?? fallback; }
+  osGetSchedule(orderId: string, fallback: string): string {
+    const override = this.osOrderSchedule()[orderId];
+    if (override) return override;
+    const defaultFreq = this.effectiveDefaultFreqLabel();
+    return defaultFreq || fallback;
+  }
   osSetSchedule(orderId: string, v: string): void {
     this.osOrderSchedule.update(m => ({ ...m, [orderId]: v }));
   }

@@ -71,10 +71,10 @@ const ICO_SETTINGS      = 'https://www.figma.com/api/mcp/asset/f4d4d0d0-2008-414
         </button>
         <button type="button" class="nav-btn"
                 [class.nav-btn-active]="activeView === 'care-actions'"
-                (click)="viewChange.emit('care-actions')" aria-label="Task Management"
+                (click)="viewChange.emit('care-actions')" aria-label="Care Actions"
                 [attr.aria-current]="activeView === 'care-actions' ? 'page' : null">
           <img src="${ICO_TASK_MGMT}" alt="" class="nav-icon" />
-          <span class="nav-lbl">Task Manage...</span>
+          <span class="nav-lbl">Care Actions</span>
         </button>
         <button type="button" class="nav-btn" aria-label="Laboratory">
           <img src="${ICO_LABORATORY}" alt="" class="nav-icon" />
@@ -83,13 +83,6 @@ const ICO_SETTINGS      = 'https://www.figma.com/api/mcp/asset/f4d4d0d0-2008-414
         <button type="button" class="nav-btn" aria-label="Radiology">
           <img src="${ICO_RADIOLOGY}" alt="" class="nav-icon" />
           <span class="nav-lbl">Radiology</span>
-        </button>
-        <button type="button" class="nav-btn"
-                [class.nav-btn-active]="activeView === 'care-actions'"
-                (click)="viewChange.emit('care-actions')" aria-label="Orders (Better)"
-                [attr.aria-current]="activeView === 'care-actions' ? 'page' : null">
-          <img src="${ICO_ORDERS}" alt="" class="nav-icon" />
-          <span class="nav-lbl">Orders (Better)</span>
         </button>
         <button type="button" class="nav-btn" aria-label="Medication (Better)">
           <img src="${ICO_MEDICATION}" alt="" class="nav-icon" />

@@ -20,7 +20,9 @@ import type { Patient } from './recent-patients/recent-patients';
   imports: [AppHeader, SideNav, Dashboard, CareActions, PatientContext, Settings, SpineToastsContainer],
   template: `
     <div class="app-shell">
-      <app-app-header />
+      <app-app-header
+        [selectedPatient]="selectedPatient() ? { id: selectedPatient()!.personalNumber, name: selectedPatient()!.firstName + ' ' + selectedPatient()!.lastName } : null"
+        (patientDismissed)="activeView.set('home'); selectedPatient.set(null)" />
       <div class="app-body">
         @if (activeView() !== 'patient' && activeView() !== 'settings') {
           <app-side-nav
@@ -34,11 +36,12 @@ import type { Patient } from './recent-patients/recent-patients';
           <app-patient-context
             [patient]="selectedPatient()!"
             [patientIndex]="selectedPatientIndex()"
-            (back)="activeView.set('home')" />
+            (back)="activeView.set('home'); selectedPatient.set(null)" />
         } @else if (activeView() === 'settings') {
           <app-settings (back)="activeView.set(previousView())" />
         } @else {
-          <app-care-actions />
+          <app-care-actions
+            [patientFilter]="selectedPatient() ? { name: selectedPatient()!.firstName + ' ' + selectedPatient()!.lastName, pid: selectedPatient()!.personalNumber } : undefined" />
         }
       </div>
       <spine-toasts-container />

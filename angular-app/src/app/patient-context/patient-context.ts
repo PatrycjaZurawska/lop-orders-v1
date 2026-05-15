@@ -178,7 +178,9 @@ const PATIENT_MODULES = [
         <div class="pc-content-area">
 
           <!-- DS_Module container: bg white, border 8px white, drop-shadow, rounded-8 -->
-          <div class="pc-module-card" [class.pc-module-card-flush]="activeModule() === 'Care Actions' || activeModule() === 'Journal view'">
+          <div class="pc-module-card"
+               [class.pc-module-card-flush]="activeModule() === 'Care Actions' || activeModule() === 'Journal view'"
+               [class.pc-module-card-transparent]="activeModule() === 'Journal view'">
 
             <!-- title and icons row (h-32): hidden when Care Actions or Journal view is active -->
             <div class="pc-mod-header" *ngIf="activeModule() !== 'Care Actions' && activeModule() !== 'Journal view'">
@@ -206,6 +208,26 @@ const PATIENT_MODULES = [
             <!-- Dashboard — shown for Journal view -->
             <div class="pc-dashboard" *ngIf="activeModule() === 'Journal view'">
 
+              <!-- Tab bar: Patient dashboard tab + settings gear (Figma 193:37558) -->
+              <div class="pc-db-tabrow">
+                <div class="pc-db-tabs">
+                  <div class="pc-db-tab pc-db-tab--active">
+                    <div class="pc-db-tab-inner">Patient dashboard</div>
+                    <div class="pc-db-tab-indicator"></div>
+                  </div>
+                  <div class="pc-db-tab-filler"><div class="pc-db-tab-indicator"></div></div>
+                </div>
+                <button class="pc-icon-btn-32" type="button" aria-label="Settings">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path fill-rule="evenodd" clip-rule="evenodd" d="M9.91658 15.118C10.5333 15.53 11.2583 15.75 12 15.75C12.9945 15.75 13.9484 15.3549 14.6516 14.6516C15.3549 13.9484 15.75 12.9945 15.75 12C15.75 11.2583 15.53 10.5333 15.118 9.91659C14.7059 9.29991 14.1203 8.81926 13.435 8.53543C12.7498 8.2516 11.9958 8.17734 11.2684 8.32203C10.541 8.46673 9.87277 8.82388 9.34832 9.34833C8.82387 9.87278 8.46672 10.541 8.32203 11.2684C8.17733 11.9958 8.25159 12.7498 8.53542 13.435C8.81925 14.1203 9.2999 14.7059 9.91658 15.118ZM10.7499 10.1292C11.1199 9.88194 11.555 9.74998 12 9.74998C12.5963 9.7513 13.1678 9.98878 13.5895 10.4104C14.0112 10.8321 14.2487 11.4036 14.25 12C14.25 12.445 14.118 12.88 13.8708 13.25C13.6235 13.62 13.2721 13.9084 12.861 14.0787C12.4499 14.249 11.9975 14.2936 11.561 14.2067C11.1246 14.1199 10.7236 13.9056 10.409 13.591C10.0943 13.2763 9.88002 12.8754 9.7932 12.4389C9.70639 12.0025 9.75095 11.5501 9.92124 11.1389C10.0915 10.7278 10.3799 10.3764 10.7499 10.1292Z" fill="#282C2F"/>
+                    <path fill-rule="evenodd" clip-rule="evenodd" d="M10.4902 21.4746C10.931 21.739 11.4359 21.8775 11.95 21.875C12.4646 21.8828 12.9715 21.7488 13.4151 21.4878C13.8587 21.2267 14.2219 20.8487 14.465 20.395C14.6151 20.1131 14.86 19.8933 15.1564 19.7744C15.4528 19.6554 15.7817 19.645 16.085 19.745C16.5765 19.8993 17.1009 19.9162 17.6014 19.794C18.1019 19.6718 18.5594 19.415 18.9244 19.0515C19.2895 18.688 19.5482 18.2315 19.6726 17.7316C19.7969 17.2316 19.7822 16.7072 19.63 16.215C19.5275 15.9127 19.535 15.584 19.6512 15.2867C19.7673 14.9894 19.9847 14.7427 20.265 14.59C20.7176 14.3479 21.0961 13.9875 21.3599 13.5472C21.6238 13.1069 21.7631 12.6033 21.7631 12.09C21.7631 11.5767 21.6238 11.073 21.3599 10.6327C21.0961 10.1924 20.7176 9.83203 20.265 9.58998C19.9831 9.43986 19.7633 9.19499 19.6444 8.89859C19.5254 8.60219 19.515 8.27331 19.615 7.96998C19.7693 7.47844 19.7862 6.95406 19.664 6.45358C19.5418 5.95311 19.285 5.49558 18.9215 5.13052C18.558 4.76545 18.1015 4.50674 17.6016 4.38239C17.1016 4.25803 16.5772 4.27276 16.085 4.42498C15.7845 4.52698 15.4578 4.52028 15.1617 4.40607C14.8657 4.29185 14.6191 4.07736 14.465 3.79998C14.2453 3.34819 13.9047 2.96607 13.4811 2.69601C13.0574 2.42595 12.5673 2.27849 12.065 2.26998C11.5321 2.2525 11.0049 2.38352 10.5422 2.64841C10.0796 2.9133 9.69967 3.30162 9.44498 3.76998C9.29485 4.05186 9.04999 4.27166 8.75359 4.39059C8.45719 4.50951 8.12831 4.51992 7.82498 4.41998C7.33344 4.26567 6.80906 4.24872 6.30858 4.37096C5.80811 4.49319 5.35058 4.74996 4.98552 5.11348C4.62045 5.477 4.36174 5.93343 4.23739 6.43339C4.11303 6.93335 4.12776 7.45779 4.27998 7.94998C4.38247 8.25225 4.37497 8.58099 4.25881 8.87827C4.14264 9.17556 3.92526 9.42229 3.64498 9.57498C3.19234 9.81703 2.8139 10.1774 2.55006 10.6177C2.28621 11.058 2.14685 11.5617 2.14685 12.075C2.14685 12.5883 2.28621 13.0919 2.55006 13.5322C2.8139 13.9725 3.19234 14.3329 3.64498 14.575C3.92686 14.7251 4.14666 14.97 4.26559 15.2664C4.38451 15.5628 4.39492 15.8917 4.29498 16.195C4.14067 16.6865 4.12372 17.2109 4.24596 17.7114C4.36819 18.2119 4.62496 18.6694 4.98848 19.0344C5.352 19.3995 5.80843 19.6582 6.30839 19.7826C6.80835 19.9069 7.33279 19.8922 7.82498 19.74C8.12725 19.6375 8.45599 19.645 8.75327 19.7612C9.05055 19.8773 9.29729 20.0947 9.44998 20.375C9.68962 20.8298 10.0494 21.2101 10.4902 21.4746ZM9.72343 18.5526C9.28293 18.2883 8.77869 18.1491 8.26498 18.15C7.96546 18.1606 7.66905 18.2145 7.38498 18.31C7.15341 18.382 6.90652 18.389 6.67122 18.3304C6.43592 18.2717 6.22122 18.1496 6.05052 17.9774C5.87982 17.8051 5.75967 17.5893 5.70315 17.3535C5.64662 17.1177 5.65591 16.8709 5.72998 16.64C5.93083 16.0065 5.90438 15.3228 5.65521 14.7067C5.40604 14.0906 4.94974 13.5807 4.36498 13.265C4.14405 13.1538 3.95834 12.9834 3.82859 12.7728C3.69883 12.5623 3.63012 12.3198 3.63012 12.0725C3.63012 11.8251 3.69883 11.5827 3.82859 11.3721C3.95834 11.1615 4.14405 10.9912 4.36498 10.88C4.9488 10.5624 5.40327 10.0507 5.64979 9.43354C5.89631 8.81634 5.91937 8.13239 5.71498 7.49998C5.64056 7.26781 5.63164 7.01961 5.6892 6.78269C5.74676 6.54578 5.86857 6.32934 6.04123 6.1572C6.21388 5.98506 6.43069 5.8639 6.66777 5.80705C6.90486 5.7502 7.15303 5.75986 7.38498 5.83498C8.01842 6.03682 8.70251 6.01087 9.31883 5.7616C9.93516 5.51232 10.445 5.05543 10.76 4.46998C10.8814 4.24215 11.0644 4.05296 11.288 3.92391C11.5116 3.79487 11.7669 3.73114 12.025 3.73998C12.2541 3.73952 12.4786 3.80412 12.6725 3.92627C12.8663 4.04842 13.0215 4.22309 13.12 4.42998L13.145 4.47998C13.4626 5.0638 13.9742 5.51827 14.5914 5.76479C15.2086 6.01131 15.8926 6.03437 16.525 5.82998C16.7565 5.75799 17.0034 5.75094 17.2387 5.80958C17.474 5.86823 17.6887 5.99033 17.8594 6.16257C18.0301 6.33482 18.1503 6.55061 18.2068 6.78643C18.2633 7.02226 18.2541 7.26907 18.18 7.49998C17.981 8.12863 18.0057 8.80679 18.2499 9.41928C18.4942 10.0318 18.943 10.5408 19.52 10.86C19.7409 10.9712 19.9266 11.1415 20.0564 11.3521C20.1861 11.5627 20.2548 11.8051 20.2548 12.0525C20.2548 12.2998 20.1861 12.5423 20.0564 12.7528C19.9266 12.9634 19.7409 13.1338 19.52 13.245C18.9362 13.5626 18.4817 14.0742 18.2352 14.6914C17.9887 15.3086 17.9656 15.9926 18.17 16.625C18.242 16.8566 18.249 17.1034 18.1904 17.3387C18.1317 17.574 18.0096 17.7887 17.8374 17.9594C17.6651 18.1301 17.4493 18.2503 17.2135 18.3068C16.9777 18.3633 16.7309 18.3541 16.5 18.28C15.8693 18.086 15.1909 18.1165 14.5802 18.3663C13.9694 18.6161 13.464 19.0697 13.15 19.65C13.0388 19.8709 12.8684 20.0566 12.6578 20.1864C12.4473 20.3161 12.2048 20.3848 11.9575 20.3848C11.7101 20.3848 11.4677 20.3161 11.2571 20.1864C11.0465 20.0566 10.8762 19.8709 10.765 19.65C10.524 19.1963 10.1639 18.8169 9.72343 18.5526Z" fill="#282C2F"/>
+                  </svg>
+                </button>
+              </div>
+
+              <!-- Widget grid -->
+              <div class="pc-db-grid">
+
               <!-- Col 1: Risks · Medication · Triage -->
               <div class="pc-db-col">
 
@@ -215,7 +237,7 @@ const PATIENT_MODULES = [
                     <div class="pc-db-risk-left">
                       <div class="pc-db-risk-title-row">
                         <span class="pc-db-risk-icon">
-                          <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 2L18 17H2L10 2Z" fill="#E07000" stroke="#E07000" stroke-width="1" stroke-linejoin="round"/><path d="M10 8v4" stroke="white" stroke-width="1.5" stroke-linecap="round"/><circle cx="10" cy="14.5" r="0.85" fill="white"/></svg>
+                          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M9.99526 1.25C10.4347 1.25004 10.8662 1.36752 11.2453 1.58984C11.6242 1.81212 11.937 2.13127 12.1515 2.51465L19.6769 15.9814C19.8869 16.3575 19.995 16.7822 19.9904 17.2129C19.9857 17.6436 19.8685 18.066 19.6505 18.4375C19.4325 18.8089 19.1209 19.117 18.7472 19.3311C18.3735 19.545 17.9503 19.6572 17.5197 19.6572H2.46987C2.03935 19.6569 1.61584 19.5442 1.24233 19.3301C0.868887 19.116 0.557827 18.8078 0.339986 18.4365C0.122211 18.0653 0.00484265 17.6433 0.000142498 17.2129C-0.00449141 16.7825 0.103974 16.3583 0.313619 15.9824L7.83803 2.51465C8.05257 2.13114 8.36621 1.81216 8.74526 1.58984C9.12433 1.36757 9.55583 1.25 9.99526 1.25ZM10.2443 15.0244C10.0018 14.9762 9.75003 15.0001 9.52163 15.0947C9.29323 15.1893 9.09843 15.3501 8.96108 15.5557C8.82373 15.7612 8.75014 16.0028 8.75014 16.25C8.75014 16.5815 8.88193 16.8994 9.11635 17.1338C9.35077 17.3682 9.66862 17.5 10.0001 17.5C10.2474 17.5 10.4889 17.4264 10.6945 17.2891C10.9 17.1517 11.0608 16.9569 11.1554 16.7285C11.25 16.5001 11.274 16.2483 11.2257 16.0059C11.1775 15.7635 11.0587 15.5409 10.8839 15.3662C10.7092 15.1915 10.4866 15.0727 10.2443 15.0244ZM10.0001 7.5C9.66862 7.5 9.35077 7.63179 9.11635 7.86621C8.88193 8.10063 8.75014 8.41848 8.75014 8.75V12.5C8.75014 12.8315 8.88193 13.1494 9.11635 13.3838C9.35077 13.6182 9.66862 13.75 10.0001 13.75C10.3317 13.75 10.6495 13.6182 10.8839 13.3838C11.1184 13.1494 11.2501 12.8315 11.2501 12.5V8.75C11.2501 8.41848 11.1184 8.10063 10.8839 7.86621C10.6495 7.63179 10.3317 7.5 10.0001 7.5Z" fill="#F9423A"/><path d="M8.75024 16.25C8.75024 16.0028 8.82356 15.7611 8.96091 15.5555C9.09826 15.35 9.29348 15.1898 9.52189 15.0952C9.7503 15.0005 10.0016 14.9758 10.2441 15.024C10.4866 15.0722 10.7093 15.1913 10.8841 15.3661C11.0589 15.5409 11.178 15.7637 11.2262 16.0061C11.2745 16.2486 11.2497 16.4999 11.1551 16.7284C11.0605 16.9568 10.9003 17.152 10.6947 17.2893C10.4891 17.4267 10.2475 17.5 10.0002 17.5C9.66872 17.5 9.35078 17.3683 9.11636 17.1339C8.88194 16.8995 8.75024 16.5815 8.75024 16.25ZM8.75024 12.5V8.75C8.75024 8.41848 8.88194 8.10054 9.11636 7.86612C9.35078 7.6317 9.66872 7.5 10.0002 7.5C10.3318 7.5 10.6497 7.6317 10.8841 7.86612C11.1185 8.10054 11.2502 8.41848 11.2502 8.75V12.5C11.2502 12.8315 11.1185 13.1495 10.8841 13.3839C10.6497 13.6183 10.3318 13.75 10.0002 13.75C9.66872 13.75 9.35078 13.6183 9.11636 13.3839C8.88194 13.1495 8.75024 12.8315 8.75024 12.5Z" fill="white"/></svg>
                         </span>
                         <span class="pc-db-risk-label">Critical risk</span>
                       </div>
@@ -227,12 +249,12 @@ const PATIENT_MODULES = [
 
                 <div class="pc-db-card">
                   <div class="pc-db-card-title">Medication</div>
-                  <div class="pc-db-med-subtitle">Regular</div>
                   <table class="pc-db-med-table">
-                    <tr><td class="pc-db-med-route">Oral</td><td class="pc-db-med-name">Amlodipine</td><td class="pc-db-med-dose">5 mg 1×1</td></tr>
-                    <tr><td class="pc-db-med-route">Oral</td><td class="pc-db-med-name">Atorvastatin</td><td class="pc-db-med-dose">20 mg 1×1</td></tr>
-                    <tr><td class="pc-db-med-route">Oral</td><td class="pc-db-med-name">Empagliflozin</td><td class="pc-db-med-dose">10 mg 1×1</td></tr>
-                    <tr><td class="pc-db-med-route">Oral</td><td class="pc-db-med-name">Metformin</td><td class="pc-db-med-dose">500 mg 2×1</td></tr>
+                    <tr class="pc-db-med-row-header"><td colspan="3" class="pc-db-med-header-cell">Regular</td></tr>
+                    <tr class="pc-db-med-row"><td class="pc-db-med-route">Oral</td><td class="pc-db-med-name">Amlodipine</td><td class="pc-db-med-dose">5 mg 1×1</td></tr>
+                    <tr class="pc-db-med-row"><td class="pc-db-med-route">Oral</td><td class="pc-db-med-name">Atorvastatin</td><td class="pc-db-med-dose">20 mg 1×1</td></tr>
+                    <tr class="pc-db-med-row"><td class="pc-db-med-route">Oral</td><td class="pc-db-med-name">Empagliflozin</td><td class="pc-db-med-dose">10 mg 1×1</td></tr>
+                    <tr class="pc-db-med-row"><td class="pc-db-med-route">Oral</td><td class="pc-db-med-name">Metformin</td><td class="pc-db-med-dose">500 mg 2×1</td></tr>
                   </table>
                   <div class="pc-db-card-footer">Provided by Better Medications</div>
                 </div>
@@ -271,19 +293,53 @@ const PATIENT_MODULES = [
                   <div class="pc-db-jv-row"><span class="pc-db-jv-date">03.02.2023</span><span class="pc-db-jv-type">TRI</span><span class="pc-db-jv-desc">Initial Assessment – Diab...</span></div>
                 </div>
 
-                <div class="pc-db-card">
-                  <div class="pc-db-card-title">Observations</div>
-                  <table class="pc-db-obs-table">
-                    <colgroup><col style="width:auto"><col style="width:12px"><col style="width:72px"><col style="width:52px"></colgroup>
-                    <tr><td class="pc-db-obs-name">Systolic</td><td class="pc-db-obs-dot">●</td><td class="pc-db-obs-val">131 mm[Hg]</td><td class="pc-db-obs-date">5.5.23</td></tr>
-                    <tr><td class="pc-db-obs-name">Diastolic</td><td class="pc-db-obs-dot">●</td><td class="pc-db-obs-val">85 mm[Hg]</td><td class="pc-db-obs-date">5.5.23</td></tr>
-                    <tr><td class="pc-db-obs-name">Pulse rate</td><td></td><td class="pc-db-obs-val">54 /min</td><td class="pc-db-obs-date">5.5.23</td></tr>
-                    <tr><td class="pc-db-obs-name">Height</td><td class="pc-db-obs-dot">●</td><td class="pc-db-obs-val">163 cm</td><td class="pc-db-obs-date">23.4.23</td></tr>
-                    <tr><td class="pc-db-obs-name">Weight</td><td class="pc-db-obs-dot">●</td><td class="pc-db-obs-val">84 kg</td><td class="pc-db-obs-date">26.4.23</td></tr>
-                    <tr><td class="pc-db-obs-name">BMI</td><td></td><td class="pc-db-obs-val">31.2</td><td class="pc-db-obs-date">23.4.23</td></tr>
-                    <tr><td class="pc-db-obs-name">Waist circumference</td><td class="pc-db-obs-dot">●</td><td class="pc-db-obs-val">84 cm</td><td class="pc-db-obs-date">19.4.23</td></tr>
-                    <tr><td class="pc-db-obs-name pc-db-obs-truncate">Tobacco smoking summa...</td><td></td><td class="pc-db-obs-val pc-db-obs-truncate">Significant passive smoki...</td><td class="pc-db-obs-date">2.5.23</td></tr>
-                  </table>
+                <div class="pc-db-card pc-db-card--pad20">
+                  <div class="pc-db-card-title-row">
+                    <span class="pc-db-card-title">Observations</span>
+                    <button class="pc-icon-btn-32" type="button" aria-label="Observations detail"></button>
+                  </div>
+                  <div class="pc-obs-body">
+                    <div class="pc-obs-labels">
+                      <p>Systolic</p>
+                      <p>Diastolic</p>
+                      <p>Pulse rate</p>
+                      <p>Height</p>
+                      <p>Weight</p>
+                      <p>BMI</p>
+                      <p>Waist circumference</p>
+                      <p>Tobacco smoking summa...</p>
+                    </div>
+                    <div class="pc-obs-arrows">
+                      <span class="pc-obs-arr pc-obs-arr--up"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M9 0H3C1.34315 0 0 1.34315 0 3V9C0 10.6569 1.34315 12 3 12H9C10.6569 12 12 10.6569 12 9V3C12 1.34315 10.6569 0 9 0Z" fill="#86888B"/><path d="M8.12187 8.87054H4.37187C4.17296 8.87054 3.98219 8.79147 3.84154 8.65082C3.70089 8.51017 3.62187 8.31946 3.62187 8.12054C3.62187 7.92163 3.70089 7.73092 3.84154 7.59027C3.98219 7.44962 4.17296 7.37054 4.37187 7.37054H6.31062L3.34887 4.40863C3.27914 4.33898 3.22382 4.25651 3.18608 4.16547C3.14833 4.07442 3.12891 3.97619 3.12891 3.87762C3.12891 3.77906 3.14833 3.68156 3.18608 3.59052C3.22382 3.49947 3.27914 3.41701 3.34887 3.34735C3.41853 3.27762 3.50125 3.2225 3.59229 3.18475C3.68334 3.14701 3.78093 3.12762 3.8795 3.12762C3.97806 3.12762 4.07565 3.14701 4.1667 3.18475C4.25775 3.2225 4.34047 3.27762 4.41012 3.34735L7.37187 6.30927V4.37054C7.37187 4.17163 7.45089 3.98092 7.59154 3.84027C7.73219 3.69962 7.92296 3.62054 8.12187 3.62054C8.32078 3.62054 8.51155 3.69962 8.6522 3.84027C8.79285 3.98092 8.87187 4.17163 8.87187 4.37054V8.12054C8.87187 8.31946 8.79285 8.51017 8.6522 8.65082C8.51155 8.79147 8.32078 8.87054 8.12187 8.87054Z" fill="white"/></svg></span>
+                      <span class="pc-obs-arr pc-obs-arr--hidden"><svg width="12" height="12" viewBox="0 0 12 12"></svg></span>
+                      <span class="pc-obs-arr pc-obs-arr--hidden"><svg width="12" height="12" viewBox="0 0 12 12"></svg></span>
+                      <span class="pc-obs-arr pc-obs-arr--hidden"><svg width="12" height="12" viewBox="0 0 12 12"></svg></span>
+                      <span class="pc-obs-arr"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M9 0H3C1.34315 0 0 1.34315 0 3V9C0 10.6569 1.34315 12 3 12H9C10.6569 12 12 10.6569 12 9V3C12 1.34315 10.6569 0 9 0Z" fill="#86888B"/><path d="M8.12187 8.87054H4.37187C4.17296 8.87054 3.98219 8.79147 3.84154 8.65082C3.70089 8.51017 3.62187 8.31946 3.62187 8.12054C3.62187 7.92163 3.70089 7.73092 3.84154 7.59027C3.98219 7.44962 4.17296 7.37054 4.37187 7.37054H6.31062L3.34887 4.40863C3.27914 4.33898 3.22382 4.25651 3.18608 4.16547C3.14833 4.07442 3.12891 3.97619 3.12891 3.87762C3.12891 3.77906 3.14833 3.68156 3.18608 3.59052C3.22382 3.49947 3.27914 3.41701 3.34887 3.34735C3.41853 3.27762 3.50125 3.2225 3.59229 3.18475C3.68334 3.14701 3.78093 3.12762 3.8795 3.12762C3.97806 3.12762 4.07565 3.14701 4.1667 3.18475C4.25775 3.2225 4.34047 3.27762 4.41012 3.34735L7.37187 6.30927V4.37054C7.37187 4.17163 7.45089 3.98092 7.59154 3.84027C7.73219 3.69962 7.92296 3.62054 8.12187 3.62054C8.32078 3.62054 8.51155 3.69962 8.6522 3.84027C8.79285 3.98092 8.87187 4.17163 8.87187 4.37054V8.12054C8.87187 8.31946 8.79285 8.51017 8.6522 8.65082C8.51155 8.79147 8.32078 8.87054 8.12187 8.87054Z" fill="white"/></svg></span>
+                      <span class="pc-obs-arr"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M9 0H3C1.34315 0 0 1.34315 0 3V9C0 10.6569 1.34315 12 3 12H9C10.6569 12 12 10.6569 12 9V3C12 1.34315 10.6569 0 9 0Z" fill="#86888B"/><path d="M8.12187 8.87054H4.37187C4.17296 8.87054 3.98219 8.79147 3.84154 8.65082C3.70089 8.51017 3.62187 8.31946 3.62187 8.12054C3.62187 7.92163 3.70089 7.73092 3.84154 7.59027C3.98219 7.44962 4.17296 7.37054 4.37187 7.37054H6.31062L3.34887 4.40863C3.27914 4.33898 3.22382 4.25651 3.18608 4.16547C3.14833 4.07442 3.12891 3.97619 3.12891 3.87762C3.12891 3.77906 3.14833 3.68156 3.18608 3.59052C3.22382 3.49947 3.27914 3.41701 3.34887 3.34735C3.41853 3.27762 3.50125 3.2225 3.59229 3.18475C3.68334 3.14701 3.78093 3.12762 3.8795 3.12762C3.97806 3.12762 4.07565 3.14701 4.1667 3.18475C4.25775 3.2225 4.34047 3.27762 4.41012 3.34735L7.37187 6.30927V4.37054C7.37187 4.17163 7.45089 3.98092 7.59154 3.84027C7.73219 3.69962 7.92296 3.62054 8.12187 3.62054C8.32078 3.62054 8.51155 3.69962 8.6522 3.84027C8.79285 3.98092 8.87187 4.17163 8.87187 4.37054V8.12054C8.87187 8.31946 8.79285 8.51017 8.6522 8.65082C8.51155 8.79147 8.32078 8.87054 8.12187 8.87054Z" fill="white"/></svg></span>
+                      <span class="pc-obs-arr"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M9 0H3C1.34315 0 0 1.34315 0 3V9C0 10.6569 1.34315 12 3 12H9C10.6569 12 12 10.6569 12 9V3C12 1.34315 10.6569 0 9 0Z" fill="#86888B"/><path d="M8.12187 8.87054H4.37187C4.17296 8.87054 3.98219 8.79147 3.84154 8.65082C3.70089 8.51017 3.62187 8.31946 3.62187 8.12054C3.62187 7.92163 3.70089 7.73092 3.84154 7.59027C3.98219 7.44962 4.17296 7.37054 4.37187 7.37054H6.31062L3.34887 4.40863C3.27914 4.33898 3.22382 4.25651 3.18608 4.16547C3.14833 4.07442 3.12891 3.97619 3.12891 3.87762C3.12891 3.77906 3.14833 3.68156 3.18608 3.59052C3.22382 3.49947 3.27914 3.41701 3.34887 3.34735C3.41853 3.27762 3.50125 3.2225 3.59229 3.18475C3.68334 3.14701 3.78093 3.12762 3.8795 3.12762C3.97806 3.12762 4.07565 3.14701 4.1667 3.18475C4.25775 3.2225 4.34047 3.27762 4.41012 3.34735L7.37187 6.30927V4.37054C7.37187 4.17163 7.45089 3.98092 7.59154 3.84027C7.73219 3.69962 7.92296 3.62054 8.12187 3.62054C8.32078 3.62054 8.51155 3.69962 8.6522 3.84027C8.79285 3.98092 8.87187 4.17163 8.87187 4.37054V8.12054C8.87187 8.31946 8.79285 8.51017 8.6522 8.65082C8.51155 8.79147 8.32078 8.87054 8.12187 8.87054Z" fill="white"/></svg></span>
+                      <span class="pc-obs-arr pc-obs-arr--hidden"><svg width="12" height="12" viewBox="0 0 12 12"></svg></span>
+                    </div>
+                    <div class="pc-obs-values">
+                      <p>131 mm[Hg]</p>
+                      <p>85 mm[Hg]</p>
+                      <p>54 /min</p>
+                      <p>163 cm</p>
+                      <p>84 kg</p>
+                      <p>31.2</p>
+                      <p>84 cm</p>
+                      <p>Significant passive smoki...</p>
+                    </div>
+                    <div class="pc-obs-dates">
+                      <p>5.5.23</p>
+                      <p>5.5.23</p>
+                      <p>5.5.23</p>
+                      <p>23.4.23</p>
+                      <p>26.4.23</p>
+                      <p>23.4.23</p>
+                      <p>19.4.23</p>
+                      <p>2.5.23</p>
+                    </div>
+                  </div>
                 </div>
 
               </div>
@@ -322,7 +378,7 @@ const PATIENT_MODULES = [
                 <div class="pc-db-card">
                   <div class="pc-db-card-title-row">
                     <span class="pc-db-card-title">LAB</span>
-                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M12 3H13a1 1 0 011 1v9a1 1 0 01-1 1H3a1 1 0 01-1-1V4a1 1 0 011-1h1M8 1v8M5.5 6.5L8 9l2.5-2.5" stroke="#282c2f" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M20.4697 12.4697C20.6104 12.3291 20.8011 12.25 21 12.25C21.1989 12.25 21.3897 12.3291 21.5304 12.4697C21.671 12.6104 21.75 12.8011 21.75 13V18C21.7561 18.4942 21.6632 18.9845 21.4769 19.4422C21.2906 19.8999 21.0146 20.3157 20.6651 20.6651C20.3157 21.0146 19.8999 21.2906 19.4422 21.4769C18.9845 21.6632 18.4942 21.7561 18 21.75H6.00003C5.5059 21.7561 5.01555 21.6632 4.55786 21.4769C4.10016 21.2906 3.68436 21.0146 3.33493 20.6651C2.9855 20.3157 2.7095 19.8999 2.52318 19.4422C2.33687 18.9845 2.24399 18.4942 2.25003 18V6.00003C2.24399 5.5059 2.33687 5.01555 2.52318 4.55786C2.7095 4.10016 2.9855 3.68436 3.33493 3.33493C3.68436 2.9855 4.10016 2.7095 4.55786 2.52318C5.01555 2.33687 5.5059 2.24399 6.00003 2.25003H11C11.1989 2.25003 11.3897 2.32905 11.5304 2.4697C11.671 2.61035 11.75 2.80112 11.75 3.00003C11.75 3.19894 11.671 3.38971 11.5304 3.53036C11.3897 3.67102 11.1989 3.75003 11 3.75003H6.00003C5.70269 3.74319 5.40704 3.79672 5.13097 3.90737C4.8549 4.01802 4.60413 4.18351 4.39382 4.39382C4.18351 4.60413 4.01802 4.8549 3.90737 5.13097C3.79672 5.40704 3.74319 5.70269 3.75003 6.00003V18C3.74319 18.2974 3.79672 18.593 3.90737 18.8691C4.01802 19.1452 4.18351 19.3959 4.39382 19.6062C4.60413 19.8166 4.8549 19.982 5.13097 20.0927C5.40704 20.2033 5.70269 20.2569 6.00003 20.25H18C18.2974 20.2569 18.593 20.2033 18.8691 20.0927C19.1452 19.982 19.3959 19.8166 19.6062 19.6062C19.8166 19.3959 19.982 19.1452 20.0927 18.8691C20.2033 18.593 20.2569 18.2974 20.25 18V13C20.25 12.8011 20.3291 12.6104 20.4697 12.4697Z" fill="#64676A"/><path d="M15.0001 2.25003H21.0001C21.199 2.25003 21.3898 2.32905 21.5304 2.4697C21.6711 2.61035 21.7501 2.80112 21.7501 3.00003V9.00003C21.7501 9.19894 21.6711 9.38971 21.5304 9.53036C21.3898 9.67101 21.199 9.75003 21.0001 9.75003C20.8012 9.75003 20.6104 9.67101 20.4698 9.53036C20.3291 9.38971 20.2501 9.19894 20.2501 9.00003V4.81003L10.5301 14.53C10.3895 14.6705 10.1988 14.7494 10.0001 14.7494C9.80134 14.7494 9.61071 14.6705 9.47009 14.53C9.39994 14.4607 9.34425 14.3782 9.30624 14.2872C9.26823 14.1962 9.24866 14.0986 9.24866 14C9.24866 13.9014 9.26823 13.8038 9.30624 13.7128C9.34425 13.6219 9.39994 13.5393 9.47009 13.47L19.1901 3.75003H15.0001C14.8012 3.75003 14.6104 3.67101 14.4698 3.53036C14.3291 3.38971 14.2501 3.19894 14.2501 3.00003C14.2501 2.80112 14.3291 2.61035 14.4698 2.4697C14.6104 2.32905 14.8012 2.25003 15.0001 2.25003Z" fill="#64676A"/></svg>
                   </div>
                   <div class="pc-db-card-footer">Provided by Basel Lab app</div>
                 </div>
@@ -330,22 +386,25 @@ const PATIENT_MODULES = [
                 <div class="pc-db-card">
                   <div class="pc-db-card-title-row">
                     <span class="pc-db-card-title">Orders</span>
-                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M12 3H13a1 1 0 011 1v9a1 1 0 01-1 1H3a1 1 0 01-1-1V4a1 1 0 011-1h1M8 1v8M5.5 6.5L8 9l2.5-2.5" stroke="#282c2f" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M20.4697 12.4697C20.6104 12.3291 20.8011 12.25 21 12.25C21.1989 12.25 21.3897 12.3291 21.5304 12.4697C21.671 12.6104 21.75 12.8011 21.75 13V18C21.7561 18.4942 21.6632 18.9845 21.4769 19.4422C21.2906 19.8999 21.0146 20.3157 20.6651 20.6651C20.3157 21.0146 19.8999 21.2906 19.4422 21.4769C18.9845 21.6632 18.4942 21.7561 18 21.75H6.00003C5.5059 21.7561 5.01555 21.6632 4.55786 21.4769C4.10016 21.2906 3.68436 21.0146 3.33493 20.6651C2.9855 20.3157 2.7095 19.8999 2.52318 19.4422C2.33687 18.9845 2.24399 18.4942 2.25003 18V6.00003C2.24399 5.5059 2.33687 5.01555 2.52318 4.55786C2.7095 4.10016 2.9855 3.68436 3.33493 3.33493C3.68436 2.9855 4.10016 2.7095 4.55786 2.52318C5.01555 2.33687 5.5059 2.24399 6.00003 2.25003H11C11.1989 2.25003 11.3897 2.32905 11.5304 2.4697C11.671 2.61035 11.75 2.80112 11.75 3.00003C11.75 3.19894 11.671 3.38971 11.5304 3.53036C11.3897 3.67102 11.1989 3.75003 11 3.75003H6.00003C5.70269 3.74319 5.40704 3.79672 5.13097 3.90737C4.8549 4.01802 4.60413 4.18351 4.39382 4.39382C4.18351 4.60413 4.01802 4.8549 3.90737 5.13097C3.79672 5.40704 3.74319 5.70269 3.75003 6.00003V18C3.74319 18.2974 3.79672 18.593 3.90737 18.8691C4.01802 19.1452 4.18351 19.3959 4.39382 19.6062C4.60413 19.8166 4.8549 19.982 5.13097 20.0927C5.40704 20.2033 5.70269 20.2569 6.00003 20.25H18C18.2974 20.2569 18.593 20.2033 18.8691 20.0927C19.1452 19.982 19.3959 19.8166 19.6062 19.6062C19.8166 19.3959 19.982 19.1452 20.0927 18.8691C20.2033 18.593 20.2569 18.2974 20.25 18V13C20.25 12.8011 20.3291 12.6104 20.4697 12.4697Z" fill="#64676A"/><path d="M15.0001 2.25003H21.0001C21.199 2.25003 21.3898 2.32905 21.5304 2.4697C21.6711 2.61035 21.7501 2.80112 21.7501 3.00003V9.00003C21.7501 9.19894 21.6711 9.38971 21.5304 9.53036C21.3898 9.67101 21.199 9.75003 21.0001 9.75003C20.8012 9.75003 20.6104 9.67101 20.4698 9.53036C20.3291 9.38971 20.2501 9.19894 20.2501 9.00003V4.81003L10.5301 14.53C10.3895 14.6705 10.1988 14.7494 10.0001 14.7494C9.80134 14.7494 9.61071 14.6705 9.47009 14.53C9.39994 14.4607 9.34425 14.3782 9.30624 14.2872C9.26823 14.1962 9.24866 14.0986 9.24866 14C9.24866 13.9014 9.26823 13.8038 9.30624 13.7128C9.34425 13.6219 9.39994 13.5393 9.47009 13.47L19.1901 3.75003H15.0001C14.8012 3.75003 14.6104 3.67101 14.4698 3.53036C14.3291 3.38971 14.2501 3.19894 14.2501 3.00003C14.2501 2.80112 14.3291 2.61035 14.4698 2.4697C14.6104 2.32905 14.8012 2.25003 15.0001 2.25003Z" fill="#64676A"/></svg>
                   </div>
-                  <div class="pc-db-orders-row"><span>New order</span><span class="pc-db-orders-count">0</span></div>
-                  <div class="pc-db-orders-row"><span>Ongoing order</span><span class="pc-db-orders-count">0</span></div>
-                  <div class="pc-db-card-footer">Provided by Basel Orders app</div>
+                  <div class="pc-db-orders-row"><span>New order</span><span class="pc-db-orders-count">{{patientOrdersNew}}</span></div>
+                  <div class="pc-db-orders-row"><span>Ongoing order</span><span class="pc-db-orders-count">{{patientOrdersInProgress}}</span></div>
+                  <div class="pc-db-orders-row"><span>Completed</span><span class="pc-db-orders-count">{{patientOrdersCompleted}}</span></div>
                 </div>
 
                 <div class="pc-db-card">
                   <div class="pc-db-card-title">Discharge summary</div>
-                  <div class="pc-db-discharge-item">Discharge summary</div>
-                  <div class="pc-db-discharge-item">Referral additional requests</div>
-                  <div class="pc-db-discharge-item">Returned referrals</div>
+                  <div class="pc-db-discharge-list">
+                    <div class="pc-db-discharge-item">Discharge summary</div>
+                    <div class="pc-db-discharge-item">Referral additional requests</div>
+                    <div class="pc-db-discharge-item">Returned referrals</div>
+                  </div>
                 </div>
 
-              </div>
+              </div><!-- /col 4 -->
 
+              </div><!-- /pc-db-grid -->
             </div><!-- /.pc-dashboard -->
 
             <!-- DS_Replace Me placeholder for all other non-Care-Actions modules -->
@@ -561,8 +620,14 @@ const PATIENT_MODULES = [
       padding: 16px;
       box-shadow: 0 3px 3px rgba(48,52,55,.05); overflow: hidden; min-height: 140px;
     }
-    /* When Care Actions or Journal view is embedded: remove padding/bg so it fills flush */
-    .pc-module-card-flush { padding: 0 !important; gap: 0 !important; background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
+    /* When Care Actions or Journal view is embedded: remove padding so content fills flush, but keep card visuals */
+    .pc-module-card-flush { padding: 0 !important; gap: 0 !important; }
+    /* Journal view: transparent wrapper — widgets sit directly on page background */
+    .pc-module-card-transparent {
+      background: transparent !important;
+      border-color: transparent !important;
+      box-shadow: none !important;
+    }
 
     /* Module header row: h-32, flex justify-between */
     .pc-mod-header {
@@ -593,12 +658,33 @@ const PATIENT_MODULES = [
 
     /* ── Dashboard ─────────────────────────────────────────────────────── */
     .pc-dashboard {
+      flex: 1; min-height: 0; overflow: hidden;
+      display: flex; flex-direction: column; gap: 8px; padding: 0;
+    }
+    /* Tab bar row (Figma 193:37558) */
+    .pc-db-tabrow { display: flex; align-items: flex-start; gap: 8px; flex-shrink: 0; }
+    .pc-db-tabs { flex: 1; display: flex; gap: 2px; align-items: flex-start; }
+    .pc-db-tab {
+      display: flex; flex-direction: column; align-items: flex-start;
+      padding-top: 2px; gap: 2px; border-radius: 4px; flex-shrink: 0; width: fit-content;
+    }
+    .pc-db-tab-filler { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-self: stretch; }
+    .pc-db-tab-inner {
+      font-family: 'Open Sans', sans-serif; font-size: 16px; font-weight: 400;
+      line-height: 24px; padding: 0 12px; white-space: nowrap;
+      color: #64676a; text-align: center;
+    }
+    .pc-db-tab--active .pc-db-tab-inner { color: #1861f2; }
+    .pc-db-tab-indicator { height: 4px; width: 100%; border-radius: 4px; background: #ddddde; }
+    .pc-db-tab--active .pc-db-tab-indicator { background: #1861f2; }
+    .pc-db-tabrow-divider { height: 1px; background: #e4e5e6; flex-shrink: 0; margin: 0; }
+    /* 4-column widget grid */
+    .pc-db-grid {
       flex: 1; min-height: 0; overflow-y: auto;
       display: grid; grid-template-columns: repeat(4, 1fr);
-      gap: 12px; padding: 16px;
-      align-items: start;
+      gap: 8px; align-items: start;
     }
-    .pc-db-col { display: flex; flex-direction: column; gap: 12px; }
+    .pc-db-col { display: flex; flex-direction: column; gap: 8px; }
     .pc-db-card {
       background: #fff; border: 8px solid #fff; border-radius: 16px;
       padding: 16px;
@@ -606,15 +692,15 @@ const PATIENT_MODULES = [
     }
     .pc-db-card-title {
       font-family: 'Inter', sans-serif; font-size: 18px; font-weight: 500;
-      color: #282c2f; margin-bottom: 8px;
+      line-height: 28px; color: #282c2f; margin: 0;
     }
     .pc-db-card-title-row {
       display: flex; align-items: center; gap: 8px; margin-bottom: 10px;
     }
     .pc-db-card-title-row .pc-db-card-title { margin-bottom: 0; flex: 1; }
     .pc-db-card-footer {
-      font-family: 'Inter', sans-serif; font-size: 11px; color: #64676a;
-      margin-top: 10px;
+      font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 500;
+      line-height: 20px; color: #64676a; margin-top: 0;
     }
 
     /* Risks */
@@ -632,13 +718,23 @@ const PATIENT_MODULES = [
     .pc-db-risk-detail { font-size: 12px; color: #64676a; padding-left: 8px; }
 
     /* Medication */
-    .pc-db-med-subtitle { font-size: 12px; font-weight: 500; color: #64676a; margin-bottom: 6px; padding-bottom: 4px; border-bottom: 1px solid #edeeee; }
-    .pc-db-med-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-    .pc-db-med-table tr { border-bottom: 1px solid #f4f4f5; }
-    .pc-db-med-table td { padding: 4px 2px; color: #282c2f; }
-    .pc-db-med-route { color: #64676a; width: 32px; }
-    .pc-db-med-name { flex: 1; }
-    .pc-db-med-dose { text-align: right; white-space: nowrap; color: #64676a; }
+    .pc-db-med-table { width: 100%; border-collapse: collapse; }
+    /* "Regular" header row — bg #f6f6f7, Inter Medium 500 14px */
+    .pc-db-med-row-header { background: #f6f6f7; }
+    .pc-db-med-header-cell {
+      height: 36px; padding: 0 8px;
+      font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 500;
+      line-height: 20px; color: #282c2f; vertical-align: middle;
+    }
+    /* Data rows — bg white, 36px, Regular 14px */
+    .pc-db-med-row { background: #fff; }
+    .pc-db-med-table td { padding: 0 8px; height: 36px; vertical-align: middle;
+      font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 400;
+      line-height: 20px; color: #282c2f; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .pc-db-med-route { white-space: nowrap; width: 36px; flex-shrink: 0; }
+    .pc-db-med-name { width: auto; }
+    .pc-db-med-dose { white-space: nowrap; text-align: right; }
 
     /* Triage */
     .pc-db-triage-row { display: flex; align-items: flex-start; gap: 8px; }
@@ -664,32 +760,63 @@ const PATIENT_MODULES = [
     .pc-db-toggle:not(.pc-db-toggle--on)::after { left: 2px; right: auto; }
     .pc-db-jv-section-label { font-size: 13px; font-weight: 600; color: #282c2f; margin: 8px 0 4px; }
     .pc-db-jv-row { display: flex; align-items: baseline; gap: 8px; padding: 3px 0; border-bottom: 1px solid #f4f4f5; font-size: 12px; }
-    .pc-db-jv-row--own { background: #f0f4fe; border-radius: 3px; padding: 4px 4px; border-bottom: none; margin-bottom: 2px; }
+    .pc-db-jv-row--own { background: transparent; border-bottom: 1px solid #f4f4f5; }
     .pc-db-jv-date { white-space: nowrap; color: #64676a; flex-shrink: 0; }
     .pc-db-jv-type { font-weight: 600; color: #282c2f; flex-shrink: 0; width: 28px; }
     .pc-db-jv-desc { flex: 1; color: #282c2f; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
     /* Observations */
-    .pc-db-obs-table { width: 100%; border-collapse: collapse; font-size: 11px; table-layout: fixed; }
-    .pc-db-obs-table tr { border-bottom: 1px solid #f4f4f5; }
-    .pc-db-obs-table td { padding: 2px 2px; color: #282c2f; white-space: nowrap; overflow: hidden; }
-    .pc-db-obs-dot { color: #1861f2; font-size: 8px; width: 12px; text-align: center; padding: 0; flex-shrink: 0; }
-    .pc-db-obs-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .pc-db-obs-val { text-align: right; white-space: nowrap; color: #282c2f; }
-    .pc-db-obs-date { text-align: right; white-space: nowrap; color: #64676a; padding-left: 4px; }
-    .pc-db-obs-truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pc-db-card--pad20 { padding: 20px; }
+    .pc-obs-body { display: flex; gap: 8px; align-items: flex-start; }
+    /* Labels column — flex-1, 12px Regular, line-height 16px, tightly stacked */
+    .pc-obs-labels, .pc-obs-values {
+      flex: 1; min-width: 0;
+      font-family: 'Inter', sans-serif; font-size: 12px; font-weight: 400;
+      color: #282c2f; line-height: 0;
+    }
+    .pc-obs-labels p, .pc-obs-values p, .pc-obs-dates p {
+      line-height: 16px; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    /* Arrows column — 12×12 icons, gap 4px, py 2px (aligns 12px icons in 16px rows) */
+    .pc-obs-arrows {
+      display: flex; flex-direction: column; align-items: flex-start;
+      gap: 4px; padding: 2px 0; flex-shrink: 0;
+    }
+    .pc-obs-arr {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 12px; height: 12px; flex-shrink: 0;
+    }
+    /* Up arrow = Down arrow rotated -90deg */
+    .pc-obs-arr--up svg { transform: rotate(-90deg); }
+    /* Hidden arrow — takes space but invisible */
+    .pc-obs-arr--hidden { visibility: hidden; }
+    /* Dates column — shrink-0, right-aligned, secondary color */
+    .pc-obs-dates {
+      flex-shrink: 0; text-align: right; line-height: 0;
+      font-family: 'Inter', sans-serif; font-size: 12px; font-weight: 400;
+      color: #64676a; white-space: nowrap;
+    }
 
     /* Diagnoses */
-    .pc-db-diag-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-    .pc-db-diag-table thead tr { background: #f5f6f7; }
-    .pc-db-diag-table thead th { font-size: 12px; font-weight: 500; color: #282c2f; padding: 5px 6px; border-bottom: 1px solid #e0e0e1; }
-    .pc-db-diag-table thead th:last-child { text-align: right; }
-    .pc-db-diag-table tbody tr { border-bottom: 1px solid #f4f4f5; }
-    .pc-db-diag-table tbody td { padding: 4px 6px; color: #282c2f; vertical-align: middle; white-space: nowrap; overflow: hidden; max-width: 0; }
-    .pc-db-diag-table { table-layout: fixed; }
-    .pc-db-diag-table col.col-code { width: 38px; }
+    .pc-db-diag-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    .pc-db-diag-table col.col-code { width: 44px; }
     .pc-db-diag-table col.col-name { width: auto; }
-    .pc-db-diag-table col.col-date { width: 72px; }
+    .pc-db-diag-table col.col-date { width: 80px; }
+    /* Header rows — grey bg, 14px Medium, 36px height */
+    .pc-db-diag-table thead tr { background: #f6f6f7; }
+    .pc-db-diag-table thead th {
+      height: 36px; padding: 0 8px;
+      font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 500;
+      color: #282c2f; vertical-align: middle; white-space: nowrap;
+    }
+    .pc-db-diag-table thead th:last-child { text-align: right; white-space: nowrap; }
+    /* Data rows — white bg, 14px Regular, 36px height */
+    .pc-db-diag-table tbody tr { background: #fff; }
+    .pc-db-diag-table tbody td {
+      height: 36px; padding: 0 8px;
+      font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 400;
+      color: #282c2f; vertical-align: middle; overflow: hidden;
+    }
     .pc-db-diag-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .pc-db-diag-date { text-align: right; white-space: nowrap; color: #64676a; }
 
@@ -704,9 +831,15 @@ const PATIENT_MODULES = [
     .pc-db-orders-row { display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: #282c2f; padding: 4px 0; border-bottom: 1px solid #f4f4f5; }
     .pc-db-orders-count { font-weight: 600; }
 
-    /* Discharge summary */
-    .pc-db-discharge-item { font-size: 13px; color: #282c2f; padding: 6px 10px; border: 1px solid #e0e0e1; border-radius: 4px; margin-bottom: 6px; cursor: default; }
-    .pc-db-discharge-item:last-child { margin-bottom: 0; }
+    /* Discharge summary — DS_Accordion rows */
+    .pc-db-discharge-list { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+    .pc-db-discharge-item {
+      display: flex; align-items: center;
+      height: 48px; padding: 0 9px;
+      background: #f6f6f7; border: 1px solid #fff; border-radius: 6px;
+      font-family: 'Inter', sans-serif; font-size: 16px; font-weight: 400;
+      color: #282c2f; cursor: default;
+    }
 
     /* DS_Side-panel (Component 2): px-6, py-16, gap-12, rounded-8, white bg, soft shadow
        Width: 68px label + 6+6px padding = 80px */
@@ -779,6 +912,24 @@ export class PatientContext {
       name: `${this.patient.firstName} ${this.patient.lastName}`,
       pid: this.patient.personalNumber,
     };
+  }
+
+  get patientOrdersNew(): number {
+    return this.ordersService.dashOrders().filter(
+      o => o.pid === this.patient.personalNumber && o.status === 'new'
+    ).length;
+  }
+
+  get patientOrdersInProgress(): number {
+    return this.ordersService.dashOrders().filter(
+      o => o.pid === this.patient.personalNumber && o.status === 'in-progress'
+    ).length;
+  }
+
+  get patientOrdersCompleted(): number {
+    return this.ordersService.dashOrders().filter(
+      o => o.pid === this.patient.personalNumber && o.status === 'completed'
+    ).length;
   }
 
   openCreateOrder(): void {

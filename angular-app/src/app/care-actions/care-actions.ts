@@ -11,12 +11,12 @@
   - "Order type" merged as subtitle in "Order name" cell (no separate column).
   - "Deadline" column hidden (not shown in Figma 204:16955 view).
 */
-import { Component, Input, Output, EventEmitter, OnChanges, inject } from '@angular/core';
+import { Component, Input, Output, EventEmitter, OnChanges, inject, HostListener, ViewChild, TemplateRef } from '@angular/core';
 import { NgFor, NgIf, NgTemplateOutlet, LowerCasePipe } from '@angular/common';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { FormsModule } from '@angular/forms';
-import { NgbModal, NgbAccordionModule, NgbAlert } from '@ng-bootstrap/ng-bootstrap';
-import { SpineBadge, SpineStatusBadge } from '@spine/web-theme';
+import { NgbModal, NgbModalRef, NgbAccordionModule, NgbAlert } from '@ng-bootstrap/ng-bootstrap';
+import { SpineBadge, SpineStatusBadge, SpineToastService } from '@spine/web-theme';
 import type { SpineSemanticColors } from '@spine/web-theme';
 import { OrdersService } from '../orders.service';
 import type { ScheduleTask, SchedulePatient, TaskRow, TaskOccurrence, OrderRow, OrderDetail } from '../orders.service';
@@ -118,7 +118,7 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
               <path d="M8 6.5V9.5" stroke="white" stroke-width="1.5" stroke-linecap="round"/>
               <circle cx="8" cy="11.5" r="0.75" fill="white"/>
             </svg>
-            There are 3 patients with overdue tasks.
+            There are {{ overduePatientCount }} patient{{ overduePatientCount === 1 ? '' : 's' }} with overdue tasks.
             <button type="button" class="ca-overdue-link" (click)="goToOverdueTasks()">See overdue tasks</button>
             <button type="button" class="ca-overdue-close" aria-label="Close" (click)="showOverdueBanner = false">
               <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
@@ -135,27 +135,64 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
               <button type="button" class="ca-search-clear" aria-label="Clear search"
                       (click)="searchInput.value = ''">×</button>
             </div>
-            <button type="button" class="btn btn-secondary btn-icon btn-sm" aria-label="Show filters">
-              <span class="icon icon-filter icon-size-3"></span>
-            </button>
+            <!-- Filter button with dropdown panel -->
+            <div class="ca-filter-wrap" style="position:relative">
+              <button type="button" class="btn btn-icon btn-sm"
+                      [class.btn-secondary]="!anyFilterActive"
+                      [class.btn-primary]="anyFilterActive"
+                      aria-label="Show filters"
+                      (click)="showFilterPanel = !showFilterPanel; $event.stopPropagation()">
+                <span class="icon icon-filter icon-size-3"></span>
+              </button>
+              <div class="ca-filter-panel" *ngIf="showFilterPanel" (click)="$event.stopPropagation()">
+                <div class="ca-fp-item" (click)="toggleAssignedToMe()">
+                  <input type="checkbox" class="ca-fp-check" [checked]="filterAssignedToMe" (click)="$event.stopPropagation()">
+                  <span>Assigned to me</span>
+                </div>
+                <div class="ca-fp-item" (click)="toggleAssignedByMe()">
+                  <input type="checkbox" class="ca-fp-check" [checked]="filterAssignedByMe" (click)="$event.stopPropagation()">
+                  <span>Assigned by me</span>
+                </div>
+                <div class="ca-fp-item" (click)="toggleDueTodayFilter()">
+                  <input type="checkbox" class="ca-fp-check" [checked]="filterDueToday" (click)="$event.stopPropagation()">
+                  <span>Due today</span>
+                </div>
+                <ng-container *ngIf="activeTab === 'orders'">
+                  <div class="ca-fp-item ca-fp-item--expandable" (click)="showOrderTypeSub = !showOrderTypeSub; $event.stopPropagation()">
+                    <span>Order types</span>
+                    <svg width="12" height="12" viewBox="0 0 16 16" fill="none" [style.transform]="showOrderTypeSub ? 'rotate(0deg)' : 'rotate(-90deg)'" style="transition:transform 150ms;flex-shrink:0">
+                      <path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                  </div>
+                  <ng-container *ngIf="showOrderTypeSub">
+                    <div *ngFor="let ot of allOrderTypes" class="ca-fp-sub-item"
+                         (click)="toggleOrderType(ot); $event.stopPropagation()">
+                      <input type="checkbox" class="ca-fp-check" [checked]="filterOrderTypes.has(ot)" (click)="$event.stopPropagation()">
+                      <span>{{ ot }}</span>
+                    </div>
+                  </ng-container>
+                </ng-container>
+              </div>
+            </div>
             <ng-container *ngIf="activeTab === 'orders'">
-              <span spineBadge color="gray">My orders</span>
-              <span spineBadge color="green">Open orders <button class="chip-close" aria-label="Remove">×</button></span>
-              <span spineBadge color="gray">Referrals <button class="chip-close" aria-label="Remove">×</button></span>
+              <span *ngIf="filterAssignedToMe" spineBadge color="gray">Assigned to me <button class="chip-close" aria-label="Remove" (click)="filterAssignedToMe = false; $event.stopPropagation()">×</button></span>
+              <span *ngIf="filterAssignedByMe" spineBadge color="gray">Assigned by me <button class="chip-close" aria-label="Remove" (click)="filterAssignedByMe = false; $event.stopPropagation()">×</button></span>
+              <span *ngIf="filterDueToday" spineBadge color="gray">Due today <button class="chip-close" aria-label="Remove" (click)="filterDueToday = false; $event.stopPropagation()">×</button></span>
+              <span *ngFor="let ot of filterOrderTypesArray" spineBadge color="gray">{{ ot }} <button class="chip-close" aria-label="Remove" (click)="toggleOrderType(ot); $event.stopPropagation()">×</button></span>
             </ng-container>
             <ng-container *ngIf="activeTab === 'tasks'">
-              <span spineBadge color="green">My tasks <button class="chip-close" aria-label="Remove">×</button></span>
-              <span spineBadge color="gray">Open tasks</span>
-              <span spineBadge color="gray">Referral tasks</span>
+              <span *ngIf="filterAssignedToMe" spineBadge color="gray">Assigned to me <button class="chip-close" aria-label="Remove" (click)="filterAssignedToMe = false; $event.stopPropagation()">×</button></span>
+              <span *ngIf="filterAssignedByMe" spineBadge color="gray">Assigned by me <button class="chip-close" aria-label="Remove" (click)="filterAssignedByMe = false; $event.stopPropagation()">×</button></span>
+              <span *ngIf="filterDueToday" spineBadge color="gray">Due today <button class="chip-close" aria-label="Remove" (click)="filterDueToday = false; $event.stopPropagation()">×</button></span>
             </ng-container>
             <div class="flex-grow-1"></div>
-            <button type="button" class="btn btn-secondary btn-sm flex-shrink-0">Clear filters</button>
-            <button type="button" class="btn btn-primary btn-sm flex-shrink-0" (click)="openNewOrder()">+ New order</button>
+            <button type="button" class="btn btn-secondary btn-sm flex-shrink-0" (click)="clearFilters()">Clear filters</button>
+            <button type="button" class="btn btn-primary btn-sm flex-shrink-0" *ngIf="patientFilter" (click)="openNewOrder()">+ New order</button>
           </div>
 
           <!-- Toolbar row 2: count + print/settings icons -->
           <div *ngIf="activeTab !== 'schedule'" class="d-flex align-items-center px-3 pb-2 flex-shrink-0">
-            <span class="ca-order-count">{{ activeTab === 'tasks' ? '12 tasks' : '28 orders' }}</span>
+            <span class="ca-order-count">{{ activeTab === 'tasks' ? (displayTaskRows.length + ' tasks') : (displayOrders.length + ' orders') }}</span>
             <div class="flex-grow-1"></div>
             <button type="button" class="btn btn-secondary btn-icon btn-sm me-1" aria-label="Print">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M6 9V3h12v6" stroke="#282c2f" stroke-width="1.5" stroke-linejoin="round"/><rect x="2" y="9" width="20" height="10" rx="2" stroke="#282c2f" stroke-width="1.5"/><rect x="6" y="15" width="12" height="6" stroke="#282c2f" stroke-width="1.5"/><circle cx="18" cy="13" r="1" fill="#282c2f"/></svg>
@@ -171,11 +208,13 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
             <table class="table ca-striped-table mb-0" style="table-layout:auto">
               <thead>
                 <tr>
-                  <th *ngIf="visibleColumns['created']" scope="col" class="ca-th-sort" (click)="sortOrdersBy('created')">
-                    <span>Time</span>
+                  <th *ngIf="visibleColumns['created']" scope="col" class="ca-th-sort"
+                      [class.ca-th-filter-active]="filterDueToday"
+                      (click)="sortOrdersBy('deadline')">
+                    <span>Due time</span>
                     <span class="ca-sort-icons">
-                      <svg class="ca-sort-arrow" [class.ca-sort-active]="orderSortCol==='created' && orderSortDir==='asc'" width="8" height="5" viewBox="0 0 8 5"><path d="M4 0L8 5H0L4 0Z" fill="currentColor"/></svg>
-                      <svg class="ca-sort-arrow" [class.ca-sort-active]="orderSortCol==='created' && orderSortDir==='desc'" width="8" height="5" viewBox="0 0 8 5"><path d="M4 5L0 0H8L4 5Z" fill="currentColor"/></svg>
+                      <svg class="ca-sort-arrow" [class.ca-sort-active]="orderSortCol==='deadline' && orderSortDir==='asc'" width="8" height="5" viewBox="0 0 8 5"><path d="M4 0L8 5H0L4 0Z" fill="currentColor"/></svg>
+                      <svg class="ca-sort-arrow" [class.ca-sort-active]="orderSortCol==='deadline' && orderSortDir==='desc'" width="8" height="5" viewBox="0 0 8 5"><path d="M4 5L0 0H8L4 5Z" fill="currentColor"/></svg>
                     </span>
                   </th>
                   <th *ngIf="visibleColumns['patient']" scope="col" class="ca-th-sort" (click)="sortOrdersBy('patient')">
@@ -237,7 +276,7 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
                     [class.ca-row-selected]="selectedOrder?.id === order.id"
                     style="cursor:pointer"
                     (click)="openOrderDetail(order)">
-                  <td *ngIf="visibleColumns['created']">{{ order.created }}<span *ngIf="isOrderOverdue(order)" class="ca-overdue-dot-wrap"><span class="ca-overdue-dot"></span><span class="ca-overdue-tip">{{ orderOverdueLabel(order) }}</span></span></td>
+                  <td *ngIf="visibleColumns['created']">{{ order.deadline }}<span *ngIf="isOrderOverdue(order)" class="ca-overdue-dot-wrap"><span class="ca-overdue-dot"></span><span class="ca-overdue-tip">{{ orderOverdueLabel(order) }}</span></span></td>
                   <td *ngIf="visibleColumns['patient']" class="ca-td-patient">
                     <div class="ca-patient-name">{{ order.patient }}</div>
                     <div class="ca-patient-pid">{{ order.pid }}</div>
@@ -333,19 +372,23 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
                 {{ selectedOrderDetail.urgency }}
               </div>
 
-              <!-- Patient + Deadline + Clinical notes info card -->
+              <!-- Patient + Due time + Description + Default schedule info card -->
               <div class="ca-dp-info-card">
                 <div class="ca-dp-info-row">
                   <span class="ca-dp-info-label">Patient</span>
                   <span class="ca-dp-info-value">{{ selectedOrder.pid }} {{ selectedOrder.patient }}</span>
                 </div>
                 <div class="ca-dp-info-row">
-                  <span class="ca-dp-info-label">Deadline</span>
+                  <span class="ca-dp-info-label">Due time</span>
                   <span class="ca-dp-info-value">{{ selectedOrder.deadline }}</span>
                 </div>
-                <div class="ca-dp-info-row ca-dp-info-row--clinical" *ngIf="selectedOrderDetail.clinicalIntent">
-                  <span class="ca-dp-info-label">Clinical notes</span>
-                  <span class="ca-dp-info-value ca-dp-info-value--muted">{{ selectedOrderDetail.clinicalIntent }}</span>
+                <div class="ca-dp-info-row ca-dp-info-row--clinical" *ngIf="selectedOrderDetail.description">
+                  <span class="ca-dp-info-label">Description</span>
+                  <span class="ca-dp-info-value ca-dp-info-value--muted">{{ selectedOrderDetail.description }}</span>
+                </div>
+                <div class="ca-dp-info-row" *ngIf="selectedOrderDetail.defaultSchedule">
+                  <span class="ca-dp-info-label">Default schedule</span>
+                  <span class="ca-dp-info-value">{{ selectedOrderDetail.defaultSchedule }}</span>
                 </div>
               </div>
 
@@ -409,8 +452,8 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
                               <div class="ca-dp-detail-row">
                                 <span class="ca-dp-detail-label">Status:</span>
                                 <div class="ca-dp-detail-value">
-                                  <select class="ca-dp-select" [(ngModel)]="t.status"
-                                          (change)="onTaskStatusChange(ti)">
+                                  <select class="ca-dp-select" [value]="t.status"
+                                          (change)="onOrderTaskStatusChange($event, t, ti)">
                                     <option value="new">New</option>
                                     <option value="in-progress">In progress</option>
                                     <option value="completed">Completed</option>
@@ -552,6 +595,14 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
                             <span class="ca-dp-perf-label">Time spent</span>
                             <span class="ca-dp-perf-value">{{ t.timeSpent ? t.timeSpent + ' min' : '—' }}</span>
                           </div>
+                          <div class="ca-dp-perf-row" *ngIf="t.measurement">
+                            <span class="ca-dp-perf-label">Measurement</span>
+                            <span class="ca-dp-perf-value">{{ t.measurement }}</span>
+                          </div>
+                          <div class="ca-dp-perf-row" *ngIf="t.completionNote">
+                            <span class="ca-dp-perf-label">Completion note</span>
+                            <span class="ca-dp-perf-value">{{ t.completionNote }}</span>
+                          </div>
                           <div class="ca-dp-perf-row" *ngIf="t.comment">
                             <span class="ca-dp-perf-label">Comment</span>
                             <span class="ca-dp-perf-value">{{ t.comment }}</span>
@@ -567,8 +618,8 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
                 <div class="ca-dp-section ca-dp-details-section">
                   <div class="ca-dp-section-title">Details</div>
                   <div class="ca-dp-detail-row ca-dp-detail-row--info">
-                    <span class="ca-dp-detail-label">Task source</span>
-                    <span class="ca-dp-detail-value"><a class="ca-dp-source-link">Order {{ selectedOrder.id }}</a></span>
+                    <span class="ca-dp-detail-label">Order ID</span>
+                    <span class="ca-dp-detail-value"><a class="ca-dp-source-link">{{ selectedOrder.id }}</a></span>
                   </div>
                   <div class="ca-dp-detail-row ca-dp-detail-row--info">
                     <span class="ca-dp-detail-label">Responsible clinician:</span>
@@ -684,7 +735,7 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
                 Critical
               </div>
 
-              <!-- Patient + Source info card -->
+              <!-- Patient + Source + Description + Schedule + Billing info card -->
               <div class="ca-dp-info-card">
                 <div class="ca-dp-info-row">
                   <span class="ca-dp-info-label">Patient</span>
@@ -695,6 +746,18 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
                   <span class="ca-dp-info-value">
                     <a href="#" class="ca-dp-source-link" (click)="$event.preventDefault()">{{ selectedTaskRow.sourceLabel }}</a>
                   </span>
+                </div>
+                <div class="ca-dp-info-row ca-dp-info-row--clinical" *ngIf="selectedTaskRow.description">
+                  <span class="ca-dp-info-label">Description</span>
+                  <span class="ca-dp-info-value ca-dp-info-value--muted">{{ selectedTaskRow.description }}</span>
+                </div>
+                <div class="ca-dp-info-row" *ngIf="selectedTaskRow.execution">
+                  <span class="ca-dp-info-label">Schedule</span>
+                  <span class="ca-dp-info-value">{{ selectedTaskRow.execution }}</span>
+                </div>
+                <div class="ca-dp-info-row" *ngIf="selectedTaskRow.billingCode">
+                  <span class="ca-dp-info-label">Billing code</span>
+                  <span class="ca-dp-info-value">{{ selectedTaskRow.billingCode }}<ng-container *ngIf="selectedTaskRow.billingDuration"> &middot; {{ selectedTaskRow.billingDuration }} min</ng-container></span>
                 </div>
               </div>
 
@@ -737,9 +800,9 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
                               <div class="ca-dp-detail-row">
                                 <span class="ca-dp-detail-label">Status:</span>
                                 <div class="ca-dp-detail-value">
-                                  <select class="ca-dp-select" [(ngModel)]="occ.status"
-                                          (change)="onOccStatusChange(oi)">
-                                    <option value="planned">Planned</option>
+                                  <select class="ca-dp-select" [value]="occ.status"
+                                          (change)="onOccStatusSelectChange($event, occ, oi)">
+                                    <option value="new">New</option>
                                     <option value="completed">Completed</option>
                                     <option value="not-performed">Not performed</option>
                                     <option value="deferred">Deferred</option>
@@ -771,6 +834,22 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
                                 </div>
                               </ng-container>
 
+                              <!-- Completed occurrence: show saved measurement + note (read-only) -->
+                              <ng-container *ngIf="occ.status === 'completed'">
+                                <div class="ca-dp-detail-row" *ngIf="occ.performedAt">
+                                  <span class="ca-dp-detail-label">Time performed:</span>
+                                  <span class="ca-dp-detail-value ca-dp-detail-text">{{ occ.performedAt }}</span>
+                                </div>
+                                <div class="ca-dp-detail-row" *ngIf="occ.measurement">
+                                  <span class="ca-dp-detail-label">Measurement:</span>
+                                  <span class="ca-dp-detail-value ca-dp-detail-text">{{ occ.measurement }}</span>
+                                </div>
+                                <div class="ca-dp-detail-row" *ngIf="occ.completionNote">
+                                  <span class="ca-dp-detail-label">Completion note:</span>
+                                  <span class="ca-dp-detail-value ca-dp-detail-text">{{ occ.completionNote }}</span>
+                                </div>
+                              </ng-container>
+
                               <!-- Responsible clinician -->
                               <div class="ca-dp-detail-row">
                                 <span class="ca-dp-detail-label">Responsible clinician</span>
@@ -778,19 +857,6 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
                                   <input type="text" class="ca-dp-text-input"
                                          [value]="occ.executor || selectedTaskRow.nurse || ''"
                                          placeholder="—" readonly />
-                                </div>
-                              </div>
-
-                              <!-- Billing -->
-                              <div class="ca-dp-detail-row">
-                                <span class="ca-dp-detail-label">Billing</span>
-                                <div class="ca-dp-detail-value">
-                                  <select class="ca-dp-select">
-                                    <option value="">Not coded</option>
-                                    <option *ngIf="selectedTaskRow.billingCode" [value]="selectedTaskRow.billingCode" selected>
-                                      {{ selectedTaskRow.billingCode }}<ng-container *ngIf="selectedTaskRow.billingDuration"> · {{ selectedTaskRow.billingDuration }} min</ng-container>
-                                    </option>
-                                  </select>
                                 </div>
                               </div>
 
@@ -848,6 +914,18 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
                       <div class="accordion-collapse collapse" [class.show]="taskExpandedPerfOccIdx === pi">
                         <div class="accordion-body">
                           <div class="ca-dp-perf-body">
+                            <div class="ca-dp-perf-row" *ngIf="occ.performedAt">
+                              <span class="ca-dp-perf-label">Time performed</span>
+                              <span class="ca-dp-perf-value">{{ occ.performedAt }}</span>
+                            </div>
+                            <div class="ca-dp-perf-row" *ngIf="occ.measurement">
+                              <span class="ca-dp-perf-label">Measurement</span>
+                              <span class="ca-dp-perf-value">{{ occ.measurement }}</span>
+                            </div>
+                            <div class="ca-dp-perf-row" *ngIf="occ.completionNote">
+                              <span class="ca-dp-perf-label">Completion note</span>
+                              <span class="ca-dp-perf-value">{{ occ.completionNote }}</span>
+                            </div>
                             <div class="ca-dp-perf-row">
                               <span class="ca-dp-perf-label">Performed by</span>
                               <span class="ca-dp-perf-value">{{ occ.executor || selectedTaskRow.nurse }}</span>
@@ -882,7 +960,7 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
                 <div class="ca-dp-section ca-dp-details-section">
                   <div class="ca-dp-section-title">Details</div>
                   <div class="ca-dp-detail-row ca-dp-detail-row--info">
-                    <span class="ca-dp-detail-label">Task source</span>
+                    <span class="ca-dp-detail-label">Task ID</span>
                     <span class="ca-dp-detail-value"><a href="#" class="ca-dp-source-link" (click)="$event.preventDefault()">{{ selectedTaskRow.sourceLabel }}</a></span>
                   </div>
                   <div class="ca-dp-detail-row ca-dp-detail-row--info">
@@ -973,8 +1051,14 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
                   <div class="ca-sched-v2-task-row ca-sched-if-needed-task-row"
                        *ngFor="let t of getPatientIfNeededTasks(patient.pid)">
                     <div class="ca-sched-v2-lc ca-sched-v2-task-name-cell ca-sched-v2-task-name-cell--clickable" (click)="openTaskDetailByName(patient.pid, t.task)"><span class="ca-sched-task-name-text">{{ t.task }}</span></div>
-                    <div class="ca-sched-v2-notes-text">
+                    <div class="ca-sched-v2-notes-text ca-sched-if-needed-band">
                       <span class="ca-sched-if-needed-chip ca-sched-if-needed-chip--clickable" (click)="openIfNeededRecord(t)">if needed</span>
+                      <span *ngFor="let p of t.performances"
+                            class="ca-sched-v2-occ-btn ca-sched-if-needed-perf-icon"
+                            [style.left.px]="ifNeededIconLeft(p.hour, p.minute)"
+                            [title]="t.task + ' \u2014 ' + formatTime(p.hour, p.minute) + ' \u2014 Completed'">
+                        <span class="ca-sched-v2-occ-icon" [innerHTML]="statusIcon('completed')"></span>
+                      </span>
                     </div>
                     <div class="ca-sched-v2-more-cell"></div>
                   </div>
@@ -1002,12 +1086,27 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
                   </span>
                 </div>
                 <hr class="my-2"/>
+                <!-- Measurement inputs for applicable tasks (one field per parameter) -->
+                <ng-container *ngIf="taskMeasurementConfig(activeSchedTask!.task) as mc">
+                  <div *ngFor="let f of mc.fields" class="ca-exec-field-row">
+                    <label class="ca-exec-field-label">{{ f.label }}<ng-container *ngIf="f.unit"> ({{ f.unit }})</ng-container></label>
+                    <input type="text" class="form-control form-control-sm mt-1"
+                           [placeholder]="f.placeholder"
+                           [(ngModel)]="schedCompletionMeasurement" />
+                  </div>
+                </ng-container>
+                <!-- Completion note -->
+                <div class="ca-exec-field-row">
+                  <label class="ca-exec-field-label">Note</label>
+                  <input type="text" class="form-control form-control-sm mt-1"
+                         placeholder="Add note (optional)"
+                         [(ngModel)]="schedCompletionNote" />
+                </div>
                 <div class="ca-exec-actions">
                   <button type="button" class="btn btn-primary btn-sm" (click)="markSchedTask('completed')">&#10003; Mark as performed</button>
                   <button type="button" class="btn btn-secondary btn-sm" (click)="markSchedTask('not-performed')">&#10007; Not performed</button>
                   <button type="button" class="btn btn-secondary btn-sm" (click)="closeExecPanel()">Cancel</button>
                 </div>
-                <input type="text" class="form-control form-control-sm mt-2" placeholder="Add comment (optional)" />
               </div>
             </div>
 
@@ -1062,22 +1161,184 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
       </div>
     </div>
 
-    <!-- If-needed performance recording modal -->
-    <div class="ca-status-dd-backdrop" *ngIf="ifNeededModal" (click)="closeIfNeededModal()"></div>
-    <div class="ca-reason-modal" *ngIf="ifNeededModal">
-      <div class="ca-reason-modal-title">Record: {{ ifNeededModal.task.task }}</div>
-      <div class="ca-ifneeded-time-row">
-        <label class="ca-ifneeded-time-label">Time performed</label>
-        <input type="time" class="ca-ifneeded-time-input" [(ngModel)]="ifNeededModal.time" />
+    <!-- ── Completion modal — order detail task (NgbModal template ref) ── -->
+    <ng-template #orderCompletionTpl>
+      <div class="modal-header">
+        <h5 class="modal-title">Complete: {{ orderCompletionModal?.task?.name }}</h5>
+        <button type="button" class="btn btn-icon ms-auto" aria-label="Close" (click)="cancelOrderCompletionModal()">
+          <span class="icon icon-cancel-large icon-size-2"></span>
+        </button>
       </div>
-      <textarea class="ca-reason-textarea" rows="2"
-                [(ngModel)]="ifNeededModal.note"
-                placeholder="Notes (optional)"></textarea>
-      <div class="ca-reason-modal-actions">
-        <button type="button" class="ca-reason-save-btn" (click)="saveIfNeededRecord()">Save</button>
-        <button type="button" class="ca-reason-cancel-btn" (click)="closeIfNeededModal()">Cancel</button>
+      <div class="modal-body">
+        <!-- Time picker -->
+        <div class="row g-2 align-items-center mb-3">
+          <div class="col-auto">
+            <label class="col-form-label fw-semibold">Time performed</label>
+          </div>
+          <div class="col-auto">
+            <input type="time" class="form-control form-control-sm"
+                   [(ngModel)]="orderCompletionModal!.performedAt" />
+          </div>
+        </div>
+        <!-- Measurement fields (one per sub-value, 2-up grid for multi-field tasks) -->
+        <ng-container *ngIf="orderCompletionModal?.mc">
+          <div class="row g-2 mb-3">
+            <div *ngFor="let f of orderCompletionModal!.mc!.fields"
+                 [class]="orderCompletionModal!.mc!.fields.length > 1 ? 'col-6' : 'col-12'">
+              <label class="form-label mb-1 fw-semibold">
+                {{ f.label }}<span *ngIf="f.unit" class="text-muted fw-normal">&thinsp;{{ f.unit }}</span>
+              </label>
+              <input type="text" class="form-control form-control-sm"
+                     [placeholder]="f.placeholder"
+                     [(ngModel)]="orderCompletionModal!.fieldValues[f.key]" />
+            </div>
+          </div>
+        </ng-container>
+        <!-- Note -->
+        <label class="form-label">Note <span class="text-muted fw-normal">(optional)</span></label>
+        <textarea class="form-control" rows="2"
+                  [(ngModel)]="orderCompletionModal!.note"
+                  placeholder="Add a note..."></textarea>
       </div>
-    </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" (click)="cancelOrderCompletionModal()">Cancel</button>
+        <button type="button" class="btn btn-success" (click)="confirmOrderTaskCompletion()">Confirm completion</button>
+      </div>
+    </ng-template>
+
+    <!-- ── Completion modal — task panel occurrence (NgbModal template ref) ── -->
+    <ng-template #occCompletionTpl>      <div class="modal-header">
+        <h5 class="modal-title">Complete: {{ occCompletionModal?.occ?.scheduledAt }}</h5>
+        <button type="button" class="btn btn-icon ms-auto" aria-label="Close" (click)="cancelOccCompletionModal()">
+          <span class="icon icon-cancel-large icon-size-2"></span>
+        </button>
+      </div>
+      <div class="modal-body">
+        <!-- Time picker -->
+        <div class="row g-2 align-items-center mb-3">
+          <div class="col-auto">
+            <label class="col-form-label fw-semibold">Time performed</label>
+          </div>
+          <div class="col-auto">
+            <input type="time" class="form-control form-control-sm"
+                   [(ngModel)]="occCompletionModal!.performedAt" />
+          </div>
+        </div>
+        <!-- Measurement fields -->
+        <ng-container *ngIf="occCompletionModal?.mc">
+          <div class="row g-2 mb-3">
+            <div *ngFor="let f of occCompletionModal!.mc!.fields"
+                 [class]="occCompletionModal!.mc!.fields.length > 1 ? 'col-6' : 'col-12'">
+              <label class="form-label mb-1 fw-semibold">
+                {{ f.label }}<span *ngIf="f.unit" class="text-muted fw-normal">&thinsp;{{ f.unit }}</span>
+              </label>
+              <input type="text" class="form-control form-control-sm"
+                     [placeholder]="f.placeholder"
+                     [(ngModel)]="occCompletionModal!.fieldValues[f.key]" />
+            </div>
+          </div>
+        </ng-container>
+        <!-- Note -->
+        <label class="form-label">Note <span class="text-muted fw-normal">(optional)</span></label>
+        <textarea class="form-control" rows="2"
+                  [(ngModel)]="occCompletionModal!.note"
+                  placeholder="Add a note..."></textarea>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" (click)="cancelOccCompletionModal()">Cancel</button>
+        <button type="button" class="btn btn-success" (click)="confirmOccCompletion()">Confirm completion</button>
+      </div>
+    </ng-template>
+
+    <!-- ── Completion modal — Tasks tab row (NgbModal template ref) ── -->
+    <ng-template #taskRowCompletionTpl>
+      <div class="modal-header">
+        <h5 class="modal-title">Complete: {{ taskRowCompletionModal?.row?.task }}</h5>
+        <button type="button" class="btn btn-icon ms-auto" aria-label="Close" (click)="cancelTaskRowCompletionModal()">
+          <span class="icon icon-cancel-large icon-size-2"></span>
+        </button>
+      </div>
+      <div class="modal-body">
+        <!-- Time picker -->
+        <div class="row g-2 align-items-center mb-3">
+          <div class="col-auto">
+            <label class="col-form-label fw-semibold">Time performed</label>
+          </div>
+          <div class="col-auto">
+            <input type="time" class="form-control form-control-sm"
+                   [(ngModel)]="taskRowCompletionModal!.performedAt" />
+          </div>
+        </div>
+        <!-- Measurement fields -->
+        <ng-container *ngIf="taskRowCompletionModal?.mc">
+          <div class="row g-2 mb-3">
+            <div *ngFor="let f of taskRowCompletionModal!.mc!.fields"
+                 [class]="taskRowCompletionModal!.mc!.fields.length > 1 ? 'col-6' : 'col-12'">
+              <label class="form-label mb-1 fw-semibold">
+                {{ f.label }}<span *ngIf="f.unit" class="text-muted fw-normal">&thinsp;{{ f.unit }}</span>
+              </label>
+              <input type="text" class="form-control form-control-sm"
+                     [placeholder]="f.placeholder"
+                     [(ngModel)]="taskRowCompletionModal!.fieldValues[f.key]" />
+            </div>
+          </div>
+        </ng-container>
+        <!-- Note -->
+        <label class="form-label">Note <span class="text-muted fw-normal">(optional)</span></label>
+        <textarea class="form-control" rows="2"
+                  [(ngModel)]="taskRowCompletionModal!.note"
+                  placeholder="Add a note..."></textarea>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" (click)="cancelTaskRowCompletionModal()">Cancel</button>
+        <button type="button" class="btn btn-success" (click)="confirmTaskRowCompletion()">Confirm completion</button>
+      </div>
+    </ng-template>
+
+    <!-- ── Completion modal — Schedule view task (NgbModal template ref) ── -->
+    <ng-template #schedCompletionTpl>
+      <div class="modal-header">
+        <h5 class="modal-title">Complete: {{ schedCompletionModal?.task?.task }}</h5>
+        <button type="button" class="btn btn-icon ms-auto" aria-label="Close" (click)="cancelSchedCompletionModal()">
+          <span class="icon icon-cancel-large icon-size-2"></span>
+        </button>
+      </div>
+      <div class="modal-body">
+        <!-- Time picker -->
+        <div class="row g-2 align-items-center mb-3">
+          <div class="col-auto">
+            <label class="col-form-label fw-semibold">Time performed</label>
+          </div>
+          <div class="col-auto">
+            <input type="time" class="form-control form-control-sm"
+                   [(ngModel)]="schedCompletionModal!.performedAt" />
+          </div>
+        </div>
+        <!-- Measurement fields -->
+        <ng-container *ngIf="schedCompletionModal?.mc">
+          <div class="row g-2 mb-3">
+            <div *ngFor="let f of schedCompletionModal!.mc!.fields"
+                 [class]="schedCompletionModal!.mc!.fields.length > 1 ? 'col-6' : 'col-12'">
+              <label class="form-label mb-1 fw-semibold">
+                {{ f.label }}<span *ngIf="f.unit" class="text-muted fw-normal">&thinsp;{{ f.unit }}</span>
+              </label>
+              <input type="text" class="form-control form-control-sm"
+                     [placeholder]="f.placeholder"
+                     [(ngModel)]="schedCompletionModal!.fieldValues[f.key]" />
+            </div>
+          </div>
+        </ng-container>
+        <!-- Note -->
+        <label class="form-label">Note <span class="text-muted fw-normal">(optional)</span></label>
+        <textarea class="form-control" rows="2"
+                  [(ngModel)]="schedCompletionModal!.note"
+                  placeholder="Add a note..."></textarea>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" (click)="cancelSchedCompletionModal()">Cancel</button>
+        <button type="button" class="btn btn-success" (click)="confirmSchedCompletion()">Confirm completion</button>
+      </div>
+    </ng-template>
 
     </ng-template>
   `,
@@ -1158,6 +1419,8 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
       border-top-color: #282c2f;
     }
     .ca-overdue-dot-wrap:hover .ca-overdue-tip { display: block; }
+    /* Due time column — active-filter header tint */
+    .ca-th-filter-active { background: #e8f0fe !important; color: #0052a3; }
     /* ─────────────────────────────────────────────────────────────────── */
     .ca-tab {
       display: flex; flex-direction: column; align-items: flex-start;
@@ -1176,6 +1439,28 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
     .ca-tab-line-inactive { background: #ddddde; }
 
     /* ---- Search — Spine form-control, h-32px ---- */
+    /* ---- Filter dropdown panel ---- */
+    .ca-filter-wrap { position: relative; flex-shrink: 0; }
+    .ca-filter-panel {
+      position: absolute; top: calc(100% + 4px); left: 0; z-index: 300;
+      background: #fff; border: 1px solid #cbcccd; border-radius: 8px;
+      box-shadow: 0 4px 16px rgba(48,52,55,0.14); padding: 4px 0; min-width: 200px;
+    }
+    .ca-fp-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 9px 14px; font-size: 14px; color: #282c2f;
+      cursor: pointer; user-select: none;
+    }
+    .ca-fp-item:hover { background: #f6f6f7; }
+    .ca-fp-item--expandable { justify-content: space-between; }
+    .ca-fp-sub-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 7px 14px 7px 30px; font-size: 14px; color: #282c2f;
+      cursor: pointer; user-select: none;
+    }
+    .ca-fp-sub-item:hover { background: #f6f6f7; }
+    .ca-fp-check { accent-color: #0066cc; flex-shrink: 0; cursor: pointer; }
+
     .ca-search-wrap { position: relative; max-width: 280px; min-width: 120px; flex-shrink: 0; }
     .ca-search { width: 100%; height: 32px !important; font-size: 16px !important; border-radius: 8px !important; padding-right: 28px !important; }
     .ca-search-clear {
@@ -1983,7 +2268,6 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
       transform: scale(1.3); box-shadow: 0 2px 8px rgba(0,0,0,0.22);
     }
     .ca-dot-icon { font-size: 10px; color: #fff; line-height: 1; font-style: normal; }
-    .ca-dot-planned       { background: #deeeff; border-color: #1861f2; }
     .ca-dot-completed     { background: #2e9e6a; border-color: #2e9e6a; }
     .ca-dot-not-performed { background: #fff;    border-color: #a0a4a8; }
     .ca-dot-overdue       { background: #bc2426; border-color: #bc2426; }
@@ -2015,6 +2299,12 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
       flex: 1; padding: 4px 8px; font-family: 'Inter', sans-serif; font-size: 12px;
       color: #282c2f; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
       align-self: center; display: flex; align-items: center; gap: 0;
+    }
+    .ca-sched-if-needed-band { position: relative; overflow: visible; }
+    .ca-sched-if-needed-perf-icon {
+      position: absolute; top: 50%; transform: translate(-50%, -50%);
+      display: flex; align-items: center; justify-content: center;
+      width: 22px; height: 22px; cursor: default; pointer-events: auto;
     }
     .ca-sched-v2-notes-qualifier {
       color: #64676a; font-style: italic;
@@ -2305,7 +2595,9 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
     .ca-exec-task-name { font-family: 'Inter', sans-serif; font-size: 18px; font-weight: 600; color: #282c2f; margin-bottom: 4px; }
     .ca-exec-meta { font-family: 'Inter', sans-serif; font-size: 14px; color: #64676a; margin-bottom: 10px; }
     .ca-exec-status-current { font-size: 13px; color: #64676a; font-family: 'Inter', sans-serif; margin-bottom: 4px; }
-    .ca-exec-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    .ca-exec-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; margin-bottom: 4px; }
+    .ca-exec-field-row { margin-bottom: 10px; }
+    .ca-exec-field-label { font-family: 'Inter', sans-serif; font-size: 12px; font-weight: 600; color: #282c2f; display: block; margin-bottom: 2px; }
     .ca-exec-close {
       position: absolute; top: 14px; right: 18px;
       background: none; border: none; font-size: 22px; color: #64676a; cursor: pointer; line-height: 1;
@@ -2327,11 +2619,66 @@ export class CareActions implements OnChanges {
 
   private ordersService = inject(OrdersService);
   private modalService  = inject(NgbModal);
+  private toastService  = inject(SpineToastService);
+
+  @ViewChild('orderCompletionTpl') private orderCompletionTpl!: TemplateRef<any>;
+  @ViewChild('occCompletionTpl')   private occCompletionTpl!: TemplateRef<any>;
+  @ViewChild('taskRowCompletionTpl') private taskRowCompletionTpl!: TemplateRef<any>;
+  @ViewChild('schedCompletionTpl') private schedCompletionTpl!: TemplateRef<any>;
+  private activeCompletionModalRef: NgbModalRef | null = null;
   private sanitizer     = inject(DomSanitizer);
+
+  showFilterPanel    = false;
+  showOrderTypeSub   = false;
+  filterAssignedToMe = false;
+  filterAssignedByMe = false;
+  filterDueToday     = false;
+  filterOrderTypes   = new Set<string>();
+  readonly allOrderTypes = ['Ward order', 'Referral order'];
+
+  get filterOrderTypesArray(): string[] { return [...this.filterOrderTypes]; }
+  get anyFilterActive(): boolean {
+    return this.filterAssignedToMe || this.filterAssignedByMe ||
+           this.filterDueToday || this.filterOrderTypes.size > 0;
+  }
+
+  clearFilters(): void {
+    this.filterAssignedToMe = false;
+    this.filterAssignedByMe = false;
+    this.filterDueToday     = false;
+    this.filterOrderTypes   = new Set<string>();
+    this.showFilterPanel    = false;
+  }
+
+  toggleAssignedToMe() {
+    this.filterAssignedToMe = !this.filterAssignedToMe;
+    this.showFilterPanel = false;
+  }
+  toggleAssignedByMe() {
+    this.filterAssignedByMe = !this.filterAssignedByMe;
+    this.showFilterPanel = false;
+  }
+  toggleDueTodayFilter() {
+    this.filterDueToday = !this.filterDueToday;
+    this.showFilterPanel = false;
+  }
+  toggleOrderType(ot: string) {
+    if (this.filterOrderTypes.has(ot)) this.filterOrderTypes.delete(ot);
+    else this.filterOrderTypes.add(ot);
+    this.filterOrderTypes = new Set(this.filterOrderTypes); // trigger CD
+  }
+
+  @HostListener('document:click')
+  onDocClick() { this.showFilterPanel = false; this.showOrderTypeSub = false; }
 
   activeTab = 'orders';
   overdueFirst = false;
   showOverdueBanner = true;  // dismissible overdue tasks banner
+
+  get overduePatientCount(): number {
+    const pids = new Set(this.taskRows.filter(t => this.isTaskOverdue(t)).map(t => t.pid));
+    return pids.size;
+  }
   showColumnConfig = false;
 
   // ---- Schedule state ----
@@ -2341,10 +2688,47 @@ export class CareActions implements OnChanges {
   hourWidth = 72;
   activeSchedTask: ScheduleTask | null = null;
   statusMenu: { type: 'task' | 'sched'; row: any; top: number; left: number } | null = null;
-  taskStatuses  = ['new', 'in-progress', 'cancelled', 'completed', 'deferred', 'not-performed'];
-  schedStatuses = ['new', 'in-progress', 'completed', 'cancelled', 'deferred', 'not-performed'];
+  taskStatuses  = ['new', 'in-progress', 'completed', 'not-performed', 'deferred', 'cancelled'];
+  schedStatuses = ['new', 'in-progress', 'completed', 'not-performed', 'deferred', 'cancelled'];
   reasonModal: { row: any; type: 'task' | 'sched'; status: string; reason: string; top: number; left: number } | null = null;
-  ifNeededModal: { task: ScheduleTask; time: string; note: string } | null = null;
+
+
+  // ── Completion recording state ────────────────────────────────────────────
+  // Shared field type for measurement config
+  // mc.fields: one entry per sub-value (e.g. BP, HR, SpO₂, Temp, RR for vital signs)
+  orderCompletionModal: {
+    task: import('../orders.service').OrderDetailTask;
+    ti: number;
+    performedAt: string;
+    fieldValues: Record<string, string>;
+    note: string;
+    mc: { fields: { key: string; label: string; placeholder: string; unit?: string }[] } | null;
+  } | null = null;
+  occCompletionModal: {
+    occ: import('../orders.service').TaskOccurrence;
+    oi: number;
+    performedAt: string;
+    fieldValues: Record<string, string>;
+    note: string;
+    mc: { fields: { key: string; label: string; placeholder: string; unit?: string }[] } | null;
+  } | null = null;
+  taskRowCompletionModal: {
+    row: import('../orders.service').TaskRow;
+    performedAt: string;
+    fieldValues: Record<string, string>;
+    note: string;
+    mc: { fields: { key: string; label: string; placeholder: string; unit?: string }[] } | null;
+  } | null = null;
+  schedCompletionModal: {
+    task: import('../orders.service').ScheduleTask;
+    performedAt: string;
+    fieldValues: Record<string, string>;
+    note: string;
+    mc: { fields: { key: string; label: string; placeholder: string; unit?: string }[] } | null;
+  } | null = null;
+  // Schedule exec panel inline fields
+  schedCompletionNote        = '';
+  schedCompletionMeasurement = '';
   /** Units shown (empty = all). */
   selectedUnitIds: Set<string> = new Set();
   /** Patient filter PIDs (empty set = all). */
@@ -2455,11 +2839,21 @@ export class CareActions implements OnChanges {
   get schedTasks():    ScheduleTask[]   { return this.ordersService.caSchedTasks(); }
 
   get displayOrders(): OrderRow[] {
-    const base = !this.patientFilter
+    let base = !this.patientFilter
       ? [...this.orders]
       : this.orders
-          .filter(o => o.patient === 'Margaret Collins')
-          .map(o => ({ ...o, patient: this.patientFilter!.name, pid: this.patientFilter!.pid }));
+          .filter(o => o.patient === 'Margaret Collins' || o.pid === this.patientFilter!.pid)
+          .map(o => o.patient === 'Margaret Collins'
+            ? { ...o, patient: this.patientFilter!.name, pid: this.patientFilter!.pid }
+            : o);
+
+    // ASSUMPTION: 'Assigned to me' = assignedTo is Dr. Sabine Keller (mock: o5, o10, o16).
+    // ASSUMPTION: 'Assigned by me' = createdBy is Dr. Sabine Keller (mock: o3, o8, o15).
+    // ASSUMPTION: 'Due today' uses prototype context date 15.5.2026.
+    if (this.filterAssignedToMe)    base = base.filter(o => o.assignedTo?.includes('Keller'));
+    if (this.filterAssignedByMe)    base = base.filter(o => o.createdBy?.includes('Keller'));
+    if (this.filterDueToday)        base = base.filter(o => o.deadline?.trim().startsWith('15.5.2026'));
+    if (this.filterOrderTypes.size) base = base.filter(o => this.filterOrderTypes.has(o.orderType));
 
     const col = this.orderSortCol as keyof OrderRow;
     const dir = this.orderSortDir === 'asc' ? 1 : -1;
@@ -2472,11 +2866,21 @@ export class CareActions implements OnChanges {
   }
 
   get displayTaskRows(): TaskRow[] {
-    const base = !this.patientFilter
+    let base = !this.patientFilter
       ? [...this.taskRows]
       : this.taskRows
-          .filter(t => t.patient === 'Margaret Collins')
-          .map(t => ({ ...t, patient: this.patientFilter!.name, pid: this.patientFilter!.pid }));
+          .filter(t => t.patient === 'Margaret Collins' || t.pid === this.patientFilter!.pid)
+          .map(t => t.patient === 'Margaret Collins'
+            ? { ...t, patient: this.patientFilter!.name, pid: this.patientFilter!.pid }
+            : t);
+
+    // ASSUMPTION: 'Assigned to me' = nurse field includes 'Keller' (Dr. Sabine Keller, mock logged-in user).
+    // ASSUMPTION: 'Assigned by me' = assignedBy field includes 'Keller'.
+    // ASSUMPTION: 'Due today' matches tasks whose assigned date starts with '15.5.2026'.
+    if (this.filterAssignedToMe) base = base.filter(t => t.nurse?.includes('Keller'));
+    if (this.filterAssignedByMe) base = base.filter(t => t.assignedBy?.includes('Keller'));
+    if (this.filterDueToday)     base = base.filter(t => t.assigned?.trim().startsWith('15.5.2026'));
+
     const crit   = base.filter(t => t.severity === 'critical');
     const normal = base.filter(t => t.severity !== 'critical');
     const sorted = [...crit, ...normal];
@@ -2493,8 +2897,10 @@ export class CareActions implements OnChanges {
   get displaySchedTasks(): ScheduleTask[] {
     if (!this.patientFilter) return this.schedTasks;
     return this.schedTasks
-      .filter(t => t.patient === 'Margaret Collins')
-      .map(t => ({ ...t, patient: this.patientFilter!.name, pid: this.patientFilter!.pid }));
+      .filter(t => t.patient === 'Margaret Collins' || t.pid === this.patientFilter!.pid)
+      .map(t => t.patient === 'Margaret Collins'
+        ? { ...t, patient: this.patientFilter!.name, pid: this.patientFilter!.pid }
+        : t);
   }
 
   get displayVisibleSchedPatients(): SchedulePatient[] {
@@ -2619,6 +3025,28 @@ export class CareActions implements OnChanges {
       this.reasonModal = { row, type, status, reason: '', top, left };
       return;
     }
+    if (status === 'completed' && this.statusMenu.type === 'task') {
+      const row = this.statusMenu.row as import('../orders.service').TaskRow;
+      this.statusMenu = null;
+      const mc = this.taskMeasurementConfig(row.task);
+      const fieldValues: Record<string, string> = {};
+      if (mc) mc.fields.forEach(f => fieldValues[f.key] = '');
+      this.taskRowCompletionModal = { row, performedAt: this.nowTimeString(), fieldValues, note: '', mc };
+      this.activeCompletionModalRef = this.modalService.open(this.taskRowCompletionTpl, { centered: true });
+      this.activeCompletionModalRef.dismissed.subscribe(() => { this.taskRowCompletionModal = null; this.activeCompletionModalRef = null; });
+      return;
+    }
+    if (status === 'completed' && this.statusMenu.type === 'sched') {
+      const task = this.statusMenu.row as import('../orders.service').ScheduleTask;
+      this.statusMenu = null;
+      const mc = this.taskMeasurementConfig(task.task);
+      const fieldValues: Record<string, string> = {};
+      if (mc) mc.fields.forEach(f => fieldValues[f.key] = '');
+      this.schedCompletionModal = { task, performedAt: this.nowTimeString(), fieldValues, note: '', mc };
+      this.activeCompletionModalRef = this.modalService.open(this.schedCompletionTpl, { centered: true });
+      this.activeCompletionModalRef.dismissed.subscribe(() => { this.schedCompletionModal = null; this.activeCompletionModalRef = null; });
+      return;
+    }
     if (this.statusMenu.type === 'sched') {
       this.ordersService.updateSchedTaskStatus(this.statusMenu.row.id, status as ScheduleTask['status']);
     } else {
@@ -2649,17 +3077,20 @@ export class CareActions implements OnChanges {
   }
   cancelReason(): void { this.reasonModal = null; }
 
-  openIfNeededRecord(task: ScheduleTask): void {
-    const now = new Date();
-    const hh = now.getHours().toString().padStart(2,'0');
-    const mm = now.getMinutes().toString().padStart(2,'0');
-    this.ifNeededModal = { task, time: `${hh}:${mm}`, note: '' };
+  /** Returns the left-offset (px) for an if-needed performance icon on the schedule grid.
+   *  Each column is 60px wide; grid starts at hour 6. */
+  ifNeededIconLeft(hour: number, minute: number): number {
+    const colIdx = (hour - 6 + 24) % 24;
+    return colIdx * 60 + (minute / 60) * 60 + 30;
   }
-  closeIfNeededModal(): void { this.ifNeededModal = null; }
-  saveIfNeededRecord(): void {
-    if (!this.ifNeededModal) return;
-    this.ordersService.updateSchedTaskStatus(this.ifNeededModal.task.id, 'completed');
-    this.ifNeededModal = null;
+
+  openIfNeededRecord(task: ScheduleTask): void {
+    const mc = this.taskMeasurementConfig(task.task);
+    const fieldValues: Record<string, string> = {};
+    if (mc) mc.fields.forEach(f => fieldValues[f.key] = '');
+    this.schedCompletionModal = { task, performedAt: this.nowTimeString(), fieldValues, note: '', mc };
+    this.activeCompletionModalRef = this.modalService.open(this.schedCompletionTpl, { centered: true });
+    this.activeCompletionModalRef.dismissed.subscribe(() => { this.schedCompletionModal = null; this.activeCompletionModalRef = null; });
   }
 
   // ── Order detail panel ────────────────────────────────────────────────────
@@ -2690,6 +3121,7 @@ export class CareActions implements OnChanges {
     this.taskExpandedPerfOccIdx       = null;
     this.taskPerfOccCollapsed         = true;
     this.taskOccStatusCommentSavedMap = {};
+    this.occCompletionModal           = null;
   }
 
   closeTaskDetail(): void {
@@ -2701,14 +3133,25 @@ export class CareActions implements OnChanges {
     this.taskExpandedPerfOccIdx       = null;
     this.taskPerfOccCollapsed         = true;
     this.taskOccStatusCommentSavedMap = {};
+    this.occCompletionModal           = null;
   }
 
   upcomingOccurrences(task: TaskRow): TaskOccurrence[] {
-    return (task.occurrences ?? []).filter(o => o.status === 'planned');
+    return (task.occurrences ?? []).filter(o => o.status === 'new');
   }
 
   performedOccurrences(task: TaskRow): TaskOccurrence[] {
-    return (task.occurrences ?? []).filter(o => o.status !== 'planned');
+    const parseDDMMYYYY = (s: string): number => {
+      // Parses "DD.MM.YYYY HH:MM" → timestamp for sorting
+      const [datePart, timePart = '00:00'] = (s ?? '').split(' ');
+      const [d, m, y] = datePart.split('.').map(Number);
+      const [h, min]  = timePart.split(':').map(Number);
+      return new Date(y, m - 1, d, h, min).getTime();
+    };
+    return (task.occurrences ?? [])
+      .filter(o => o.status !== 'new')
+      .slice()
+      .sort((a, b) => parseDDMMYYYY(b.performedAt ?? b.scheduledAt) - parseDDMMYYYY(a.performedAt ?? a.scheduledAt));
   }
 
   onOccStatusChange(idx: number): void {
@@ -2725,7 +3168,7 @@ export class CareActions implements OnChanges {
   }
 
   occurrenceRecordedCount(task: TaskRow): number {
-    return (task.occurrences ?? []).filter(o => o.status !== 'planned').length;
+    return (task.occurrences ?? []).filter(o => o.status !== 'new').length;
   }
 
   /** Parse "DD.MM.YYYY HH:MM" into a Date object */
@@ -2757,10 +3200,228 @@ export class CareActions implements OnChanges {
 
   onTaskStatusChange(ti: number): void {
     delete this.statusCommentSavedMap[ti];
+    if (this.selectedOrder && this.selectedOrderDetail) {
+      this.ordersService.syncOrderStatus(this.selectedOrder.id, this.selectedOrderDetail);
+      const updated = this.ordersService.caOrders().find(o => o.id === this.selectedOrder!.id);
+      if (updated) this.selectedOrder = updated;
+    }
+  }
+
+  /** Intercepts order detail task status dropdown change; shows completion modal for 'completed'. */
+  onOrderTaskStatusChange(event: Event, task: import('../orders.service').OrderDetailTask, ti: number): void {
+    const sel = event.target as HTMLSelectElement;
+    const newStatus = sel.value as import('../orders.service').OrderDetailTask['status'];
+    if (newStatus === 'completed') {
+      sel.value = task.status; // revert the dropdown — actual change happens on confirm
+      const mc = this.taskMeasurementConfig(task.name);
+      const fieldValues: Record<string, string> = {};
+      if (mc) mc.fields.forEach(f => fieldValues[f.key] = '');
+      this.orderCompletionModal = { task, ti, performedAt: this.nowTimeString(), fieldValues, note: '', mc };
+      this.activeCompletionModalRef = this.modalService.open(this.orderCompletionTpl, { centered: true });
+      this.activeCompletionModalRef.dismissed.subscribe(() => { this.orderCompletionModal = null; this.activeCompletionModalRef = null; });
+      return;
+    }
+    task.status = newStatus;
+    this.onTaskStatusChange(ti);
+  }
+
+  confirmOrderTaskCompletion(): void {
+    if (!this.orderCompletionModal) return;
+    const { task, ti, performedAt, fieldValues, note, mc } = this.orderCompletionModal;
+    task.status = 'completed';
+    task.performedAt = this.buildPerformedAt(performedAt);
+    const meas = this.serializeMeasurement(mc, fieldValues);
+    if (meas) task.measurement    = meas;
+    if (note) task.completionNote = note;
+    this.activeCompletionModalRef?.close();
+    this.activeCompletionModalRef = null;
+    this.orderCompletionModal = null;
+    this.onTaskStatusChange(ti);
+  }
+
+  cancelOrderCompletionModal(): void {
+    this.activeCompletionModalRef?.dismiss();
+    this.activeCompletionModalRef = null;
+    this.orderCompletionModal = null;
   }
 
   saveStatusComment(ti: number): void {
     this.statusCommentSavedMap[ti] = true;
+  }
+
+  /** Intercepts task panel occurrence status dropdown change; shows completion modal for 'completed'. */
+  onOccStatusSelectChange(event: Event, occ: import('../orders.service').TaskOccurrence, oi: number): void {
+    const sel = event.target as HTMLSelectElement;
+    const newStatus = sel.value as import('../orders.service').TaskOccurrence['status'];
+    if (newStatus === 'completed') {
+      sel.value = occ.status; // revert
+      const mc = this.taskMeasurementConfig(this.selectedTaskRow?.task ?? '');
+      const fieldValues: Record<string, string> = {};
+      if (mc) mc.fields.forEach(f => fieldValues[f.key] = '');
+      this.occCompletionModal = { occ, oi, performedAt: this.nowTimeString(), fieldValues, note: '', mc };
+      this.activeCompletionModalRef = this.modalService.open(this.occCompletionTpl, { centered: true });
+      this.activeCompletionModalRef.dismissed.subscribe(() => { this.occCompletionModal = null; this.activeCompletionModalRef = null; });
+      return;
+    }
+    occ.status = newStatus;
+    this.onOccStatusChange(oi);
+  }
+
+  confirmOccCompletion(): void {
+    if (!this.occCompletionModal) return;
+    const { occ, oi, performedAt, fieldValues, note, mc } = this.occCompletionModal;
+    occ.status = 'completed';
+    occ.performedAt = this.buildPerformedAt(performedAt);
+    const meas = this.serializeMeasurement(mc, fieldValues);
+    if (meas) occ.measurement    = meas;
+    if (note) occ.completionNote = note;
+    this.activeCompletionModalRef?.close();
+    this.activeCompletionModalRef = null;
+    this.occCompletionModal = null;
+    this.onOccStatusChange(oi);
+  }
+
+  cancelOccCompletionModal(): void {
+    this.activeCompletionModalRef?.dismiss();
+    this.activeCompletionModalRef = null;
+    this.occCompletionModal = null;
+  }
+
+  confirmTaskRowCompletion(): void {
+    if (!this.taskRowCompletionModal) return;
+    const { row, performedAt, fieldValues, note, mc } = this.taskRowCompletionModal;
+    const builtAt = this.buildPerformedAt(performedAt);
+    const meas    = this.serializeMeasurement(mc, fieldValues);
+    const update  = { performedAt: builtAt, ...(meas ? { measurement: meas } : {}), ...(note ? { completionNote: note } : {}) };
+    const fresh   = this.ordersService.completeTaskRow(row.pid, row.task, update);
+    if (fresh && this.selectedTaskRow?.pid === row.pid && this.selectedTaskRow?.task === row.task) {
+      this.selectedTaskRow = fresh;
+      // Auto-expand performed occurrences section so user sees the result immediately
+      this.taskPerfOccCollapsed   = false;
+      this.taskExpandedPerfOccIdx = 0;
+    }
+    this.activeCompletionModalRef?.close();
+    this.activeCompletionModalRef = null;
+    this.taskRowCompletionModal   = null;
+  }
+
+  cancelTaskRowCompletionModal(): void {
+    this.activeCompletionModalRef?.dismiss();
+    this.activeCompletionModalRef = null;
+    this.taskRowCompletionModal = null;
+  }
+
+  confirmSchedCompletion(): void {
+    if (!this.schedCompletionModal) return;
+    const { task, performedAt, fieldValues, note, mc } = this.schedCompletionModal;
+    const builtAt = this.buildPerformedAt(performedAt);
+    const [perfH, perfM] = performedAt.split(':').map(Number);
+    const extra: Partial<import('../orders.service').ScheduleTask> = {
+      performedAt: builtAt,
+      performances: [...(task.performances ?? []), { hour: perfH, minute: perfM }],
+    };
+    const meas = this.serializeMeasurement(mc, fieldValues);
+    if (meas) extra.measurement    = meas;
+    if (note) extra.completionNote = note;
+    this.ordersService.updateSchedTaskStatus(task.id, 'completed', extra);
+    Object.assign(task, { status: 'completed', ...extra });
+
+    // Sync the corresponding TaskRow occurrence so the Tasks tab detail panel stays in sync
+    const occUpdate: Partial<import('../orders.service').TaskOccurrence> = {
+      status: 'completed',
+      performedAt: builtAt,
+      ...(meas ? { measurement: meas }       : {}),
+      ...(note ? { completionNote: note }     : {}),
+    };
+    const updatedRow = this.ordersService.syncTaskOccurrenceFromSched(
+      task.pid, task.task, task.hour, task.minute, !!task.ifNeeded, occUpdate
+    );
+    // Re-point selectedTaskRow to the fresh signal object to avoid stale reference
+    if (updatedRow && this.selectedTaskRow?.pid === task.pid && this.selectedTaskRow?.task === task.task) {
+      this.selectedTaskRow = updatedRow;
+      // Auto-expand performed occurrences section so user sees the result immediately
+      this.taskPerfOccCollapsed   = false;
+      this.taskExpandedPerfOccIdx = 0;
+    }
+    this.refreshSelectedTaskRow();
+
+    this.activeCompletionModalRef?.close();
+    this.activeCompletionModalRef = null;
+    this.schedCompletionModal = null;
+  }
+
+  cancelSchedCompletionModal(): void {
+    this.activeCompletionModalRef?.dismiss();
+    this.activeCompletionModalRef = null;
+    this.schedCompletionModal = null;
+  }
+
+  /** Re-reads selectedTaskRow from the signal to avoid stale references after any mutation. */
+  private refreshSelectedTaskRow(): void {
+    if (!this.selectedTaskRow) return;
+    const pid  = this.selectedTaskRow.pid;
+    const task = this.selectedTaskRow.task;
+    const fresh = this.taskRows.find(t => t.pid === pid && t.task === task);
+    if (fresh) this.selectedTaskRow = fresh;
+  }
+
+  /**
+   * Returns measurement config for a task name — structured as named sub-fields.
+   * Returns null for tasks that do not require any measurement entry.
+   */
+  taskMeasurementConfig(name: string): { fields: { key: string; label: string; placeholder: string; unit?: string }[] } | null {
+    const n = name.toLowerCase();
+    // Vital signs bundle — separate field per parameter
+    if (/vital sign|blood pressure|\bbp\b|spo[₂2]|temperature|\btemp\b|resp.*rate|heart rate|\bhr\b|oxygen sat/.test(n))
+      return { fields: [
+        { key: 'bp',   label: 'BP',   placeholder: '118/76', unit: 'mmHg' },
+        { key: 'hr',   label: 'HR',   placeholder: '72',     unit: 'bpm'  },
+        { key: 'spo2', label: 'SpO₂', placeholder: '98',     unit: '%'    },
+        { key: 'temp', label: 'Temp', placeholder: '36.6',   unit: '°C'   },
+        { key: 'rr',   label: 'RR',   placeholder: '16',     unit: '/min' },
+      ] };
+    if (/glucose|blood sugar/.test(n))
+      return { fields: [{ key: 'glucose', label: 'Blood glucose', placeholder: '6.2', unit: 'mmol/L' }] };
+    if (/administer.*iv|\biv\b.*nacl|\biv\b.*hartmann|\biv\b.*glucose|oral rehydration|\binfus|administer.*ml/.test(n))
+      return { fields: [{ key: 'volume', label: 'Volume administered', placeholder: '500', unit: 'ml' }] };
+    if (/\bspo[₂2]\b|\boxygen\b|nebuli|peak flow/.test(n))
+      return { fields: [{ key: 'spo2', label: 'SpO₂ / result', placeholder: '96', unit: '%' }] };
+    if (/electrolyt|creatinine|\burea\b|\bsample\b|\blab\b|haemoglobin|specimen/.test(n))
+      return { fields: [{ key: 'result', label: 'Specimen / result', placeholder: 'e.g. Sample sent · Na 138 mmol/L' }] };
+    if (/pain.*nrs|nrs.*pain|pain assess|\bvas score/.test(n))
+      return { fields: [{ key: 'nrs', label: 'Pain score (NRS)', placeholder: '0–10', unit: '/ 10' }] };
+    if (/wound|drain|dressing/.test(n))
+      return { fields: [{ key: 'findings', label: 'Findings', placeholder: 'e.g. Wound clean, 15 ml serous drainage' }] };
+    if (/\bweight\b|\bbmi\b/.test(n))
+      return { fields: [{ key: 'weight', label: 'Weight', placeholder: '72.5', unit: 'kg' }] };
+    return null;
+  }
+
+  /** Returns current time as HH:MM string for default time picker value. */
+  private nowTimeString(): string {
+    const now = new Date();
+    return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  }
+
+  /** Combines today's date with a HH:MM string into 'DD.MM.YYYY HH:MM'. */
+  private buildPerformedAt(time: string): string {
+    const now = new Date();
+    const d = String(now.getDate()).padStart(2, '0');
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const y = now.getFullYear();
+    return `${d}.${m}.${y} ${time}`;
+  }
+
+  /** Serialises fieldValues into a compact measurement string for storage. */
+  private serializeMeasurement(
+    mc: { fields: { key: string; label: string; unit?: string }[] } | null,
+    values: Record<string, string>
+  ): string {
+    if (!mc) return '';
+    return mc.fields
+      .filter(f => values[f.key]?.trim())
+      .map(f => `${f.label}: ${values[f.key].trim()}${f.unit ? '\u202f' + f.unit : ''}`)
+      .join(' · ');
   }
 
   openOrderDetail(order: OrderRow): void {
@@ -2769,6 +3430,7 @@ export class CareActions implements OnChanges {
     this.expandedTaskIdx           = null;
     this.savedCommentTaskIdx       = null;
     this.statusCommentSavedMap     = {};
+    this.orderCompletionModal      = null;
     this.performedTasksCollapsed   = false;
     this.expandedPerformedIdx      = null;
     this.actionsMenuOpen           = false;
@@ -2781,6 +3443,7 @@ export class CareActions implements OnChanges {
     this.expandedTaskIdx           = null;
     this.savedCommentTaskIdx       = null;
     this.statusCommentSavedMap     = {};
+    this.orderCompletionModal      = null;
     this.performedTasksCollapsed   = false;
     this.expandedPerformedIdx      = null;
     this.actionsMenuOpen           = false;
@@ -2808,9 +3471,19 @@ export class CareActions implements OnChanges {
       centered: true,
     });
     ref.componentInstance.editMode = false;
-    ref.componentInstance.patient = null;
+    ref.componentInstance.patient = this.patientFilter
+      ? { name: this.patientFilter.name, pid: this.patientFilter.pid }
+      : null;
     ref.closed.subscribe((result: CreatedOrder) => {
-      this.ordersService.addOrder(result, { name: 'Ursula Meier', pid: 'P-0001' });
+      const patient = this.patientFilter
+        ? { name: this.patientFilter.name, pid: this.patientFilter.pid }
+        : { name: 'Ursula Meier', pid: 'P-0001' };
+      this.ordersService.addOrder(result, patient);
+      this.activeTab = 'orders';
+      this.toastService.show({
+        type: 'success',
+        text: `Order "${result.name}" created successfully.`,
+      });
     });
   }
 
@@ -2867,11 +3540,13 @@ export class CareActions implements OnChanges {
   markSchedTask(newStatus: 'completed' | 'not-performed' | 'overdue'): void {
     if (!this.activeSchedTask) return;
     this.ordersService.updateSchedTaskStatus(this.activeSchedTask.id, newStatus);
+    this.schedCompletionNote        = '';
+    this.schedCompletionMeasurement = '';
     this.closeExecPanel();
   }
 
   schedStatusLabel(status: string): string {
-    return ({ planned:'Planned', completed:'Completed', 'not-performed':'Not performed', overdue:'Overdue',
+    return ({ completed:'Completed', 'not-performed':'Not performed', overdue:'Overdue',
               'new':'New', 'in-progress':'In progress', 'cancelled':'Cancelled', 'deferred':'Deferred' } as Record<string,string>)[status] ?? status;
   }
 
@@ -2887,7 +3562,7 @@ export class CareActions implements OnChanges {
     { key: 'orderName',  label: 'Order name' },
     { key: 'tasks',      label: 'Tasks status' },
     { key: 'status',     label: 'Order status' },
-    { key: 'deadline',   label: 'Deadline' },
+    { key: 'deadline',   label: 'Due time' },
     { key: 'unit',       label: 'Executing unit' },
     { key: 'assignedTo', label: 'Assigned to' },
     { key: 'createdBy',  label: 'Created by' },
@@ -2906,7 +3581,7 @@ export class CareActions implements OnChanges {
     createdBy:  true,
   };
 
-  orderSortCol = 'created';
+  orderSortCol = 'deadline';
   orderSortDir: 'asc' | 'desc' = 'asc';
 
   sortOrdersBy(col: string) {
@@ -2936,7 +3611,6 @@ export class CareActions implements OnChanges {
 
   schedStatusBadgeColor(status: string): SpineSemanticColors {
     const map: Record<string, SpineSemanticColors> = {
-      'planned': 'blue',
       'completed': 'green',
       'not-performed': 'red',
       'overdue': 'red',
@@ -2976,8 +3650,6 @@ export class CareActions implements OnChanges {
         `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="8" cy="8" r="6.5" stroke="#86888b" stroke-width="1.5" stroke-dasharray="3 2"/></svg>`,
       'overdue':
         `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="8" cy="8" r="8" fill="#f89a2e"/><path d="M8 4.5V8.5L10.5 11" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-      'planned':
-        `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="8" cy="8" r="6.5" stroke="#0097ff" stroke-width="1.5"/><circle cx="8" cy="8" r="2" fill="#0097ff"/></svg>`,
     };
     return this.sanitizer.bypassSecurityTrustHtml(icons[status] ?? icons['new']);
   }
@@ -3011,8 +3683,9 @@ export class CareActions implements OnChanges {
   }
 
   taskOverdueLabel(t: TaskRow): string {
+    const protoNow = new Date(2026, 4, 15, 9, 0).getTime();
     const dt = this.parseDateTime(t.assigned);
-    const diffMs = Date.now() - dt.getTime();
+    const diffMs = protoNow - dt.getTime();
     const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
     if (diffHours < 24) {
       return diffHours <= 1 ? 'Overdue (1 hour)' : `Overdue (${diffHours} hours)`;
@@ -3022,24 +3695,23 @@ export class CareActions implements OnChanges {
   }
 
   orderOverdueLabel(o: OrderRow): string {
+    const protoToday = new Date(2026, 4, 15).getTime();
     const d = this.parseDate(o.deadline);
-    const diffMs = Date.now() - d.getTime();
+    const diffMs = protoToday - d.getTime();
     const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-    return diffDays <= 1 ? 'Overdue (1 day)' : `Overdue (${diffDays} days)`;
+    return diffDays <= 0 ? 'Due today' : diffDays === 1 ? 'Overdue (1 day)' : `Overdue (${diffDays} days)`;
   }
 
   isTaskOverdue(t: TaskRow): boolean {
-    if (['completed', 'cancelled', 'not-performed'].includes(t.status)) return false;
     const d = this.parseDate(t.assigned);
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    return d < today;
+    const today = new Date(2026, 4, 15);
+    return d <= today;
   }
 
   isOrderOverdue(o: OrderRow): boolean {
-    if (['completed', 'cancelled'].includes(o.status)) return false;
     const d = this.parseDate(o.deadline);
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    return d < today;
+    const today = new Date(2026, 4, 15);
+    return d <= today;
   }
 
   isSchedOccOverdue(occ: ScheduleTask): boolean {

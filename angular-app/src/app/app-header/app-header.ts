@@ -4,7 +4,7 @@
 // background (transparent + ::before mix-blend-mode:multiply),
 // chip colors, chevron SVG path, or Figma asset URLs.
 // ============================================================
-import { Component, signal } from '@angular/core';
+import { Component, signal, Input, Output, EventEmitter } from '@angular/core';
 import { NgFor, NgIf } from '@angular/common';
 const LOGO    = 'https://www.figma.com/api/mcp/asset/f28f7b14-d5ee-4dcc-9b92-6390d205ee04'; // Lifecare text logo 96.25×20px
 const CLOSE   = 'https://www.figma.com/api/mcp/asset/d32f72e1-2d4c-4a3f-9c8a-f82e35557d80'; // chip close X 10.5×14.5px
@@ -155,19 +155,25 @@ export class AppHeader {
   logo      = LOGO;
   closeIcon = CLOSE;
 
-  chips = signal<PatientChip[]>([
-    { id: 'ursula', name: 'Ursula Meier', selected: true,  closeable: true  },
-  ]);
+  chips = signal<PatientChip[]>([]);
+
+  @Output() patientDismissed = new EventEmitter<void>();
+
+  @Input() set selectedPatient(p: { id: string; name: string } | null) {
+    if (!p) { this.chips.set([]); return; }
+    this.chips.update(existing => {
+      const already = existing.find(c => c.id === p.id);
+      if (already) return existing.map(c => ({ ...c, selected: c.id === p.id }));
+      return [{ id: p.id, name: p.name, selected: true, closeable: true }];
+    });
+  }
 
   selectChip(id: string) {
     this.chips.update(l => l.map(c => ({ ...c, selected: c.id === id })));
   }
   removeChip(id: string) {
-    this.chips.update(l => {
-      const next = l.filter(c => c.id !== id);
-      if (next.length && !next.some(c => c.selected)) next[0].selected = true;
-      return next;
-    });
+    this.chips.update(l => l.filter(c => c.id !== id));
+    this.patientDismissed.emit();
   }
   addPatient() {
     const name = prompt('Add patient (prototype stub):');
