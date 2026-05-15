@@ -1068,8 +1068,14 @@ export class CreateOrderModal implements OnInit {
     this.osSigningState.set('signing');
     setTimeout(() => {
       this.osSigningState.set('idle');
-      this.osSignedTime.set(new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }));
-      this.osStep.set('confirmed');
+      const time = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+      const count = this.osSelectedCount();
+      const name = this.patient?.name ?? 'patient';
+      this.toastService.show({
+        type: 'success',
+        text: `${count} order${count !== 1 ? 's' : ''} placed for ${name} at ${time}`,
+      });
+      this.activeModal.close('signed');
     }, 1500);
   }
 

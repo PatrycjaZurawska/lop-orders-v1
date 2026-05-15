@@ -1250,23 +1250,7 @@
 
     } <!-- /review -->
 
-    <!-- ── CONFIRMED ───────────────────────────────────────────────────────── -->
-    @if (osStep() === 'confirmed') {
-      <div class="d-flex flex-column align-items-center justify-content-center py-5 text-center">
-        <span class="icon icon-status-success icon-size-8 text-success mb-3"></span>
-        <h5 class="fw-semibold mb-2">Orders signed successfully</h5>
-        <p class="text-body-secondary mb-1">
-          {{ osSelectedCount() }} order{{ osSelectedCount() !== 1 ? 's' : '' }} placed
-          for {{ patient?.name }} at {{ osSignedTime() }}
-        </p>
-        <p class="text-body-secondary small mb-4">
-          Nursing and pharmacy tasks have been generated automatically.
-        </p>
-        <button type="button" class="btn btn-primary" (click)="activeModal.close()">
-          Close
-        </button>
-      </div>
-    } <!-- /confirmed -->
+    <!-- confirmed step removed — toast shown and modal closed directly from osSignOrders() -->
 
   } <!-- /orderMode === 'set' -->
 
