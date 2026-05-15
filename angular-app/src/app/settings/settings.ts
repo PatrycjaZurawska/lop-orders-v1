@@ -147,12 +147,6 @@ interface OsAdminSet {
           <div class="adm-mod-title-row">
             <h2 class="adm-mod-h2">Modules</h2>
             <div class="adm-mod-actions">
-              <button type="button" class="adm-icon-btn" aria-label="Pop out">
-                <img [src]="icoPopout" alt="" class="adm-ico24" />
-              </button>
-              <button type="button" class="adm-icon-btn" aria-label="More options">
-                <img [src]="icoOverflow" alt="" class="adm-ico24" />
-              </button>
               <button type="button" class="adm-icon-btn" aria-label="Close" (click)="back.emit()">
                 <!-- Inline close X SVG -->
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
