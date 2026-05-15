@@ -208,9 +208,11 @@ interface OsAdminSet {
                               <span class="adm-list-item-sub">Factory settings</span>
                             </div>
                           </div>
-                          <div class="adm-list-item adm-list-item--section-hdr">
+                          <div class="adm-list-item adm-list-item--section-hdr"
+                               [class.adm-list-item--selected]="selectedConfig() === 'Organization'"
+                               (click)="selectedConfig.set('Organization')">
                             <span class="adm-list-item-name">Organization</span>
-                            <button type="button" class="adm-icon-btn" aria-label="Organization settings">
+                            <button type="button" class="adm-icon-btn" aria-label="Organization settings" (click)="$event.stopPropagation()">
                               <img [src]="icoGear" alt="" class="adm-ico24" />
                             </button>
                           </div>
@@ -422,71 +424,6 @@ interface OsAdminSet {
                           </div>
                         </div>
 
-                        <!-- 5. Unit-specific inheritance -->
-                        <div ngbAccordionItem [collapsed]="false">
-                          <h2 ngbAccordionHeader>
-                            <button ngbAccordionToggle class="accordion-button">Unit-specific inheritance</button>
-                          </h2>
-                          <div ngbAccordionCollapse>
-                            <div ngbAccordionBody>
-                              <ng-template>
-                                <div class="adm-section-body">
-
-                                  <!-- Hierarchy breadcrumb -->
-                                  <div class="adm-hierarchy-row">
-                                    <span class="adm-hierarchy-node">Organization defaults</span>
-                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                                      <path d="M5 12h14M13 6l6 6-6 6" stroke="#86888b" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                                    </svg>
-                                    <span class="adm-hierarchy-node">Unit defaults</span>
-                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                                      <path d="M5 12h14M13 6l6 6-6 6" stroke="#86888b" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                                    </svg>
-                                    <span class="adm-hierarchy-node adm-hierarchy-node--active">User overrides</span>
-                                  </div>
-
-                                  <!-- Inherit toggle -->
-                                  <div class="adm-control-row">
-                                    <div class="adm-control-info">
-                                      <span class="adm-control-label">Inherit settings from parent organization</span>
-                                    </div>
-                                    <div class="form-check form-switch mb-0">
-                                      <input class="form-check-input adm-switch" type="checkbox" role="switch"
-                                             id="inheritFromOrg"
-                                             [ngModel]="inheritFromOrg()"
-                                             (ngModelChange)="inheritFromOrg.set($event)"
-                                             aria-label="Inherit settings from parent organization" />
-                                    </div>
-                                  </div>
-
-                                  <!-- Legend — Spine DecorativeBadge -->
-                                  <div class="adm-inherit-status-row">
-                                    <span spineDecorativeBadge color="warm-gray">Inherited</span>
-                                    <span spineDecorativeBadge color="vintage">Overridden</span>
-                                    <span spineDecorativeBadge color="sky">Locally configured</span>
-                                  </div>
-
-                                  <!-- Inherited values read-only table -->
-                                  <div *ngIf="inheritFromOrg()" class="adm-inherited-values">
-                                    <div class="adm-inherited-row">
-                                      <span class="adm-inherited-key">Overdue tracking</span>
-                                      <span class="adm-inherited-val">Enabled – after 48 hours</span>
-                                    </div>
-                                    <div class="adm-inherited-row">
-                                      <span class="adm-inherited-key">Order sets</span>
-                                      <span class="adm-inherited-val">Allowed</span>
-                                    </div>
-                                    <div class="adm-inherited-row">
-                                      <span class="adm-inherited-key">Double signing</span>
-                                      <span class="adm-inherited-val">Not required</span>
-                                    </div>
-                                  </div>
-
-                                </div>
-                              </ng-template>
-                            </div>
-                          </div>
-                        </div>
 
 
                       </div><!-- /ngbAccordion -->
@@ -3173,7 +3110,7 @@ private static mkInitCatConfig() {
 
   // State
   activeTabId  = 'Default settings';
-  selectedConfig = signal<string>('Unit1');
+  selectedConfig = signal<string>('Organization');
   searchQuery = '';
 
   readonly otherTabs = ['Order mapping', 'Billing codes', 'Templates', 'Order sets'];
@@ -3476,7 +3413,7 @@ private static mkInitCatConfig() {
   doubleSignEnabled = signal(false);
   doubleSignScope   = signal<'all' | 'selected'>('all');
 
-  inheritFromOrg = signal(true);
+
 
   // Order types — ASSUMPTION: list and enabled states are mocked in-memory.
   // ASSUMPTION: subtype counts are representative mocked values.
