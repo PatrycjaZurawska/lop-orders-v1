@@ -3462,7 +3462,7 @@ private static mkInitCatConfig() {
   // ASSUMPTION: "Add field" creates a blank field; no archetype browser is implemented.
   omSearch         = '';
   omRightSearch    = '';
-  omSelected       = signal<string | null>('lab');
+  omSelected       = signal<string | null>('general');
   omAttributeDetails = signal(false);
   omExpanded       = signal<Set<string>>(new Set<string>(['lab-blood']));
   omAdvancedOpen   = signal<Set<string>>(new Set<string>());
@@ -3492,6 +3492,85 @@ private static mkInitCatConfig() {
   ];
 
   omMappingData = signal<any[]>([
+    {
+      id: 'general', label: 'General', code: 'openEHR-EHR-INSTRUCTION.service_request.v1',
+      translations: { en: 'General', fi: 'Yleinen', sv: 'Allmänt', no: 'Generell' },
+      entries: [
+        {
+          id: 'gen-order', observationId: 'General order', enabled: true,
+          internalId: 'general_order',
+          description: 'Default order type for clinical orders not covered by a specialised type.',
+          archetypeName: 'openEHR-EHR-INSTRUCTION.service_request.v1',
+          archetypeType: 'INSTRUCTION',
+          archetypeNodeId: 'activities[at0001]/description[at0009]',
+          aqlPath: "SELECT i/activities[at0001]/description[at0009]/items[at0121]/value FROM EHR e CONTAINS INSTRUCTION i WHERE i/archetype_node_id='openEHR-EHR-INSTRUCTION.service_request.v1'",
+          fieldMappings: [
+            { id: 'gen-f1', displayLabel: 'Order name', internalName: 'order_name',
+              placeholder: 'Order name', helperText: 'Short identifying name for the order',
+              fieldType: 'text',
+              archetypeAttribute: '/activities[at0001]/description[at0009]/items[at0121]/value',
+              archetypeNodeName: 'Service name (DV_TEXT)',
+              defaultValueType: 'static', defaultValue: '' },
+            { id: 'gen-f2', displayLabel: 'Description', internalName: 'clinical_intent',
+              placeholder: 'Description', helperText: 'Clinical intent or reason for the order',
+              fieldType: 'textarea',
+              archetypeAttribute: '/activities[at0001]/description[at0009]/items[at0062]/value',
+              archetypeNodeName: 'Reason for request (DV_TEXT)',
+              defaultValueType: 'static', defaultValue: '' },
+            { id: 'gen-f3', displayLabel: 'Urgency', internalName: 'urgency',
+              placeholder: '', helperText: 'Clinical urgency level',
+              fieldType: 'dropdown',
+              archetypeAttribute: '/activities[at0001]/description[at0009]/items[at0urgency]/value',
+              archetypeNodeName: 'Urgency (DV_CODED_TEXT)',
+              defaultValueType: 'org', defaultValue: 'Normal' },
+            { id: 'gen-f4', displayLabel: 'Responsible (kind)', internalName: 'responsible_kind',
+              placeholder: '', helperText: 'Role, person, or unit responsible for execution',
+              fieldType: 'dropdown',
+              archetypeAttribute: '/activities[at0001]/description[at0009]/items[at0127]/value',
+              archetypeNodeName: 'Responsible party type (DV_CODED_TEXT)',
+              defaultValueType: 'org', defaultValue: 'Role' },
+            { id: 'gen-f5', displayLabel: 'Responsible value', internalName: 'responsible_value',
+              placeholder: 'e.g. Nurse, Dr. Smith, Ward 2A', helperText: 'Name of the role, person, or unit',
+              fieldType: 'lookup',
+              archetypeAttribute: '/activities[at0001]/description[at0009]/items[at0127]/value/defining_code',
+              archetypeNodeName: 'Responsible party (DV_TEXT)',
+              defaultValueType: 'inherited', defaultValue: '' },
+            { id: 'gen-f6', displayLabel: 'Default schedule (frequency)', internalName: 'default_frequency',
+              placeholder: '', helperText: 'Default recurrence for tasks on this order',
+              fieldType: 'frequency',
+              archetypeAttribute: '/activities[at0001]/timing/value',
+              archetypeNodeName: 'Timing (DV_PARSABLE)',
+              defaultValueType: 'unit', defaultValue: '' },
+            { id: 'gen-f7', displayLabel: 'Default schedule (time)', internalName: 'default_time',
+              placeholder: 'HH:MM', helperText: 'Default administration/execution time',
+              fieldType: 'time',
+              archetypeAttribute: '/activities[at0001]/timing/value/time',
+              archetypeNodeName: 'Time (String)',
+              defaultValueType: 'unit', defaultValue: '08:00' },
+          ],
+          executionSections: [
+            {
+              id: 'gen-exec1', name: 'Task execution',
+              archetype: 'openEHR-EHR-ACTION.service.v0', archetypeType: 'ACTION',
+              fields: [
+                { id: 'gen-ef1', displayLabel: 'Assignee', internalName: 'assignee',
+                  archetypePath: '/description[at0001]/items[at0011]/value',
+                  fieldType: 'lookup', required: true },
+                { id: 'gen-ef2', displayLabel: 'Schedule (frequency)', internalName: 'task_frequency',
+                  archetypePath: '/description[at0001]/items[at0049]/value',
+                  fieldType: 'frequency', required: true },
+                { id: 'gen-ef3', displayLabel: 'Schedule (time)', internalName: 'task_time',
+                  archetypePath: '/description[at0001]/items[at0049]/value/time',
+                  fieldType: 'time', required: false },
+                { id: 'gen-ef4', displayLabel: 'Billing code', internalName: 'billing_code',
+                  archetypePath: '/description[at0001]/items[at0billing]/value',
+                  fieldType: 'lookup', required: false },
+              ]
+            },
+          ]
+        },
+      ]
+    },
     {
       id: 'lab', label: 'Laboratory', code: 'openEHR-EHR-OBSERVATION.laboratory_test_result.v1',
       translations: { en: 'Laboratory', fi: 'Laboratorio', sv: 'Laboratorium', no: 'Laboratorium' },
@@ -3664,63 +3743,6 @@ private static mkInitCatConfig() {
           archetypeType: 'OBSERVATION',
           archetypeNodeId: 'data[at0001]/events[at0002]/data[at0003]',
           aqlPath: "SELECT o/data[at0001]/events[at0002]/data[at0003]/items[at0004]/value FROM EHR e CONTAINS OBSERVATION o WHERE o/archetype_node_id='openEHR-EHR-OBSERVATION.imaging_exam_result.v0'",
-          fieldMappings: []
-        },
-      ]
-    },
-    {
-      id: 'med', label: 'Medication', code: 'openEHR-EHR-INSTRUCTION.medication_order.v3',
-      translations: { en: 'Medication', fi: 'Lääkitys', sv: 'Läkemedel', no: 'Medisinering' },
-      entries: [
-        {
-          id: 'med-oral', observationId: 'Oral medication', enabled: true,
-          internalId: 'oral_medication',
-          description: 'Prescription for oral drug administration.',
-          archetypeName: 'openEHR-EHR-INSTRUCTION.medication_order.v3',
-          archetypeType: 'INSTRUCTION',
-          archetypeNodeId: 'activities[at0001]/description[at0002]',
-          aqlPath: "SELECT i/activities[at0001]/description[at0002]/items[at0070]/value FROM EHR e CONTAINS INSTRUCTION i WHERE i/archetype_node_id='openEHR-EHR-INSTRUCTION.medication_order.v3'",
-          fieldMappings: [
-            { id: 'med-oral-f1', displayLabel: 'Medication name', internalName: 'medication_name',
-              placeholder: 'Search medication…', helperText: 'Active ingredient or brand name',
-              fieldType: 'lookup',
-              archetypeAttribute: '/activities[at0001]/description[at0002]/items[at0070]/value',
-              archetypeNodeName: 'Medication item (DV_TEXT)',
-              defaultValueType: 'static', defaultValue: '' },
-            { id: 'med-oral-f2', displayLabel: 'Dose', internalName: 'dose_amount',
-              placeholder: 'e.g. 500', helperText: '',
-              fieldType: 'dosage',
-              archetypeAttribute: '/activities[at0001]/description[at0002]/items[at0055]/value',
-              archetypeNodeName: 'Dose amount (DV_QUANTITY)',
-              defaultValueType: 'static', defaultValue: '' },
-            { id: 'med-oral-f3', displayLabel: 'Dose unit', internalName: 'dose_unit',
-              placeholder: 'mg', helperText: '',
-              fieldType: 'unit-selector',
-              archetypeAttribute: '/activities[at0001]/description[at0002]/items[at0055]/value/units',
-              archetypeNodeName: 'Dose unit (String)',
-              defaultValueType: 'static', defaultValue: 'mg' },
-            { id: 'med-oral-f4', displayLabel: 'Route', internalName: 'route',
-              placeholder: '', helperText: '',
-              fieldType: 'dropdown',
-              archetypeAttribute: '/activities[at0001]/description[at0002]/items[at0057]/value',
-              archetypeNodeName: 'Route (DV_CODED_TEXT)',
-              defaultValueType: 'static', defaultValue: 'Oral' },
-            { id: 'med-oral-f5', displayLabel: 'Frequency', internalName: 'frequency',
-              placeholder: '', helperText: 'How often to administer',
-              fieldType: 'frequency',
-              archetypeAttribute: '/activities[at0001]/description[at0002]/items[at0037]/value',
-              archetypeNodeName: 'Administration timing (DV_PARSABLE)',
-              defaultValueType: 'inherited', defaultValue: '' },
-          ]
-        },
-        {
-          id: 'med-iv', observationId: 'IV medication', enabled: true,
-          internalId: 'iv_medication',
-          description: 'Intravenous medication prescription and administration record.',
-          archetypeName: 'openEHR-EHR-INSTRUCTION.medication_order.v3',
-          archetypeType: 'INSTRUCTION',
-          archetypeNodeId: 'activities[at0001]/description[at0002]',
-          aqlPath: "SELECT i/activities[at0001]/description[at0002]/items[at0070]/value FROM EHR e CONTAINS INSTRUCTION i WHERE i/archetype_node_id='openEHR-EHR-INSTRUCTION.medication_order.v3'",
           fieldMappings: []
         },
       ]
