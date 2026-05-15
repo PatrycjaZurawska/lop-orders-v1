@@ -2257,7 +2257,7 @@ interface OsAdminSet {
     }
     .bc-intro {
       font-family: 'Inter', sans-serif; font-size: 13px; color: #64676a;
-      line-height: 20px; margin: 0; max-width: 460px;
+      line-height: 20px; margin: 0;
     }
     .bc-section { display: flex; flex-direction: column; gap: 10px; }
     .bc-section-title {
