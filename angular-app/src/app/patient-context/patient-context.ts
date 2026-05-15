@@ -19,6 +19,7 @@
 import { Component, Input, Output, EventEmitter, inject, signal } from '@angular/core';
 import { NgIf, NgFor, NgClass } from '@angular/common';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
+import { SpineToastService } from '@spine/web-theme';
 import type { Patient } from '../recent-patients/recent-patients';
 import { CareActions } from '../care-actions/care-actions';
 import { CreateOrderModal } from '../create-order-modal/create-order-modal';
@@ -874,6 +875,7 @@ export class PatientContext {
 
   private readonly modalService  = inject(NgbModal);
   private readonly ordersService = inject(OrdersService);
+  private readonly toastService  = inject(SpineToastService);
   activeModule = signal('Journal view');
 
   // Banner icons
@@ -941,6 +943,7 @@ export class PatientContext {
     ref.componentInstance.patient = this.currentPatientProfile;
     ref.closed.subscribe((result: CreatedOrder) => {
       this.ordersService.addOrder(result, this.currentPatientProfile);
+      this.toastService.show({ type: 'success', text: `Order "${result.name}" added successfully.` });
       this.activeModule.set('Care Actions');
     });
   }
