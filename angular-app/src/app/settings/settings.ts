@@ -1632,7 +1632,7 @@ interface OsAdminSet {
                                  [class.adm-list-item--selected]="osAdminSelectedId() === s.id"
                                  [class.adm-list-item--last]="last"
                                  (click)="osaSelectSet(s.id)">
-                              <span class="adm-list-item-name" style="flex:1;min-width:0">{{ s.name }}</span>
+                              <span class="adm-list-item-name" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ s.name }}</span>
                               <span spineDecorativeBadge color="lavender">{{ s.department }}</span>
                               <button type="button" class="adm-icon-btn" aria-label="Edit order set"
                                       (click)="osaEditById(s.id); $event.stopPropagation()">
@@ -1696,8 +1696,6 @@ interface OsAdminSet {
                                       <div *ngFor="let o of sec.orders" class="osa-order-row">
                                         <div class="osa-order-main">
                                           <span class="osa-order-name">{{ o.name }}</span>
-                                          <span *ngIf="o.recommended" spineDecorativeBadge color="sky">recommended</span>
-                                          <span *ngIf="o.warning" spineDecorativeBadge color="fuchsia">⚠ {{ o.warning }}</span>
                                           <span spineDecorativeBadge color="warm-gray">{{ o.schedule }}</span>
                                           <span *ngIf="o.billingCode" spineDecorativeBadge color="mint">{{ o.billingCode }}</span>
                                         </div>
@@ -1823,23 +1821,7 @@ interface OsAdminSet {
                                                  [ngModelOptions]="{standalone: true}"
                                                  (ngModelChange)="osaUpdateOrder(si, oi, 'schedule', $event)">
                                       </ng-select>
-                                      <!-- Recommended toggle chip -->
-                                      <button spineDecorativeChip
-                                              [chipId]="'osa-rec-' + sec.id + '-' + o.id"
-                                              [color]="o.recommended ? 'sky' : 'warm-gray'"
-                                              [selected]="o.recommended"
-                                              [outlined]="false"
-                                              [showCloseButton]="false"
-                                              mode="button"
-                                              (chipClick)="osaUpdateOrder(si, oi, 'recommended', !o.recommended)">
-                                        {{ o.recommended ? 'Recommended' : 'Optional' }}
-                                      </button>
-                                      <!-- Warning -->
-                                      <input type="text" class="form-control form-control-sm"
-                                             style="flex:1"
-                                             placeholder="Warning (optional)"
-                                             [value]="o.warning"
-                                             (input)="osaUpdateOrder(si, oi, 'warning', $any($event.target).value)" />
+
                                       <!-- Billing -->
                                       <input type="text" class="form-control form-control-sm"
                                              style="width:90px"
