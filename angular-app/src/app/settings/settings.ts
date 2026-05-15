@@ -563,21 +563,13 @@ interface OsAdminSet {
                       <div class="om-lang-row">
                         <div class="om-lang-col">
                           <label class="om-lang-label">English (Default)</label>
-                          <select class="form-select om-lang-input">
+                          <select class="form-select om-lang-input" [ngModel]="omSelectedItem()!.translations.en">
                             <option *ngFor="let opt of omEnglishOptions" [value]="opt">{{ opt }}</option>
                           </select>
                         </div>
                         <div class="om-lang-col">
-                          <label class="om-lang-label">Finnish</label>
-                          <input class="form-control om-lang-input" [value]="omSelectedItem()!.translations.fi" />
-                        </div>
-                        <div class="om-lang-col">
-                          <label class="om-lang-label">Swedish</label>
-                          <input class="form-control om-lang-input" [value]="omSelectedItem()!.translations.sv" />
-                        </div>
-                        <div class="om-lang-col">
-                          <label class="om-lang-label">Norwegian</label>
-                          <input class="form-control om-lang-input" [value]="omSelectedItem()!.translations.no" />
+                          <label class="om-lang-label">German</label>
+                          <input class="form-control om-lang-input" [value]="omSelectedItem()!.translations.de" />
                         </div>
                       </div>
                     </div>
@@ -3472,7 +3464,7 @@ private static mkInitCatConfig() {
   omMappedOpen     = true;
   omUnmappedOpen   = true;
 
-  readonly omEnglishOptions = ['Laboratory', 'Blood Work', 'Clinical Lab', 'Lab Services'];
+  readonly omEnglishOptions = ['General', 'Laboratory', 'Radiology', 'Procedure', 'Consultation', 'Blood Work', 'Clinical Lab', 'Lab Services'];
 
   readonly omFieldTypes = [
     { value: 'text',          label: 'Text input' },
@@ -3494,7 +3486,7 @@ private static mkInitCatConfig() {
   omMappingData = signal<any[]>([
     {
       id: 'general', label: 'General', code: 'openEHR-EHR-INSTRUCTION.service_request.v1',
-      translations: { en: 'General', fi: 'Yleinen', sv: 'Allmänt', no: 'Generell' },
+      translations: { en: 'General', de: 'Allgemein' },
       entries: [
         {
           id: 'gen-order', observationId: 'General order', enabled: true,
@@ -3573,7 +3565,7 @@ private static mkInitCatConfig() {
     },
     {
       id: 'lab', label: 'Laboratory', code: 'openEHR-EHR-OBSERVATION.laboratory_test_result.v1',
-      translations: { en: 'Laboratory', fi: 'Laboratorio', sv: 'Laboratorium', no: 'Laboratorium' },
+      translations: { en: 'Laboratory', de: 'Labor' },
       entries: [
         {
           id: 'lab-blood', observationId: 'Blood test', enabled: true,
@@ -3704,7 +3696,7 @@ private static mkInitCatConfig() {
     },
     {
       id: 'rad', label: 'Radiology', code: 'openEHR-EHR-OBSERVATION.imaging_exam_result.v0',
-      translations: { en: 'Radiology', fi: 'Radiologia', sv: 'Radiologi', no: 'Radiologi' },
+      translations: { en: 'Radiology', de: 'Radiologie' },
       entries: [
         {
           id: 'rad-xray', observationId: 'X-ray', enabled: true,
@@ -3749,7 +3741,7 @@ private static mkInitCatConfig() {
     },
     {
       id: 'proc', label: 'Procedure', code: 'openEHR-EHR-ACTION.procedure.v1',
-      translations: { en: 'Procedure', fi: 'Toimenpide', sv: 'Procedur', no: 'Prosedyre' },
+      translations: { en: 'Procedure', de: 'Prozedur' },
       entries: [
         {
           id: 'proc-minor', observationId: 'Minor procedure', enabled: true,
@@ -3778,7 +3770,7 @@ private static mkInitCatConfig() {
     },
     {
       id: 'consult', label: 'Consultation', code: 'openEHR-EHR-COMPOSITION.encounter.v1',
-      translations: { en: 'Consultation', fi: 'Konsultaatio', sv: 'Konsultation', no: 'Konsultasjon' },
+      translations: { en: 'Consultation', de: 'Konsultation' },
       entries: [
         {
           id: 'cons-std', observationId: 'Standard consult', enabled: true,
