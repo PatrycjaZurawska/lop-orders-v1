@@ -948,35 +948,41 @@ interface OsAdminSet {
                                           </div>
                                           <!-- Field body -->
                                           <div *ngIf="omExecFieldExpanded().has(ef.id)" class="om-field-card-body">
-                                            <div class="om-row-2col">
-                                              <div class="om-entry-field">
-                                                <label class="om-field-label">Display label</label>
-                                                <input class="form-control om-field-input" [value]="ef.displayLabel" />
-                                              </div>
-                                              <div class="om-entry-field">
-                                                <label class="om-field-label">Internal field name</label>
-                                                <input class="form-control om-field-input" [value]="ef.internalName" />
-                                              </div>
-                                            </div>
-                                            <div class="om-row-2col">
-                                              <div class="om-entry-field">
-                                                <label class="om-field-label">Archetype path (AQL)</label>
-                                                <input class="form-control om-field-input" [value]="ef.archetypePath" placeholder="/data[at0001]/…" />
-                                              </div>
-                                              <div class="om-entry-field">
-                                                <label class="om-field-label">Control type</label>
-                                                <select class="form-select om-field-input">
-                                                  <option *ngFor="let ft of omFieldTypes" [value]="ft.value" [selected]="ft.value === ef.fieldType">{{ ft.label }}</option>
-                                                </select>
-                                              </div>
-                                            </div>
-                                            <div class="om-entry-field om-entry-field--sm">
-                                              <label class="d-flex align-items-center gap-2 om-field-label" style="cursor:pointer">
-                                                <div class="form-check form-switch mb-0">
-                                                  <input class="form-check-input adm-switch" type="checkbox" role="switch" [checked]="ef.required" />
+                                            <div class="om-sblock-inner">
+                                              <p class="om-inner-label">A — Field identity</p>
+                                              <div class="om-row-2col">
+                                                <div class="om-entry-field">
+                                                  <label class="om-field-label">Display label</label>
+                                                  <input class="form-control om-field-input" [value]="ef.displayLabel" />
                                                 </div>
-                                                Required field
-                                              </label>
+                                                <div class="om-entry-field">
+                                                  <label class="om-field-label">Internal field name</label>
+                                                  <input class="form-control om-field-input" [value]="ef.internalName" />
+                                                </div>
+                                              </div>
+                                              <div class="om-row-2col">
+                                                <div class="om-entry-field">
+                                                  <label class="om-field-label">Archetype path (AQL)</label>
+                                                  <input class="form-control om-field-input" [value]="ef.archetypePath" placeholder="/data[at0001]/…" />
+                                                </div>
+                                                <div class="om-entry-field">
+                                                  <label class="om-field-label">Control type</label>
+                                                  <select class="form-select om-field-input">
+                                                    <option *ngFor="let ft of omFieldTypes" [value]="ft.value" [selected]="ft.value === ef.fieldType">{{ ft.label }}</option>
+                                                  </select>
+                                                </div>
+                                              </div>
+                                            </div>
+                                            <div class="om-sblock-inner">
+                                              <p class="om-inner-label">B — Validation</p>
+                                              <div class="om-entry-field om-entry-field--sm">
+                                                <label class="d-flex align-items-center gap-2 om-field-label" style="cursor:pointer">
+                                                  <div class="form-check form-switch mb-0">
+                                                    <input class="form-check-input adm-switch" type="checkbox" role="switch" [checked]="ef.required" />
+                                                  </div>
+                                                  Required field
+                                                </label>
+                                              </div>
                                             </div>
                                           </div>
                                         </div>
