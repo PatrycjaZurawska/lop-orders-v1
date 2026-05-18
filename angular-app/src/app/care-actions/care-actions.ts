@@ -74,7 +74,7 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
             <!-- Schedule toolbar — right side of tab row, only shown on Schedule tab -->
             <ng-container *ngIf="activeTab === 'schedule'">
               <div class="ca-sched-tab-toolbar">
-                <div class="ca-search-wrap" style="min-width:160px;max-width:200px">
+                <div class="ca-search-wrap" style="min-width:380px;max-width:440px">
                   <input type="text" class="form-control ca-search" placeholder="Search">
                 </div>
                 <div style="position:relative">
@@ -132,7 +132,7 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
           <div *ngIf="activeTab !== 'schedule'" class="d-flex align-items-center gap-2 px-3 py-2 flex-shrink-0">
             <div class="ca-search-wrap">
               <input type="text" class="form-control form-control-sm ca-search"
-                     placeholder="Søk" aria-label="Search" #searchInput />
+                     placeholder="Search by Patient, Order, Task name..." aria-label="Search" #searchInput />
               <button type="button" class="ca-search-clear" aria-label="Clear search"
                       (click)="searchInput.value = ''">×</button>
             </div>
@@ -277,7 +277,7 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
                     [class.ca-row-selected]="selectedOrder?.id === order.id"
                     style="cursor:pointer"
                     (click)="openOrderDetail(order)">
-                  <td *ngIf="visibleColumns['created']">{{ order.deadline }}<span *ngIf="isOrderOverdue(order)" class="ca-overdue-dot-wrap"><span class="ca-overdue-dot"></span><span class="ca-overdue-tip">{{ orderOverdueLabel(order) }}</span></span></td>
+                  <td *ngIf="visibleColumns['created']">{{ order.deadline }}<span *ngIf="isOrderOverdue(order)" class="ca-overdue-dot-wrap"><svg width="8" height="8" viewBox="0 0 8 8" style="display:block;flex-shrink:0"><circle cx="4" cy="4" r="4" fill="#d82f33"/></svg><span class="ca-overdue-tip">{{ orderOverdueLabel(order) }}</span></span></td>
                   <td *ngIf="visibleColumns['patient']" class="ca-td-patient">
                     <div class="ca-patient-name">{{ order.patient }}</div>
                     <div class="ca-patient-pid">{{ order.pid }}</div>
@@ -423,7 +423,7 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
                             <span class="ca-dp-task-next">next: {{ t.schedTimes[0] }}</span>
                           </span>
                           <span class="ca-dp-task-freq-label" *ngIf="t.freq && t.freq !== 'If needed'">{{ t.freq }}</span>
-                          <span class="ca-dp-task-ifneeded" *ngIf="t.freq === 'If needed'">if needed</span>
+                          <span class="ca-dp-task-ifneeded" *ngIf="t.freq === 'If needed'">PRN</span>
                         </button>
                       </h2>
 
@@ -655,7 +655,7 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
                     (click)="openTaskDetail(t)">
                   <td>
                     {{ t.assigned }}
-                    <span *ngIf="isTaskOverdue(t)" class="ca-overdue-dot-wrap"><span class="ca-overdue-dot"></span><span class="ca-overdue-tip">{{ taskOverdueLabel(t) }}</span></span>
+                    <span *ngIf="isTaskOverdue(t)" class="ca-overdue-dot-wrap"><svg width="8" height="8" viewBox="0 0 8 8" style="display:block;flex-shrink:0"><circle cx="4" cy="4" r="4" fill="#d82f33"/></svg><span class="ca-overdue-tip">{{ taskOverdueLabel(t) }}</span></span>
                   </td>
                   <td class="ca-td-patient">
                     <div class="ca-patient-name">{{ t.patient }}</div>
@@ -1018,7 +1018,7 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
                        *ngFor="let t of getPatientIfNeededTasks(patient.pid)">
                     <div class="ca-sched-v2-lc ca-sched-v2-task-name-cell ca-sched-v2-task-name-cell--clickable" (click)="openTaskDetailByName(patient.pid, t.task)"><span class="ca-sched-task-name-text">{{ t.task }}</span></div>
                     <div class="ca-sched-v2-notes-text ca-sched-if-needed-band">
-                      <span class="ca-sched-if-needed-chip ca-sched-if-needed-chip--clickable" (click)="openIfNeededRecord(t)">if needed</span>
+                      <span class="ca-sched-if-needed-chip ca-sched-if-needed-chip--clickable" (click)="openIfNeededRecord(t)">PRN</span>
                       <span *ngFor="let p of t.performances"
                             class="ca-sched-v2-occ-btn ca-sched-if-needed-perf-icon"
                             [style.left.px]="ifNeededIconLeft(p.hour, p.minute)"
@@ -1122,12 +1122,10 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
       </div>
       <div class="modal-body">
         <!-- Time picker -->
-        <div class="row g-2 align-items-center mb-3">
-          <div class="col-auto">
-            <label class="col-form-label fw-semibold">Time performed</label>
-          </div>
-          <div class="col-auto">
-            <input type="time" class="form-control form-control-sm"
+        <div class="d-flex align-items-center gap-2 mb-3">
+          <label class="mb-0 fw-semibold">Time performed</label>
+          <div class="ca-time-wrap">
+            <input type="time" class="ca-time-input"
                    [(ngModel)]="orderCompletionModal!.performedAt" />
           </div>
         </div>
@@ -1166,12 +1164,10 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
       </div>
       <div class="modal-body">
         <!-- Time picker -->
-        <div class="row g-2 align-items-center mb-3">
-          <div class="col-auto">
-            <label class="col-form-label fw-semibold">Time performed</label>
-          </div>
-          <div class="col-auto">
-            <input type="time" class="form-control form-control-sm"
+        <div class="d-flex align-items-center gap-2 mb-3">
+          <label class="mb-0 fw-semibold">Time performed</label>
+          <div class="ca-time-wrap">
+            <input type="time" class="ca-time-input"
                    [(ngModel)]="occCompletionModal!.performedAt" />
           </div>
         </div>
@@ -1211,12 +1207,10 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
       </div>
       <div class="modal-body">
         <!-- Time picker -->
-        <div class="row g-2 align-items-center mb-3">
-          <div class="col-auto">
-            <label class="col-form-label fw-semibold">Time performed</label>
-          </div>
-          <div class="col-auto">
-            <input type="time" class="form-control form-control-sm"
+        <div class="d-flex align-items-center gap-2 mb-3">
+          <label class="mb-0 fw-semibold">Time performed</label>
+          <div class="ca-time-wrap">
+            <input type="time" class="ca-time-input"
                    [(ngModel)]="taskRowCompletionModal!.performedAt" />
           </div>
         </div>
@@ -1256,12 +1250,10 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
       </div>
       <div class="modal-body">
         <!-- Time picker -->
-        <div class="row g-2 align-items-center mb-3">
-          <div class="col-auto">
-            <label class="col-form-label fw-semibold">Time performed</label>
-          </div>
-          <div class="col-auto">
-            <input type="time" class="form-control form-control-sm"
+        <div class="d-flex align-items-center gap-2 mb-3">
+          <label class="mb-0 fw-semibold">Time performed</label>
+          <div class="ca-time-wrap">
+            <input type="time" class="ca-time-input"
                    [(ngModel)]="schedCompletionModal!.performedAt" />
           </div>
         </div>
@@ -1365,18 +1357,10 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
     .ca-overdue-link:hover { opacity: 0.75; }
     /* Overdue inline indicators */
     .ca-overdue-dot-wrap {
-      position: relative;
-      display: inline-flex; align-items: center;
+      display: inline-flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
       vertical-align: middle; margin-left: 5px;
-    }
-    .ca-overdue-dot {
-      display: inline-block;
-      width: 8px; height: 8px; min-width: 8px; min-height: 8px;
-      border-radius: 50%;
-      background: #d82f33;
-      flex-shrink: 0; cursor: default;
-      line-height: 1; vertical-align: middle;
-      box-sizing: content-box; padding: 0; border: none;
+      position: relative;
     }
     .ca-overdue-tip {
       display: none;
@@ -1438,8 +1422,9 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
     .ca-fp-sub-item:hover { background: #f6f6f7; }
     .ca-fp-check { accent-color: #0066cc; flex-shrink: 0; cursor: pointer; }
 
-    .ca-search-wrap { position: relative; max-width: 280px; min-width: 120px; flex-shrink: 0; }
+    .ca-search-wrap { position: relative; max-width: 500px; min-width: 380px; flex-shrink: 0; }
     .ca-search { width: 100%; height: 32px !important; font-size: 16px !important; border-radius: 8px !important; padding-right: 28px !important; }
+
     .ca-search-clear {
       position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
       background: none; border: none; padding: 0; line-height: 1;

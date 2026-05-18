@@ -63,7 +63,9 @@ app-root {
 /* ── Orders widget accordion (app-orders-widget) ──────────────────────────
    Must be global so Bootstrap accordion styles are properly overridden.
    ────────────────────────────────────────────────────────────────────────── */
-.ow-accordion .accordion-button {
+/* Shared accordion-button overrides for both ow-accordion and pco-accordion */
+.ow-accordion .accordion-button,
+.pco-accordion .accordion-button {
   display: flex !important;
   align-items: center !important;
   height: 44px !important;
@@ -77,21 +79,26 @@ app-root {
   background-color: #f6f6f7 !important;
   box-shadow: none !important;
 }
-.ow-accordion .accordion-header {
+.ow-accordion .accordion-header,
+.pco-accordion .accordion-header {
   background-color: #f6f6f7 !important;
 }
-.ow-accordion .accordion-button:not(.collapsed) {
+.ow-accordion .accordion-button:not(.collapsed),
+.pco-accordion .accordion-button:not(.collapsed) {
   color: #282c2f !important;
   background-color: #f6f6f7 !important;
   box-shadow: none !important;
 }
-.ow-accordion .accordion-button:hover {
+.ow-accordion .accordion-button:hover,
+.pco-accordion .accordion-button:hover {
   background-color: #edeeee !important;
 }
-.ow-accordion .accordion-button::after {
+.ow-accordion .accordion-button::after,
+.pco-accordion .accordion-button::after {
   display: none !important;
 }
-.ow-accordion .accordion-body {
+.ow-accordion .accordion-body,
+.pco-accordion .accordion-body {
   padding: 0 !important;
   background: #f6f6f7 !important;
 }
@@ -102,6 +109,70 @@ app-root {
 }
 .ow-accordion .accordion-item:first-child {
   border-top: none !important;
+}
+
+/* ow-accordion inner-span styles — shared by orders-widget and patient-context */
+
+/* Suppress any :invalid red border from Spine theme / Bootstrap on bare time inputs inside .ca-time-wrap */
+.ca-time-wrap {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #ced4da;
+  border-radius: 6px;
+  padding: 3px 8px;
+  background: #fff;
+}
+.ca-time-wrap:focus-within {
+  border-color: #86b7fe;
+  box-shadow: 0 0 0 3px rgba(13, 110, 253, .25);
+}
+.ca-time-wrap input[type="time"]:invalid,
+.ca-time-wrap input[type="time"] {
+  box-shadow: none !important;
+  border: none !important;
+  outline: none !important;
+  background: transparent !important;
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  color: #282c2f;
+  padding: 0;
+}
+.ow-btn-chevron {
+  display: inline-flex;
+  align-items: center;
+  color: #64676a;
+  flex-shrink: 0;
+  transform: rotate(0deg);
+  transition: transform 150ms ease;
+}
+.ow-acc-btn.accordion-button.collapsed .ow-btn-chevron {
+  transform: rotate(-90deg);
+}
+.ow-btn-label {
+  flex: 1;
+  color: #282c2f;
+  font-size: 14px;
+  font-weight: 600;
+}
+.ow-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 12px;
+  background: #e3e4e5;
+  color: #64676a;
+  font-family: 'Inter', sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.ow-badge--blue {
+  background: #1861f2;
+  color: #fff;
 }
 
 /* ng-select dropdown panels appended to body must sit above Bootstrap modals (z-index 1055) */

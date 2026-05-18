@@ -183,6 +183,8 @@ const INITIAL_DASH_ORDERS: DashOrder[] = [
   { patient: 'Annika Larsson',    pid: 'P-8807', orderName: 'CT chest — radiologist review',     tasksStatus: '1/1 completed', assignee: 'Radiographer A. Ross',     status: 'completed'   },
   { patient: 'Thomas Eriksen',    pid: 'P-8808', orderName: 'Compression stocking therapy',      tasksStatus: '0/1 completed', assignee: 'Nurse Tom Bradley',        status: 'new'         },
   { patient: 'Sandra Torres',     pid: 'P-8809', orderName: 'Bladder catheterisation',            tasksStatus: '0/2 completed', assignee: 'Nurse Claire Morton',      status: 'new'         },
+  { patient: 'Eirik Haugen',      pid: '011298-12345', orderName: 'Post-appendectomy monitoring',         tasksStatus: '1/3 completed', assignee: 'Dr. Sabine Keller',        status: 'in-progress' },
+  { patient: 'Eirik Haugen',      pid: '011298-12345', orderName: 'IV paracetamol — pain management',      tasksStatus: '2/3 completed', assignee: 'Dr. Sabine Keller',        status: 'in-progress' },
 ];
 
 const INITIAL_DASH_TASKS: DashTask[] = [
@@ -196,6 +198,9 @@ const INITIAL_DASH_TASKS: DashTask[] = [
   { patient: 'Dorothy Simmons',   pid: 'P-8805', time: '08:00', taskName: 'Nebuliser treatment',                status: 'completed',                         unit: '4203B', assignedBy: 'Dr. Helen Shore',  source: 'Order O-8808' },
   { patient: 'Dorothy Simmons',   pid: 'P-8805', time: '10:00', taskName: 'SpO₂ monitoring',                    status: 'new',                               unit: '4203B', assignedBy: 'Dr. Helen Shore',  source: 'Order O-8809' },
   { patient: 'William Fletcher',  pid: 'P-8806', time: '07:00', taskName: 'Blood glucose check',                status: 'completed',                         unit: '4203B', assignedBy: 'Dr. Neil Frost',   source: 'Care plan'    },
+  { patient: 'Eirik Haugen',      pid: '011298-12345', time: '09:00', taskName: 'Vital signs — BP, HR, SpO₂, Temp',   status: 'completed',                         unit: '2102Y', assignedBy: 'Dr. Sabine Keller', source: 'Order o19'   },
+  { patient: 'Eirik Haugen',      pid: '011298-12345', time: '11:00', taskName: 'Wound inspection — abdominal',        status: 'in-progress',                       unit: '2102Y', assignedBy: 'Dr. Sabine Keller', source: 'Order o19'   },
+  { patient: 'Eirik Haugen',      pid: '011298-12345', time: '14:00', taskName: 'IV paracetamol 1g administration',    status: 'new',                               unit: '2102Y', assignedBy: 'Dr. Sabine Keller', source: 'Order o20'   },
 ];
 
 const INITIAL_CA_ORDERS: OrderRow[] = [
@@ -217,6 +222,8 @@ const INITIAL_CA_ORDERS: OrderRow[] = [
   { id: 'o16', created: '02.5.2026 11:00', patient: 'Laura Petersen',    pid: 'P-8811',                       orderType: 'Ward order',     orderName: 'Discharge planning',                  status: 'completed',   tasks: '2/2',  deadline: '10.5.2026 11:00', unit: '2102Y', assignedTo: 'Dr. Sabine Keller',       createdBy: 'Dr. Rachel Webb'    },
   { id: 'o17', created: '29.4.2026 10:45', patient: 'Clara Hoffmann',    pid: 'P-8812',                       orderType: 'Ward order',     orderName: 'Nutrition assessment',                status: 'completed',   tasks: '3/3',  deadline: '06.5.2026 15:00', unit: '4203B', assignedTo: 'Dietitian K. Ellis',      createdBy: 'Dr. Neil Frost'     },
   { id: 'o18', created: '04.5.2026 08:30', patient: 'Mikkel Jensen',     pid: 'P-8813',                       orderType: 'Ward order',     orderName: 'Pain management plan',                status: 'cancelled',   tasks: '1/4',  deadline: '09.5.2026 10:00', unit: '3101Y', assignedTo: 'Nurse Tom Bradley',       createdBy: 'Dr. Ian Mackay'     },
+  { id: 'o19', created: '18.5.2026 07:45', patient: 'Eirik Haugen',      pid: '011298-12345',                       orderType: 'Ward order',     orderName: 'Post-appendectomy monitoring',         status: 'in-progress', tasks: '1/3',  deadline: '21.5.2026 08:00', unit: '2102Y', assignedTo: 'Dr. Sabine Keller',       createdBy: 'Dr. Sabine Keller'  },
+  { id: 'o20', created: '18.5.2026 07:45', patient: 'Eirik Haugen',      pid: '011298-12345',                       orderType: 'Ward order',     orderName: 'IV paracetamol — pain management',      status: 'in-progress', tasks: '2/3',  deadline: '21.5.2026 12:00', unit: '2102Y', assignedTo: 'Dr. Sabine Keller',       createdBy: 'Dr. Sabine Keller'  },
 ];
 
 // ── Order detail mocks (keyed by order id) ───────────────────────────────────
@@ -475,6 +482,29 @@ const INITIAL_CA_TASK_ROWS: TaskRow[] = [
       { scheduledAt: '13.05.2026 08:00', status: 'completed', executor: 'Nurse Angela Perry', timeSpent: 10 },
       { scheduledAt: '13.05.2026 13:00', status: 'new',   executor: 'Nurse Angela Perry' },
       { scheduledAt: '13.05.2026 21:00', status: 'new',   executor: 'Nurse Angela Perry' },
+    ],
+  },
+  // ── Eirik Haugen (P-8814) ── Post-appendectomy
+  {
+    assigned: '18.5.2026 07:45', patient: 'Eirik Haugen', pid: '011298-12345',
+    task: 'Post-appendectomy vital signs monitoring', description: 'Record BP, HR, respiratory rate, SpO₂ and temperature every 4 hours. Assess bowel sounds and wound site. Alert clinician if any parameter is outside target range.', source: 'order', sourceLabel: 'Order o19',
+    execution: 'Every 4 hours', status: 'in-progress', unit: '2102Y',
+    nurse: 'Dr. Sabine Keller', assignedBy: 'Dr. Sabine Keller', billingCode: 'AL.10.10', billingDuration: 10,
+    occurrences: [
+      { scheduledAt: '18.05.2026 09:00', status: 'completed', executor: 'Dr. Sabine Keller', timeSpent: 10 },
+      { scheduledAt: '18.05.2026 13:00', status: 'new', executor: 'Dr. Sabine Keller' },
+      { scheduledAt: '18.05.2026 17:00', status: 'new', executor: 'Dr. Sabine Keller' },
+    ],
+  },
+  {
+    assigned: '18.5.2026 07:45', patient: 'Eirik Haugen', pid: '011298-12345',
+    task: 'IV paracetamol 1g — pain management', description: 'Administer IV paracetamol 1g over 15 minutes. Assess pain using NRS before and 30 minutes after administration. Document response and report if NRS >6 after treatment.', source: 'order', sourceLabel: 'Order o20',
+    execution: 'Every 6 hours', status: 'in-progress', unit: '2102Y',
+    nurse: 'Dr. Sabine Keller', assignedBy: 'Dr. Sabine Keller', billingCode: 'NU.10.05', billingDuration: 15,
+    occurrences: [
+      { scheduledAt: '18.05.2026 08:00', status: 'completed', executor: 'Dr. Sabine Keller', timeSpent: 15 },
+      { scheduledAt: '18.05.2026 14:00', status: 'completed', executor: 'Dr. Sabine Keller', timeSpent: 14 },
+      { scheduledAt: '18.05.2026 20:00', status: 'new', executor: 'Dr. Sabine Keller' },
     ],
   },
   // ── Future tasks (June 2026) ──────────────────────────────────────────────

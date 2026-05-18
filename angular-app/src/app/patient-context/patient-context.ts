@@ -17,7 +17,8 @@
     (Figma shows unnamed Items 4-7 as placeholders).
 */
 import { Component, Input, Output, EventEmitter, inject, signal } from '@angular/core';
-import { NgIf, NgFor, NgClass } from '@angular/common';
+import { NgIf, NgFor, NgClass, LowerCasePipe } from '@angular/common';
+import { NgbAccordionModule } from '@ng-bootstrap/ng-bootstrap';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { SpineToastService } from '@spine/web-theme';
 import type { Patient } from '../recent-patients/recent-patients';
@@ -25,6 +26,7 @@ import { CareActions } from '../care-actions/care-actions';
 import { CreateOrderModal } from '../create-order-modal/create-order-modal';
 import type { CreatedOrder } from '../create-order-modal/create-order-modal';
 import { OrdersService } from '../orders.service';
+import type { OrderRow, TaskRow } from '../orders.service';
 
 // ── Figma asset URLs — refreshed 12 May 2026 (expire ~19 May 2026) ──────────────
 // Banner
@@ -84,7 +86,7 @@ const PATIENT_MODULES = [
 @Component({
   selector: 'app-patient-context',
   standalone: true,
-  imports: [NgIf, NgFor, CareActions],
+  imports: [NgIf, NgFor, NgClass, LowerCasePipe, NgbAccordionModule, CareActions],
   template: `
     <div class="pc-shell">
 
@@ -387,10 +389,67 @@ const PATIENT_MODULES = [
                     <span class="pc-db-card-title">Orders</span>
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M20.4697 12.4697C20.6104 12.3291 20.8011 12.25 21 12.25C21.1989 12.25 21.3897 12.3291 21.5304 12.4697C21.671 12.6104 21.75 12.8011 21.75 13V18C21.7561 18.4942 21.6632 18.9845 21.4769 19.4422C21.2906 19.8999 21.0146 20.3157 20.6651 20.6651C20.3157 21.0146 19.8999 21.2906 19.4422 21.4769C18.9845 21.6632 18.4942 21.7561 18 21.75H6.00003C5.5059 21.7561 5.01555 21.6632 4.55786 21.4769C4.10016 21.2906 3.68436 21.0146 3.33493 20.6651C2.9855 20.3157 2.7095 19.8999 2.52318 19.4422C2.33687 18.9845 2.24399 18.4942 2.25003 18V6.00003C2.24399 5.5059 2.33687 5.01555 2.52318 4.55786C2.7095 4.10016 2.9855 3.68436 3.33493 3.33493C3.68436 2.9855 4.10016 2.7095 4.55786 2.52318C5.01555 2.33687 5.5059 2.24399 6.00003 2.25003H11C11.1989 2.25003 11.3897 2.32905 11.5304 2.4697C11.671 2.61035 11.75 2.80112 11.75 3.00003C11.75 3.19894 11.671 3.38971 11.5304 3.53036C11.3897 3.67102 11.1989 3.75003 11 3.75003H6.00003C5.70269 3.74319 5.40704 3.79672 5.13097 3.90737C4.8549 4.01802 4.60413 4.18351 4.39382 4.39382C4.18351 4.60413 4.01802 4.8549 3.90737 5.13097C3.79672 5.40704 3.74319 5.70269 3.75003 6.00003V18C3.74319 18.2974 3.79672 18.593 3.90737 18.8691C4.01802 19.1452 4.18351 19.3959 4.39382 19.6062C4.60413 19.8166 4.8549 19.982 5.13097 20.0927C5.40704 20.2033 5.70269 20.2569 6.00003 20.25H18C18.2974 20.2569 18.593 20.2033 18.8691 20.0927C19.1452 19.982 19.3959 19.8166 19.6062 19.6062C19.8166 19.3959 19.982 19.1452 20.0927 18.8691C20.2033 18.593 20.2569 18.2974 20.25 18V13C20.25 12.8011 20.3291 12.6104 20.4697 12.4697Z" fill="#64676A"/><path d="M15.0001 2.25003H21.0001C21.199 2.25003 21.3898 2.32905 21.5304 2.4697C21.6711 2.61035 21.7501 2.80112 21.7501 3.00003V9.00003C21.7501 9.19894 21.6711 9.38971 21.5304 9.53036C21.3898 9.67101 21.199 9.75003 21.0001 9.75003C20.8012 9.75003 20.6104 9.67101 20.4698 9.53036C20.3291 9.38971 20.2501 9.19894 20.2501 9.00003V4.81003L10.5301 14.53C10.3895 14.6705 10.1988 14.7494 10.0001 14.7494C9.80134 14.7494 9.61071 14.6705 9.47009 14.53C9.39994 14.4607 9.34425 14.3782 9.30624 14.2872C9.26823 14.1962 9.24866 14.0986 9.24866 14C9.24866 13.9014 9.26823 13.8038 9.30624 13.7128C9.34425 13.6219 9.39994 13.5393 9.47009 13.47L19.1901 3.75003H15.0001C14.8012 3.75003 14.6104 3.67101 14.4698 3.53036C14.3291 3.38971 14.2501 3.19894 14.2501 3.00003C14.2501 2.80112 14.3291 2.61035 14.4698 2.4697C14.6104 2.32905 14.8012 2.25003 15.0001 2.25003Z" fill="#64676A"/></svg>
                   </div>
-                  <div class="pc-db-orders-row"><span class="pc-db-orders-badge pc-db-orders-badge--new">New</span><span class="pc-db-orders-count">{{patientOrdersNew}}</span></div>
-                  <div class="pc-db-orders-row"><span class="pc-db-orders-badge pc-db-orders-badge--inprogress">In progress</span><span class="pc-db-orders-count">{{patientOrdersInProgress}}</span></div>
-                  <div class="pc-db-orders-row"><span class="pc-db-orders-badge pc-db-orders-badge--completed">Completed</span><span class="pc-db-orders-count">{{patientOrdersCompleted}}</span></div>
-                  <div class="pc-db-orders-row" *ngIf="patientOrdersCancelled > 0"><span class="pc-db-orders-badge pc-db-orders-badge--cancelled">Cancelled</span><span class="pc-db-orders-count">{{patientOrdersCancelled}}</span></div>
+                  <!-- Tab toggle -->
+                  <div class="pco-tabs">
+                    <button class="pco-tab" [class.pco-tab--active]="pcoActiveTab() === 'orders'" (click)="pcoActiveTab.set('orders')">Orders</button>
+                    <button class="pco-tab" [class.pco-tab--active]="pcoActiveTab() === 'tasks'"  (click)="pcoActiveTab.set('tasks')">Tasks</button>
+                  </div>
+                  <!-- Orders accordion -->
+                  <div *ngIf="pcoActiveTab() === 'orders'" ngbAccordion class="pco-accordion">
+                    <ng-container *ngFor="let sec of patientOrderSections; trackBy: trackByLabel">
+                    <div ngbAccordionItem [destroyOnHide]="false">
+                      <h2 ngbAccordionHeader>
+                        <button ngbAccordionButton class="pco-acc-btn">
+                          <span class="pco-btn-chevron"><svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                          <span class="pco-btn-label">{{ sec.label }}</span>
+                          <span class="pco-badge" [class.pco-badge--blue]="sec.items.length > 0">{{ sec.items.length }}</span>
+                        </button>
+                      </h2>
+                      <div ngbAccordionCollapse>
+                        <div ngbAccordionBody>
+                          <ng-template>
+                            <div *ngFor="let order of sec.items" class="pco-order-row">
+                              <div class="pco-order-headline">
+                                <span *ngIf="order.severity === 'critical'" class="pco-urgency-icon" title="Critical">!</span>
+                                <span class="pco-order-name">{{ order.orderName }}</span>
+                              </div>
+                              <div class="pco-order-meta">{{ order.orderType }}&nbsp;&bull;&nbsp;{{ order.deadline }}</div>
+                            </div>
+                            <div *ngIf="sec.items.length === 0" class="pco-empty-row">No {{ sec.label | lowercase }} orders</div>
+                          </ng-template>
+                        </div>
+                      </div>
+                    </div>
+                    </ng-container>
+                  </div>
+                  <!-- Tasks accordion -->
+                  <div *ngIf="pcoActiveTab() === 'tasks'" ngbAccordion class="pco-accordion">
+                    <ng-container *ngFor="let sec of patientTaskSections; trackBy: trackByLabel">
+                    <div ngbAccordionItem [destroyOnHide]="false">
+                      <h2 ngbAccordionHeader>
+                        <button ngbAccordionButton class="pco-acc-btn">
+                          <span class="pco-btn-chevron"><svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                          <span class="pco-btn-label">{{ sec.label }}</span>
+                          <span class="pco-badge" [class.pco-badge--blue]="sec.items.length > 0">{{ sec.items.length }}</span>
+                        </button>
+                      </h2>
+                      <div ngbAccordionCollapse>
+                        <div ngbAccordionBody>
+                          <ng-template>
+                            <div *ngFor="let task of sec.items" class="pco-order-row">
+                              <div class="pco-order-headline">
+                                <span *ngIf="task.severity === 'critical'" class="pco-urgency-icon" title="Critical">!</span>
+                                <span class="pco-order-name">{{ task.task }}</span>
+                              </div>
+                              <div class="pco-order-meta">{{ task.execution }}&nbsp;&bull;&nbsp;{{ task.sourceLabel }}</div>
+                            </div>
+                            <div *ngIf="sec.items.length === 0" class="pco-empty-row">No {{ sec.label | lowercase }} tasks</div>
+                          </ng-template>
+                        </div>
+                      </div>
+                    </div>
+                    </ng-container>
+                  </div>
                 </div>
 
                 <div class="pc-db-card">
@@ -828,17 +887,42 @@ const PATIENT_MODULES = [
       background: #edeeee; font-size: 11px; font-weight: 600; color: #64676a; padding: 0 5px;
     }
 
-    /* Orders */
-    .pc-db-orders-row { display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: #282c2f; padding: 5px 0; border-bottom: 1px solid #f4f4f5; }
-    .pc-db-orders-count { font-weight: 600; min-width: 20px; text-align: right; }
-    .pc-db-orders-badge {
-      display: inline-flex; align-items: center; height: 20px; padding: 0 8px;
-      border-radius: 10px; font-size: 12px; font-weight: 500; white-space: nowrap;
+    /* Orders accordion (patient dashboard widget) */
+    .pco-accordion {
+      --bs-accordion-body-padding-x: 0;
+      --bs-accordion-body-padding-y: 0;
+      --bs-accordion-border-color: #e3e4e5;
+      --bs-accordion-border-width: 1px;
+      --bs-accordion-border-radius: 8px;
+      --bs-accordion-inner-border-radius: 7px;
+      --bs-accordion-btn-bg: #ffffff;
+      --bs-accordion-active-bg: #ffffff;
+      --bs-accordion-active-color: #282c2f;
+      --bs-accordion-btn-color: #282c2f;
+      --bs-accordion-btn-focus-box-shadow: none;
+      --bs-accordion-btn-padding-x: 12px;
+      --bs-accordion-btn-padding-y: 0;
+      display: flex; flex-direction: column; gap: 6px; margin-top: 4px;
     }
-    .pc-db-orders-badge--new        { background: #fff3e0; color: #b45309; }
-    .pc-db-orders-badge--inprogress { background: #e0eeff; color: #1e40af; }
-    .pc-db-orders-badge--completed  { background: #dcfce7; color: #15803d; }
-    .pc-db-orders-badge--cancelled  { background: #fee2e2; color: #b91c1c; }
+    .pco-accordion .accordion-item { border: 1px solid #e3e4e5 !important; border-radius: 8px !important; overflow: hidden !important; margin: 0 !important; background: #f6f6f7 !important; }
+    .pco-acc-btn { display: flex !important; align-items: center !important; gap: 8px !important; height: 36px !important; width: 100% !important; padding: 0 12px !important; background: none !important; border: none !important; }
+    .pco-acc-btn::after { display: none !important; }
+    .pco-btn-chevron { display: inline-flex; align-items: center; color: #64676a; flex-shrink: 0; transform: rotate(0deg); transition: transform 150ms ease; }
+    .pco-acc-btn.accordion-button.collapsed .pco-btn-chevron { transform: rotate(-90deg); }
+    .pco-btn-label { flex: 1; color: #282c2f; font-size: 13px; font-weight: 600; }
+    .pco-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: #e3e4e5; color: #64676a; font-size: 11px; font-weight: 600; flex-shrink: 0; }
+    .pco-badge--blue { background: #1861f2; color: #fff; }
+    .pco-order-row { padding: 8px 12px; background: #f6f6f7; display: flex; flex-direction: column; gap: 2px; }
+    .pco-order-headline { display: flex; align-items: center; gap: 5px; }
+    .pco-urgency-icon { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; min-width: 14px; border-radius: 50%; background: #e8622a; color: #fff; font-size: 9px; font-weight: 800; flex-shrink: 0; }
+    .pco-order-name { font-size: 13px; font-weight: 600; color: #282c2f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pco-order-meta { font-size: 11px; color: #64676a; }
+    .pco-empty-row { padding: 8px 12px; font-size: 12px; color: #a0a3a5; font-style: italic; }
+    /* Tab toggle */
+    .pco-tabs { display: flex; background: #f0f1f2; border-radius: 8px; padding: 3px; gap: 2px; margin-bottom: 4px; }
+    .pco-tab { flex: 1; height: 28px; border: none; border-radius: 6px; background: transparent; font-family: 'Inter', sans-serif; font-size: 12px; font-weight: 500; color: #64676a; cursor: pointer; transition: background 120ms, color 120ms; }
+    .pco-tab--active { background: #ffffff; color: #282c2f; font-weight: 600; box-shadow: 0 1px 3px 0 rgba(48,52,55,0.12); }
+    .pco-tab:not(.pco-tab--active):hover { background: #e8e9ea; }
 
     /* Discharge summary — DS_Accordion rows */
     .pc-db-discharge-list { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
@@ -924,29 +1008,29 @@ export class PatientContext {
     };
   }
 
-  get patientOrdersNew(): number {
-    return this.ordersService.dashOrders().filter(
-      o => o.pid === this.patient.personalNumber && o.status === 'new'
-    ).length;
+  get patientTaskSections(): { label: string; items: TaskRow[] }[] {
+    const tasks = this.ordersService.caTaskRows().filter(t => t.pid === this.patient.personalNumber);
+    return [
+      { label: 'New',         items: tasks.filter(t => t.status === 'new')         },
+      { label: 'In progress', items: tasks.filter(t => t.status === 'in-progress') },
+      { label: 'Completed',   items: tasks.filter(t => t.status === 'completed')   },
+      { label: 'Cancelled',   items: tasks.filter(t => t.status === 'cancelled')   },
+    ].filter(s => s.label === 'New' || s.label === 'In progress' || s.items.length > 0);
   }
 
-  get patientOrdersInProgress(): number {
-    return this.ordersService.dashOrders().filter(
-      o => o.pid === this.patient.personalNumber && o.status === 'in-progress'
-    ).length;
+  get patientOrderSections(): { label: string; items: OrderRow[] }[] {
+    const orders = this.ordersService.caOrders().filter(o => o.pid === this.patient.personalNumber);
+    return [
+      { label: 'New',         items: orders.filter(o => o.status === 'new')         },
+      { label: 'In progress', items: orders.filter(o => o.status === 'in-progress') },
+      { label: 'Completed',   items: orders.filter(o => o.status === 'completed')   },
+      { label: 'Cancelled',   items: orders.filter(o => o.status === 'cancelled')   },
+    ].filter(s => s.label === 'New' || s.label === 'In progress' || s.items.length > 0);
   }
 
-  get patientOrdersCompleted(): number {
-    return this.ordersService.dashOrders().filter(
-      o => o.pid === this.patient.personalNumber && o.status === 'completed'
-    ).length;
-  }
+  pcoActiveTab = signal<'orders' | 'tasks'>('orders');
 
-  get patientOrdersCancelled(): number {
-    return this.ordersService.dashOrders().filter(
-      o => o.pid === this.patient.personalNumber && o.status === 'cancelled'
-    ).length;
-  }
+  trackByLabel(_i: number, s: { label: string }): string { return s.label; }
 
   openCreateOrder(): void {
     const ref = this.modalService.open(CreateOrderModal, {

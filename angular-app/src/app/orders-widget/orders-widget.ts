@@ -93,6 +93,7 @@ interface TaskSection {
                     <span class="ow-order-name">{{ order.orderName }}</span>
                     <span class="ow-bull">&bull;</span>
                     <span class="ow-patient-name">{{ order.patient }}</span>
+                    <span class="ow-patient-pid">{{ order.pid }}</span>
                   </div>
                   <div class="ow-order-desc">{{ descFor(order.id) }}</div>
                   <div class="ow-order-meta">Expected delivery date: {{ order.deadline }}&nbsp;&bull;&nbsp;Created: {{ order.created }}, {{ order.createdBy }}</div>
@@ -131,6 +132,7 @@ interface TaskSection {
                     <span class="ow-order-name">{{ task.task }}</span>
                     <span class="ow-bull">&bull;</span>
                     <span class="ow-patient-name">{{ task.patient }}</span>
+                    <span class="ow-patient-pid">{{ task.pid }}</span>
                   </div>
                   <div class="ow-order-desc" *ngIf="task.description">{{ task.description }}</div>
                   <div class="ow-order-meta">{{ task.execution }}&nbsp;&bull;&nbsp;{{ task.sourceLabel }}&nbsp;&bull;&nbsp;{{ task.assignedBy }}</div>
@@ -346,6 +348,14 @@ interface TaskSection {
       text-overflow: ellipsis;
       flex-shrink: 2;
       min-width: 0;
+    }
+    .ow-patient-pid {
+      font-family: 'Inter', sans-serif;
+      font-size: 13px;
+      font-weight: 400;
+      color: #64676a;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
     /* Description — clamp to 3 lines */

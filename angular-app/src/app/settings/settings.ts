@@ -1011,7 +1011,7 @@ interface OsAdminSet {
                       </tr>
                     </thead>
                     <tbody>
-                      <tr *ngFor="let row of filteredBcRows()" class="bc-tr">
+                      <tr *ngFor="let row of filteredBcRows(); trackBy: trackBcRow" class="bc-tr">
                         <td class="bc-td bc-td--task">
                           <div class="bc-input-wrap">
                             <input class="form-control form-control-sm bc-inline-input" [(ngModel)]="row.task" placeholder="Task name" />
@@ -2229,15 +2229,15 @@ interface OsAdminSet {
       display: flex; flex-direction: column; overflow: hidden;
     }
     .bc-scroll {
-      overflow-y: auto; padding: 20px 24px; flex: 1; display: flex; flex-direction: column; gap: 20px;
+      overflow-y: auto; padding: 16px 24px; flex: 1; display: flex; flex-direction: column; gap: 12px;
     }
     .bc-intro {
       font-family: 'Inter', sans-serif; font-size: 13px; color: #64676a;
       line-height: 20px; margin: 0;
     }
-    .bc-section { display: flex; flex-direction: column; gap: 10px; }
+    .bc-section { display: flex; flex-direction: column; gap: 6px; }
     .bc-section-title {
-      font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 600;
+      font-family: 'Inter', sans-serif; font-size: 16px; font-weight: 600;
       color: #282c2f; margin: 0;
     }
     /* Search row */
@@ -2268,7 +2268,7 @@ interface OsAdminSet {
     }
     .bc-th {
       padding: 8px 12px; background: #f6f6f7; text-align: left;
-      font-family: 'Inter', sans-serif; font-size: 13px; font-weight: 500;
+      font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 600;
       color: #282c2f; border-bottom: 1px solid #cbcccd; white-space: nowrap;
     }
     .bc-th--task { display: flex; align-items: center; min-width: 180px; }
@@ -2287,16 +2287,16 @@ interface OsAdminSet {
     /* Task input + clear button */
     .bc-input-wrap {
       display: flex; align-items: center; border: 1px solid #cbcccd;
-      border-radius: 6px; background: #fff; overflow: hidden; height: 30px;
+      border-radius: 6px; background: #fff; overflow: hidden; height: 31px;
     }
     .bc-inline-input {
       border: none !important; box-shadow: none !important;
       border-radius: 0 !important; flex: 1; min-width: 0;
-      font-size: 13px !important; height: 28px !important; padding: 2px 8px !important;
+      font-size: 14px !important; height: 29px !important; padding: 2px 8px !important;
     }
     .bc-clear-btn { flex-shrink: 0; border-radius: 0 !important; border: none !important; }
     .bc-inline-select {
-      font-size: 13px !important; height: 30px !important; padding: 2px 28px 2px 8px !important;
+      font-size: 14px !important; height: 31px !important; padding: 2px 28px 2px 8px !important;
     }
     /* Estimated time: input + sep + unit dropdown */
     .bc-time-wrap { display: flex; align-items: center; gap: 4px; }
@@ -2307,9 +2307,9 @@ interface OsAdminSet {
       box-shadow: none !important;
     }
     .bc-sep {
-      font-family: 'Inter', sans-serif; font-size: 13px; color: #64676a; flex-shrink: 0;
+      font-family: 'Inter', sans-serif; font-size: 14px; color: #64676a; flex-shrink: 0;
     }
-    .bc-unit-sel { max-width: 72px; }
+    .bc-unit-sel { max-width: 80px; font-size: 14px !important; height: 31px !important; }
     /* Action buttons */
     .bc-action-btns { display: flex; align-items: center; gap: 2px; }
     /* Add row */
@@ -2318,11 +2318,11 @@ interface OsAdminSet {
     .bc-coding-row { display: flex; gap: 16px; flex-wrap: wrap; }
     .bc-coding-field { display: flex; flex-direction: column; gap: 4px; min-width: 220px; }
     .bc-coding-label {
-      font-family: 'Inter', sans-serif; font-size: 13px; font-weight: 500;
+      font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 500;
       color: #282c2f; display: flex; align-items: center; gap: 6px;
     }
     .bc-flag { font-size: 16px; line-height: 1; }
-    .bc-coding-select { max-width: 260px; font-size: 13px !important; }
+    .bc-coding-select { max-width: 260px; font-size: 14px !important; }
 
     /* (NgbNav .tab-content wrappers removed; custom .adm-tab-pane used instead) */
 
@@ -3958,6 +3958,8 @@ private static mkInitCatConfig() {
     { id: 'bc2', task: 'Text', billingCode: '3101Y', estTime: 'Text', timeUnit: 'min' },
     { id: 'bc3', task: 'Text', billingCode: '3101Y', estTime: 'Text', timeUnit: 'min' },
   ];
+
+  trackBcRow(_i: number, row: { id: string }): string { return row.id; }
 
   filteredBcRows = () => {
     const q = this.bcSearch.toLowerCase();

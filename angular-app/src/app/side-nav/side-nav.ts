@@ -157,6 +157,8 @@ const ICO_SETTINGS      = 'https://www.figma.com/api/mcp/asset/f4d4d0d0-2008-414
       padding-top: 6px; padding-bottom: 6px; gap: 2px;
     }
     .nav-btn:hover { background: #edeeee; }
+    .nav-btn:focus { outline: none; background: transparent; }
+    .nav-btn:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: -2px; }
 
     /* Active: bg var(--color-secondary, #ddddde) */
     .nav-btn-active { background: #ddddde !important; }

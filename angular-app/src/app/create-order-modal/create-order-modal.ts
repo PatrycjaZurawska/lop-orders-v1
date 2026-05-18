@@ -1013,6 +1013,8 @@ export class CreateOrderModal implements OnInit {
       this.osOrderBilling.set({});
       this.osOrderExpanded.set(new Set());
       this.defaultFrequency.set('no-default');
+      this.osRespKind.set('Role');
+      this.osRespValue.set('');
     }
   }
 
@@ -1081,13 +1083,26 @@ export class CreateOrderModal implements OnInit {
 
   osSignedTime = signal('');
 
+  // Order-set level default responsible
+  osRespKind  = signal<string>('Role');
+  osRespValue = signal<string>('');
+
+  get osEffectiveDefaultAssignee(): string { return this.osRespValue(); }
+
+  osSwitchRespKind(kind: string): void {
+    this.osRespKind.set(kind);
+    this.osRespValue.set('');
+  }
+
   // Per-order detail overrides (populated when an order set is selected)
   osOrderAssignee = signal<Record<string, string>>({});
   osOrderSchedule = signal<Record<string, string>>({});
   osOrderBilling  = signal<Record<string, string>>({});
   osOrderExpanded = signal<Set<string>>(new Set());
 
-  osGetAssignee(orderId: string): string { return this.osOrderAssignee()[orderId] ?? ''; }
+  osGetAssignee(orderId: string): string {
+    return this.osOrderAssignee()[orderId] || this.osEffectiveDefaultAssignee || '';
+  }
   osSetAssignee(orderId: string, v: string): void {
     this.osOrderAssignee.update(m => ({ ...m, [orderId]: v }));
   }
