@@ -38,7 +38,7 @@ export interface DashOrder {
   orderName: string;
   tasksStatus: string;
   assignee: string;
-  status: 'new' | 'in-progress' | 'completed';
+  status: 'new' | 'in-progress' | 'completed' | 'cancelled';
   severity?: 'critical';
 }
 
@@ -72,6 +72,7 @@ export interface ScheduleTask {
   measurement?: string;
   completionNote?: string;
   performances?: { hour: number; minute: number }[];  // all times this if-needed task was performed
+  comment?: string;
 }
 
 export interface SchedulePatient {
@@ -173,7 +174,7 @@ export interface OrderDetail {
 
 const INITIAL_DASH_ORDERS: DashOrder[] = [
   { patient: 'Margaret Collins',  pid: 'P-8801', orderName: 'Post-operative monitoring',       tasksStatus: '2/4 completed', assignee: 'Nurse Sarah Dawson',       status: 'in-progress', severity: 'critical' },
-  { patient: 'Margaret Collins',  pid: 'P-8801', orderName: 'IV fluid resuscitation — NaCl 0.9%',    tasksStatus: '1/3 completed', assignee: 'Nurse Sarah Dawson',       status: 'in-progress', severity: 'critical' },
+  { patient: 'Margaret Collins',  pid: 'P-8801', orderName: 'IV fluid resuscitation — NaCl 0.9%',    tasksStatus: '1/3 completed', assignee: 'Nurse Sarah Dawson',       status: 'in-progress' },
   { patient: 'James Harrington',  pid: 'P-8802', orderName: 'Cardiac monitoring protocol',      tasksStatus: '2/5 completed', assignee: 'Nurse Claire Morton',      status: 'in-progress', severity: 'critical' },
   { patient: 'Patricia Walsh',    pid: 'P-8803', orderName: 'Hip rehabilitation plan',           tasksStatus: '1/5 completed', assignee: 'Physiotherapist R. King',  status: 'in-progress' },
   { patient: 'Robert Nolan',      pid: 'P-8804', orderName: 'Wound care protocol',               tasksStatus: '2/5 completed', assignee: 'Nurse Tom Bradley',        status: 'in-progress' },
@@ -186,9 +187,9 @@ const INITIAL_DASH_ORDERS: DashOrder[] = [
 
 const INITIAL_DASH_TASKS: DashTask[] = [
   { patient: 'Margaret Collins',  pid: 'P-8801', time: '06:00', taskName: 'Vital signs — BP, HR, SpO₂, Temp',  status: 'completed',   severity: 'critical', unit: '2102Y', assignedBy: 'Dr. Rachel Webb',  source: 'Order O-8801' },
-  { patient: 'Margaret Collins',  pid: 'P-8801', time: '10:00', taskName: 'Administer IV NaCl 0.9% 500ml',       status: 'in-progress', severity: 'critical', unit: '2102Y', assignedBy: 'Dr. Rachel Webb',  source: 'Order O-8802' },
+  { patient: 'Margaret Collins',  pid: 'P-8801', time: '10:00', taskName: 'Administer IV NaCl 0.9% 500ml',       status: 'in-progress',                       unit: '2102Y', assignedBy: 'Dr. Rachel Webb',  source: 'Order O-8802' },
   { patient: 'James Harrington',  pid: 'P-8802', time: '08:00', taskName: '12-lead ECG recording',              status: 'completed',   severity: 'critical', unit: '2102Y', assignedBy: 'Dr. Owen Clarke',  source: 'Order O-8803' },
-  { patient: 'James Harrington',  pid: 'P-8802', time: '10:00', taskName: 'Blood glucose check',                status: 'new',         severity: 'critical', unit: '2102Y', assignedBy: 'Dr. Owen Clarke',  source: 'Care plan'    },
+  { patient: 'James Harrington',  pid: 'P-8802', time: '10:00', taskName: 'Blood glucose check',                status: 'new',                               unit: '2102Y', assignedBy: 'Dr. Owen Clarke',  source: 'Care plan'    },
   { patient: 'Patricia Walsh',    pid: 'P-8803', time: '07:00', taskName: 'Anti-thrombotic stockings',          status: 'completed',                         unit: '3101Y', assignedBy: 'Dr. Fiona Grant',  source: 'Order O-8805' },
   { patient: 'Patricia Walsh',    pid: 'P-8803', time: '10:00', taskName: 'Physiotherapy — gait training',      status: 'in-progress',                       unit: '3101Y', assignedBy: 'Dr. Fiona Grant',  source: 'Care plan'    },
   { patient: 'Robert Nolan',      pid: 'P-8804', time: '09:00', taskName: 'Wound dressing change',              status: 'in-progress',                       unit: '3101Y', assignedBy: 'Dr. Ian Mackay',   source: 'Order O-8806' },
@@ -199,9 +200,9 @@ const INITIAL_DASH_TASKS: DashTask[] = [
 
 const INITIAL_CA_ORDERS: OrderRow[] = [
   { id: 'o1',  created: '09.5.2026 07:20', patient: 'Margaret Collins',  pid: 'P-8801', severity: 'critical', orderType: 'Ward order',     orderName: 'Post-operative monitoring',         status: 'in-progress', tasks: '2/4',  deadline: '16.5.2026 08:00', unit: '2102Y', assignedTo: 'Nurse Sarah Dawson',       createdBy: 'Dr. Rachel Webb'    },
-  { id: 'o2',  created: '09.5.2026 07:20', patient: 'Margaret Collins',  pid: 'P-8801', severity: 'critical', orderType: 'Fluid order',    orderName: 'IV fluid resuscitation — NaCl 0.9%',        status: 'in-progress', tasks: '1/3',  deadline: '16.5.2026 12:00', unit: '2102Y', assignedTo: 'Nurse Sarah Dawson',       createdBy: 'Dr. Rachel Webb'    },
+  { id: 'o2',  created: '09.5.2026 07:20', patient: 'Margaret Collins',  pid: 'P-8801',                       orderType: 'Fluid order',    orderName: 'IV fluid resuscitation — NaCl 0.9%',        status: 'in-progress', tasks: '1/3',  deadline: '16.5.2026 12:00', unit: '2102Y', assignedTo: 'Nurse Sarah Dawson',       createdBy: 'Dr. Rachel Webb'    },
   { id: 'o3',  created: '10.5.2026 09:45', patient: 'James Harrington',  pid: 'P-8802', severity: 'critical', orderType: 'Ward order',     orderName: 'Cardiac monitoring protocol',        status: 'in-progress', tasks: '2/5',  deadline: '17.5.2026 09:00', unit: '2102Y', assignedTo: 'Nurse Claire Morton',     createdBy: 'Dr. Sabine Keller'  },
-  { id: 'o4',  created: '10.5.2026 09:45', patient: 'James Harrington',  pid: 'P-8802', severity: 'critical', orderType: 'Fluid order',    orderName: 'IV fluid maintenance — Hartmann’s solution', status: 'in-progress', tasks: '3/4',  deadline: '17.5.2026 14:00', unit: '2102Y', assignedTo: 'Nurse Claire Morton',     createdBy: 'Dr. Owen Clarke'    },
+  { id: 'o4',  created: '10.5.2026 09:45', patient: 'James Harrington',  pid: 'P-8802',                       orderType: 'Fluid order',    orderName: 'IV fluid maintenance — Hartmann’s solution', status: 'in-progress', tasks: '3/4',  deadline: '17.5.2026 14:00', unit: '2102Y', assignedTo: 'Nurse Claire Morton',     createdBy: 'Dr. Owen Clarke'    },
   { id: 'o5',  created: '08.5.2026 11:10', patient: 'Patricia Walsh',    pid: 'P-8803',                       orderType: 'Ward order',     orderName: 'Hip rehabilitation plan',             status: 'in-progress', tasks: '1/5',  deadline: '20.5.2026 10:00', unit: '3101Y', assignedTo: 'Dr. Sabine Keller',       createdBy: 'Dr. Fiona Grant'    },
   { id: 'o6',  created: '07.5.2026 14:30', patient: 'Robert Nolan',      pid: 'P-8804',                       orderType: 'Ward order',     orderName: 'Wound care protocol',                 status: 'in-progress', tasks: '2/5',  deadline: '18.5.2026 11:00', unit: '3101Y', assignedTo: 'Nurse Tom Bradley',       createdBy: 'Dr. Ian Mackay'     },
   { id: 'o7',  created: '07.5.2026 14:30', patient: 'Robert Nolan',      pid: 'P-8804',                       orderType: 'Fluid order',    orderName: 'Oral rehydration therapy',                    status: 'in-progress', tasks: '2/2',  deadline: '17.5.2026 08:00', unit: '3101Y', assignedTo: 'Nurse Tom Bradley',       createdBy: 'Dr. Ian Mackay'     },
@@ -362,7 +363,7 @@ const INITIAL_CA_TASK_ROWS: TaskRow[] = [
     ],
   },
   {
-    assigned: '13.5.2026 14:00', patient: 'Margaret Collins', pid: 'P-8801', severity: 'critical',
+    assigned: '16.5.2026 14:00', patient: 'Margaret Collins', pid: 'P-8801',
     task: 'Administer IV NaCl 0.9% 500ml', description: 'Infuse 500ml NaCl 0.9% over 4 hours via IV line. Check IV site for signs of phlebitis before each administration.', source: 'order', sourceLabel: 'Order o2',
     execution: 'Every 8 hours', status: 'in-progress', unit: '2102Y',
     nurse: 'Nurse Sarah Dawson', assignedBy: 'Dr. Rachel Webb', billingCode: 'FL.10.05', billingDuration: 15,
@@ -383,7 +384,7 @@ const INITIAL_CA_TASK_ROWS: TaskRow[] = [
     ],
   },
   {
-    assigned: '13.5.2026 21:00', patient: 'James Harrington', pid: 'P-8802', severity: 'critical',
+    assigned: '16.5.2026 21:00', patient: 'James Harrington', pid: 'P-8802',
     task: 'Administer Hartmann’s solution 1000ml IV', description: 'Infuse 1000ml Hartmann’s solution over 8 hours. Monitor fluid balance hourly. Document IV site condition and urine output.', source: 'order', sourceLabel: 'Order o4',
     execution: 'Every 8 hours', status: 'new', unit: '2102Y',
     nurse: 'Nurse Claire Morton', assignedBy: 'Dr. Owen Clarke', billingCode: 'FL.10.10', billingDuration: 10,
@@ -401,7 +402,7 @@ const INITIAL_CA_TASK_ROWS: TaskRow[] = [
     ],
   },
   {
-    assigned: '13.5.2026 07:00', patient: 'Patricia Walsh', pid: 'P-8803',
+    assigned: '17.5.2026 07:00', patient: 'Patricia Walsh', pid: 'P-8803',
     task: 'Anti-thrombotic stockings', description: 'Apply graduated compression stockings to both lower limbs. Check skin integrity and document. Remove for 30 minutes if redness noted.', source: 'order', sourceLabel: 'Order o5',
     execution: 'Daily at 07:00', status: 'completed', unit: '3101Y',
     nurse: 'Nurse Sarah Dawson', assignedBy: 'Dr. Fiona Grant',
@@ -419,7 +420,7 @@ const INITIAL_CA_TASK_ROWS: TaskRow[] = [
     ],
   },
   {
-    assigned: '13.5.2026 08:00', patient: 'Robert Nolan', pid: 'P-8804',
+    assigned: '17.5.2026 08:00', patient: 'Robert Nolan', pid: 'P-8804',
     task: 'Oral rehydration solution — 500ml', description: 'Administer 500ml oral rehydration solution. Encourage patient to drink slowly over 30 minutes. Record volume consumed on fluid balance chart.', source: 'order', sourceLabel: 'Order o7',
     execution: '2× daily', status: 'completed', unit: '3101Y',
     nurse: 'Nurse Tom Bradley', assignedBy: 'Dr. Ian Mackay',
@@ -429,7 +430,7 @@ const INITIAL_CA_TASK_ROWS: TaskRow[] = [
     ],
   },
   {
-    assigned: '13.5.2026 08:00', patient: 'Dorothy Simmons', pid: 'P-8805',
+    assigned: '18.5.2026 08:00', patient: 'Dorothy Simmons', pid: 'P-8805',
     task: 'Nebuliser — salbutamol/ipratropium', description: 'Administer salbutamol 2.5mg + ipratropium 500mcg via nebuliser mask. Ensure SpO₂ is monitored during treatment. Document response and any adverse effects.', source: 'order', sourceLabel: 'Order o8',
     execution: '4× daily', status: 'completed', unit: '4203B',
     nurse: 'Nurse Jane Abbott', assignedBy: 'Dr. Helen Shore', billingCode: 'NU.20.10', billingDuration: 20,
@@ -454,7 +455,7 @@ const INITIAL_CA_TASK_ROWS: TaskRow[] = [
     ],
   },
   {
-    assigned: '13.5.2026 07:00', patient: 'William Fletcher', pid: 'P-8806',
+    assigned: '18.5.2026 07:00', patient: 'William Fletcher', pid: 'P-8806',
     task: 'Blood glucose check — capillary', description: 'Perform capillary blood glucose check using point-of-care glucometer. Document result. Notify clinician if glucose <4 or >14 mmol/L.', source: 'order', sourceLabel: 'Order o10',
     execution: '4× daily', status: 'completed', unit: '4203B',
     nurse: 'Nurse Angela Perry', assignedBy: 'Dr. Neil Frost',
@@ -466,7 +467,7 @@ const INITIAL_CA_TASK_ROWS: TaskRow[] = [
     ],
   },
   {
-    assigned: '13.5.2026 08:00', patient: 'William Fletcher', pid: 'P-8806',
+    assigned: '19.5.2026 08:00', patient: 'William Fletcher', pid: 'P-8806',
     task: 'Administer IV glucose 5% 1000ml', description: 'Infuse 1000ml glucose 5% over 8 hours. Monitor fluid balance. Record all IV inputs on fluid balance chart. Check glucose before each bag.', source: 'order', sourceLabel: 'Order o11',
     execution: '3× daily', status: 'in-progress', unit: '4203B',
     nurse: 'Nurse Angela Perry', assignedBy: 'Dr. Neil Frost', billingCode: 'FL.10.15', billingDuration: 10,
@@ -478,7 +479,7 @@ const INITIAL_CA_TASK_ROWS: TaskRow[] = [
   },
   // ── Future tasks (June 2026) ──────────────────────────────────────────────
   {
-    assigned: '3.6.2026 09:00', patient: 'Margaret Collins', pid: 'P-8801', severity: 'critical',
+    assigned: '3.6.2026 09:00', patient: 'Margaret Collins', pid: 'P-8801',
     task: 'Post-discharge wound review', source: 'order', sourceLabel: 'Order o1',
     execution: 'Once', status: 'new', unit: '2102Y',
     nurse: 'Nurse Sarah Dawson', assignedBy: 'Dr. Rachel Webb',
@@ -487,7 +488,7 @@ const INITIAL_CA_TASK_ROWS: TaskRow[] = [
     ],
   },
   {
-    assigned: '5.6.2026 10:00', patient: 'James Harrington', pid: 'P-8802', severity: 'critical',
+    assigned: '5.6.2026 10:00', patient: 'James Harrington', pid: 'P-8802',
     task: 'Cardiology follow-up — 12-lead ECG', source: 'order', sourceLabel: 'Order o3',
     execution: 'Once', status: 'new', unit: '2102Y',
     nurse: 'Nurse Claire Morton', assignedBy: 'Dr. Owen Clarke', billingCode: 'AL.10.10', billingDuration: 15,
@@ -529,6 +530,47 @@ const INITIAL_CA_TASK_ROWS: TaskRow[] = [
     nurse: 'Nurse Angela Perry', assignedBy: 'Dr. Neil Frost', billingCode: 'LA.05.01', billingDuration: 15,
     occurrences: [
       { scheduledAt: '12.06.2026 08:00', status: 'new', executor: 'Nurse Angela Perry' },
+    ],
+  },
+  // ── Tasks assigned to Dr. Sabine Keller ───────────────────────────────────
+  {
+    assigned: '18.5.2026 09:00', patient: 'Patricia Walsh', pid: 'P-8803',
+    task: 'Hip rehabilitation progress assessment', description: 'Assess range of motion, weight-bearing tolerance and pain level (NRS). Update rehabilitation plan and document clinical findings in patient notes.', source: 'order', sourceLabel: 'Order o5',
+    execution: 'Every 3 days', status: 'new', unit: '3101Y',
+    nurse: 'Dr. Sabine Keller', assignedBy: 'Dr. Fiona Grant', billingCode: 'PT.20.20', billingDuration: 30,
+    occurrences: [
+      { scheduledAt: '18.05.2026 09:00', status: 'new', executor: 'Dr. Sabine Keller' },
+      { scheduledAt: '21.05.2026 09:00', status: 'new', executor: 'Dr. Sabine Keller' },
+    ],
+  },
+  {
+    assigned: '18.5.2026 11:00', patient: 'William Fletcher', pid: 'P-8806',
+    task: 'Diabetes management review', description: 'Review blood glucose log, adjust insulin sliding scale if required. Discuss dietary compliance. Document plan and share with diabetology team if HbA1c target unmet.', source: 'order', sourceLabel: 'Order o10',
+    execution: 'Daily at 11:00', status: 'in-progress', unit: '4203B',
+    nurse: 'Dr. Sabine Keller', assignedBy: 'Dr. Neil Frost', billingCode: 'ME.10.05', billingDuration: 20,
+    occurrences: [
+      { scheduledAt: '16.05.2026 11:00', status: 'completed', executor: 'Dr. Sabine Keller', timeSpent: 18 },
+      { scheduledAt: '17.05.2026 11:00', status: 'completed', executor: 'Dr. Sabine Keller', timeSpent: 22 },
+      { scheduledAt: '18.05.2026 11:00', status: 'new', executor: 'Dr. Sabine Keller' },
+    ],
+  },
+  {
+    assigned: '18.5.2026 14:00', patient: 'James Harrington', pid: 'P-8802', severity: 'critical',
+    task: 'Cardiology teleconsultation — results handover', description: 'Present 12-lead ECG results and telemetry summary to on-call cardiologist via secure video call. Confirm management plan and document outcome in clinical record.', source: 'order', sourceLabel: 'Order o3',
+    execution: 'Once', status: 'new', unit: '2102Y',
+    nurse: 'Dr. Sabine Keller', assignedBy: 'Dr. Owen Clarke', billingCode: 'AL.10.15', billingDuration: 30,
+    occurrences: [
+      { scheduledAt: '18.05.2026 14:00', status: 'new', executor: 'Dr. Sabine Keller' },
+    ],
+  },
+  {
+    assigned: '19.5.2026 08:30', patient: 'Dorothy Simmons', pid: 'P-8805',
+    task: 'COPD exacerbation follow-up — clinical review', description: 'Review respiratory rate, SpO₂ trend and nebuliser response. Assess for signs of clinical deterioration. Adjust oxygen therapy or escalate if indicated.', source: 'order', sourceLabel: 'Order o8',
+    execution: 'Every 2 days', status: 'new', unit: '4203B',
+    nurse: 'Dr. Sabine Keller', assignedBy: 'Dr. Helen Shore', billingCode: 'NU.20.15', billingDuration: 25,
+    occurrences: [
+      { scheduledAt: '19.05.2026 08:30', status: 'new', executor: 'Dr. Sabine Keller' },
+      { scheduledAt: '21.05.2026 08:30', status: 'new', executor: 'Dr. Sabine Keller' },
     ],
   },
 ];

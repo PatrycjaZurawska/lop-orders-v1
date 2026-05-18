@@ -1,328 +1,424 @@
-import { Component, signal, computed, inject } from '@angular/core';
-import { NgFor, NgIf } from '@angular/common';
+import { Component, inject, signal } from '@angular/core';
+import { NgFor, NgIf, LowerCasePipe } from '@angular/common';
+import { NgbAccordionModule } from '@ng-bootstrap/ng-bootstrap';
 import { OrdersService } from '../orders.service';
+import type { OrderRow, TaskRow } from '../orders.service';
+
+// Short descriptions for mocked orders
+const ORDER_DESC: Record<string, string> = {
+  'o1':  'Monitor vitals and pain every 4 hours. Wound drain in situ — inspect and document output.',
+  'o2':  'IV fluid resuscitation with NaCl 0.9% 500 ml every 8h. Monitor fluid balance and IV access site.',
+  'o3':  'Continuous cardiac monitoring protocol. ECG 12-lead and rhythm checks every 4 hours.',
+  'o4':  "IV fluid maintenance with Hartmann's solution. Monitor fluid balance and electrolytes.",
+  'o5':  'Post hip replacement rehabilitation. Physiotherapy, mobility exercises and pain management.',
+  'o6':  'Wound care protocol with daily dressing changes. Monitor for signs of infection.',
+  'o7':  'Oral rehydration therapy. Monitor fluid intake and urine output.',
+  'o8':  'Nebuliser therapy every 4 hours. Monitor SpO₂ and respiratory rate.',
+  'o9':  'Continuous respiratory monitoring. SpO₂, RR and breath sounds every 2 hours.',
+  'o10': 'Blood glucose monitoring every 4 hours. Adjust insulin sliding scale as required.',
+  'o11': 'Fluid restriction plan 1.5 L/24h. Monitor daily weight and oedema.',
+  'o12': 'CT chest with contrast for radiologist review. Results to be discussed at MDT.',
+  'o13': 'Apply compression stockings and instruct patient. Check for comfort and circulation.',
+  'o14': 'Urinary catheterisation for bladder decompression. Monitor urine output hourly.',
+  'o15': 'Post-operative physiotherapy following knee repair. Daily sessions with mobility progression.',
+  'o16': 'Discharge planning checklist — medications, referrals and follow-up appointment.',
+  'o17': 'Nutritional assessment and dietary plan. Supplement high-protein diet.',
+  'o18': 'Pain management — cancelled per patient request. Review analgesics.',
+};
+
+interface OrderSection {
+  label: string;
+  items: OrderRow[];
+  startCollapsed: boolean;
+}
+
+interface TaskSection {
+  label: string;
+  items: TaskRow[];
+  startCollapsed: boolean;
+}
 
 @Component({
   selector: 'app-orders-widget',
   standalone: true,
-  imports: [NgFor, NgIf],
+  imports: [NgFor, NgIf, LowerCasePipe, NgbAccordionModule],
   template: `
     <!--
       ASSUMPTIONS AND DEFERRALS
-      - Now uses caOrders (OrderRow[]) directly — richer data matches Figma column structure.
-      - "New order" button is a no-op in dashboard widget context (modal not wired here).
-      - Filter chips (My tasks, My open tasks, Referrals) are UI-only quick-filters; not server-backed.
-      - "My open tasks" chip shown active by default, matching Figma default state.
-      - Active filter chips (2102Y, Ward order, etc.) are static mocked values; real impl derives from filter state.
-      - "Executing unit" rendered as plain text, not editable dropdown (read-only in widget context).
-      - Critical rows sorted to top.
-      - Row/order name clicks are no-ops (no router in dashboard widget context).
+      - Title changed to "Orders assigned to me" with toggle to "Tasks assigned to me".
+      - Tasks tab uses caTaskRows from OrdersService grouped by status.
+      - Sections: New, In progress, Completed. Cancelled are omitted.
+      - New and In progress start expanded; Completed starts collapsed.
+      - Critical severity items show orange "!" icon.
+      - "+" button is a no-op.
     -->
     <div class="ow-card">
 
-      <!-- ── Title bar ── -->
-      <div class="ow-titlebar px-3 pt-3 pb-1">
-        <span class="ow-title">Orders and tasks</span>
+      <!-- Title row -->
+      <div class="ow-title-row">
+        <span class="ow-title">{{ activeTab() === 'orders' ? 'Orders assigned to me' : 'Tasks assigned to me' }}</span>
+
       </div>
 
-      <!-- ── Toolbar row 1: search · quick-filter chips · action buttons ── -->
-      <div class="ow-tb1 px-3 pb-1 d-flex align-items-center gap-2 flex-wrap">
-
-        <!-- Search -->
-        <input type="search" class="ow-search" placeholder="Search…"
-               [value]="searchText()"
-               (input)="searchText.set($any($event.target).value)"
-               aria-label="Search orders" />
-
-        <!-- Filter icon -->
-        <button class="ow-icon-btn" aria-label="Advanced filter">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
-          </svg>
-        </button>
-
-        <!-- Quick-filter chips -->
-        <span class="ow-chip"
-              [class.ow-chip-pref-active]="quickFilter() === 'my-tasks'"
-              (click)="quickFilter.set(quickFilter() === 'my-tasks' ? 'all' : 'my-tasks')">
-          My tasks
-        </span>
-        <span class="ow-chip"
-              [class.ow-chip-pref-active]="quickFilter() === 'my-open'"
-              (click)="quickFilter.set(quickFilter() === 'my-open' ? 'all' : 'my-open')">
-          My open tasks
-          <span class="ow-chip-x" *ngIf="quickFilter() === 'my-open'"
-                (click)="$event.stopPropagation(); quickFilter.set('all')">
-            <svg width="10" height="10" viewBox="0 0 12 12" fill="none">
-              <path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-            </svg>
-          </span>
-        </span>
-        <span class="ow-chip"
-              [class.ow-chip-pref-active]="quickFilter() === 'referrals'"
-              (click)="quickFilter.set(quickFilter() === 'referrals' ? 'all' : 'referrals')">
-          Referrals
-        </span>
-
-        <!-- Right: action buttons -->
-        <div class="ms-auto d-flex align-items-center gap-2">
-          <button class="ow-btn ow-btn-secondary" (click)="clearFilters()">Clear filters</button>
-          <button class="ow-btn ow-btn-primary" (click)="$event.preventDefault()">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
-              <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
-            </svg>
-            New order
-          </button>
-        </div>
+      <!-- Tab toggle -->
+      <div class="ow-tabs">
+        <button class="ow-tab" [class.ow-tab--active]="activeTab() === 'orders'" (click)="activeTab.set('orders')">Orders</button>
+        <button class="ow-tab" [class.ow-tab--active]="activeTab() === 'tasks'"  (click)="activeTab.set('tasks')">Tasks</button>
       </div>
 
-      <!-- ── Toolbar row 2: active filter chips · row count ── -->
-      <div class="ow-tb2 px-3 pb-2 d-flex align-items-center gap-1 flex-wrap">
-        <ng-container *ngFor="let f of activeFilters(); let i = index">
-          <span class="ow-chip-view">
-            {{ f }}
-            <span class="ow-chip-x" (click)="removeActiveFilter(i)">
-              <svg width="9" height="9" viewBox="0 0 12 12" fill="none">
-                <path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-              </svg>
-            </span>
-          </span>
-        </ng-container>
-        <span class="ow-row-count ms-auto">{{ visibleOrders().length }} rows</span>
-      </div>
-
-      <!-- ── Table ── -->
-      <div class="ow-table-wrap">
-        <table class="ow-table">
-          <thead>
-            <tr>
-              <th class="ow-th-time">Time <span class="ow-sort-arrow">↑</span></th>
-              <th class="ow-th-patient">Patient</th>
-              <th class="ow-th-status">Status</th>
-              <th class="ow-th-tasks">Tasks/orders</th>
-              <th class="ow-th-unit">Executing unit</th>
-              <th class="ow-th-clinician">Responsible clinician</th>
-              <th class="ow-th-assignedby">Assigned by</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr *ngFor="let o of visibleOrders()"
-                [class.ow-row-critical]="o.severity === 'critical'">
-              <td class="ow-td-time">{{ o.created }}</td>
-              <td class="ow-td-patient">
-                <div class="ow-pt-name">{{ o.patient }}</div>
-                <div class="ow-pt-pid">{{ o.pid }}</div>
-              </td>
-              <td class="ow-td-status">
-                <div class="ow-badges">
-                  <span *ngIf="o.severity === 'critical'" class="ow-badge ow-badge-critical">Critical</span>
-                  <span class="ow-badge" [class]="statusClass(o.status)">{{ statusLabel(o.status) }}</span>
-                </div>
-              </td>
-              <td class="ow-td-tasks">
-                <span class="ow-tasks-txt">{{ o.tasks }} tasks completed</span>
-                <svg class="ow-info-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><circle cx="12" cy="16" r="0.5" fill="currentColor"/>
+      <!-- ORDERS accordion -->
+      <div *ngIf="activeTab() === 'orders'" ngbAccordion class="ow-accordion">
+        <div ngbAccordionItem
+             *ngFor="let section of orderSections; trackBy: trackByLabel"
+             [collapsed]="section.startCollapsed"
+             [destroyOnHide]="false">
+          <h2 ngbAccordionHeader>
+            <button ngbAccordionButton class="ow-acc-btn">
+              <span class="ow-btn-chevron">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+                  <path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.6"
+                        stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
-              </td>
-              <td class="ow-td-unit">{{ o.unit }}</td>
-              <td class="ow-td-clinician">{{ o.assignedTo }}</td>
-              <td class="ow-td-assignedby">{{ o.createdBy }}</td>
-            </tr>
-          </tbody>
-        </table>
-        <div class="ow-empty" *ngIf="visibleOrders().length === 0">
-          No orders match the current filters.
+              </span>
+              <span class="ow-btn-label">{{ section.label }}</span>
+              <span class="ow-badge" [class.ow-badge--blue]="section.items.length > 0">{{ section.items.length }}</span>
+            </button>
+          </h2>
+          <div ngbAccordionCollapse>
+            <div ngbAccordionBody>
+              <ng-template>
+                <div *ngFor="let order of section.items" class="ow-order-row">
+                  <div class="ow-order-headline">
+                    <span *ngIf="order.severity === 'critical'" class="ow-urgency-icon" title="Critical">!</span>
+                    <span class="ow-order-name">{{ order.orderName }}</span>
+                    <span class="ow-bull">&bull;</span>
+                    <span class="ow-patient-name">{{ order.patient }}</span>
+                  </div>
+                  <div class="ow-order-desc">{{ descFor(order.id) }}</div>
+                  <div class="ow-order-meta">Expected delivery date: {{ order.deadline }}&nbsp;&bull;&nbsp;Created: {{ order.created }}, {{ order.createdBy }}</div>
+                </div>
+                <div *ngIf="section.items.length === 0" class="ow-empty-row">No {{ section.label | lowercase }} orders</div>
+              </ng-template>
+            </div>
+          </div>
         </div>
       </div>
+
+      <!-- TASKS accordion -->
+      <div *ngIf="activeTab() === 'tasks'" ngbAccordion class="ow-accordion">
+        <div ngbAccordionItem
+             *ngFor="let section of taskSections; trackBy: trackByLabel"
+             [collapsed]="section.startCollapsed"
+             [destroyOnHide]="false">
+          <h2 ngbAccordionHeader>
+            <button ngbAccordionButton class="ow-acc-btn">
+              <span class="ow-btn-chevron">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+                  <path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.6"
+                        stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </span>
+              <span class="ow-btn-label">{{ section.label }}</span>
+              <span class="ow-badge" [class.ow-badge--blue]="section.items.length > 0">{{ section.items.length }}</span>
+            </button>
+          </h2>
+          <div ngbAccordionCollapse>
+            <div ngbAccordionBody>
+              <ng-template>
+                <div *ngFor="let task of section.items" class="ow-order-row">
+                  <div class="ow-order-headline">
+                    <span *ngIf="task.severity === 'critical'" class="ow-urgency-icon" title="Critical">!</span>
+                    <span class="ow-order-name">{{ task.task }}</span>
+                    <span class="ow-bull">&bull;</span>
+                    <span class="ow-patient-name">{{ task.patient }}</span>
+                  </div>
+                  <div class="ow-order-desc" *ngIf="task.description">{{ task.description }}</div>
+                  <div class="ow-order-meta">{{ task.execution }}&nbsp;&bull;&nbsp;{{ task.sourceLabel }}&nbsp;&bull;&nbsp;{{ task.assignedBy }}</div>
+                </div>
+                <div *ngIf="section.items.length === 0" class="ow-empty-row">No {{ section.label | lowercase }} tasks</div>
+              </ng-template>
+            </div>
+          </div>
+        </div>
+      </div>
+
     </div>
   `,
   styles: `
-    :host { display: block; flex: 1; height: 100%; min-width: 0; }
+    :host { display: block; }
 
-    /* Card */
+    /* ── Outer card ── */
     .ow-card {
-      height: 100%; display: flex; flex-direction: column; overflow: hidden;
-      background: #fff; border-radius: 8px;
-      box-shadow: 0 3px 6px rgba(48, 52, 55, 0.05);
+      background: var(--bg-card-default, #ffffff);
+      border-radius: 16px;
+      border: 1px solid #e3e4e5;
+      box-shadow: 0 2px 8px 0 rgba(48, 52, 55, 0.08);
+      width: 480px;
+      flex-shrink: 0;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-sizing: border-box;
     }
 
-    /* Title — Figma: Inter 22px Regular #282c2f */
-    .ow-titlebar { flex-shrink: 0; }
+    /* ── Title row ── */
+    .ow-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
     .ow-title {
-      font-family: Inter, sans-serif; font-size: 22px; font-weight: 400;
-      line-height: 32px; color: #282c2f;
+      font-family: 'Inter', sans-serif;
+      font-size: 18px;
+      font-weight: 500;
+      line-height: 28px;
+      color: var(--text-primary, #282c2f);
     }
 
-    /* Toolbars */
-    .ow-tb1, .ow-tb2 { flex-shrink: 0; }
 
-    /* Search — Figma: border #86888b, radius 8px, height 32px */
-    .ow-search {
-      flex: 0 1 200px; min-width: 80px; height: 32px;
-      padding: 0 12px; font-size: 14px;
-      border: 1px solid #86888b; border-radius: 8px;
-      background: #fff; color: #282c2f; outline: none;
+    /* ── Tab toggle ── */
+    .ow-tabs {
+      display: flex;
+      background: #f0f1f2;
+      border-radius: 8px;
+      padding: 3px;
+      gap: 2px;
     }
-    .ow-search::placeholder { color: #a9aaac; }
-    .ow-search:focus { border-color: #1861f2; }
-
-    /* Icon button — Figma: 32x32, grey bg, radius 6px */
-    .ow-icon-btn {
-      width: 32px; height: 32px; flex-shrink: 0;
-      display: inline-flex; align-items: center; justify-content: center;
-      background: #f6f6f7; border: 1px solid #f6f6f7; border-radius: 6px;
-      cursor: pointer; color: #64676a;
+    .ow-tab {
+      flex: 1;
+      height: 30px;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      font-family: 'Inter', sans-serif;
+      font-size: 13px;
+      font-weight: 500;
+      color: #64676a;
+      cursor: pointer;
+      transition: background 120ms, color 120ms;
     }
-    .ow-icon-btn:hover { background: #edeeee; }
-
-    /* Quick-filter chips — Figma: height 28px, radius 16px, font 14px medium */
-    .ow-chip {
-      display: inline-flex; align-items: center; gap: 4px;
-      height: 28px; padding: 2px 12px; white-space: nowrap; user-select: none;
-      font-size: 14px; font-weight: 500; border-radius: 16px;
-      background: #edeeee; color: #64676a; cursor: pointer;
+    .ow-tab--active {
+      background: #ffffff;
+      color: #282c2f;
+      font-weight: 600;
+      box-shadow: 0 1px 3px 0 rgba(48,52,55,0.12);
     }
-    .ow-chip:hover { background: #d8d9da; }
-    /* Active preference chip — Figma: green300 #94e4b3 bg */
-    .ow-chip-pref-active { background: #94e4b3 !important; color: #282c2f !important; }
+    .ow-tab:not(.ow-tab--active):hover { background: #e8e9ea; }
 
-    .ow-chip-x {
-      display: inline-flex; align-items: center; cursor: pointer; opacity: 0.65;
+    /* ── Accordion overrides ── */
+    .ow-accordion {
+      --bs-accordion-body-padding-x: 0;
+      --bs-accordion-body-padding-y: 0;
+      --bs-accordion-border-color: #e3e4e5;
+      --bs-accordion-border-width: 1px;
+      --bs-accordion-border-radius: 8px;
+      --bs-accordion-inner-border-radius: 7px;
+      --bs-accordion-btn-bg: #ffffff;
+      --bs-accordion-active-bg: #ffffff;
+      --bs-accordion-active-color: var(--text-primary, #282c2f);
+      --bs-accordion-btn-color: var(--text-primary, #282c2f);
+      --bs-accordion-btn-focus-box-shadow: none;
+      --bs-accordion-btn-padding-x: 16px;
+      --bs-accordion-btn-padding-y: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
     }
-    .ow-chip-x:hover { opacity: 1; }
-
-    /* Active view-filter chips — Figma: blue300 #89cdff bg */
-    .ow-chip-view {
-      display: inline-flex; align-items: center; gap: 4px;
-      height: 28px; padding: 2px 12px; white-space: nowrap; user-select: none;
-      font-size: 14px; font-weight: 500; border-radius: 16px;
-      background: #89cdff; color: #282c2f;
+    /* Each accordion item is a rounded card with grey bg, no internal dividers */
+    .ow-accordion .accordion-item {
+      border: 1px solid #e3e4e5 !important;
+      border-radius: 8px !important;
+      overflow: hidden !important;
+      margin: 0 !important;
+      background: #f6f6f7 !important;
     }
 
-    /* Row count */
-    .ow-row-count { font-size: 12px; color: #64676a; white-space: nowrap; flex-shrink: 0; }
+    /* Button overrides live in global styles.scss (.ow-accordion .accordion-button)
+       because Bootstrap global styles beat Angular-scoped ones for color and ::after.
+       Only inner-span styles (chevron rotation) go here — they work fine as descendants. */
 
-    /* Action buttons — Figma: height 32px, radius 6px, font 14px medium */
-    .ow-btn {
-      height: 32px; display: inline-flex; align-items: center; gap: 5px;
-      padding: 0 12px; border-radius: 6px; font-size: 14px; font-weight: 500;
-      border: 1px solid transparent; cursor: pointer; white-space: nowrap;
+    /* Right chevron — points down when expanded, right when collapsed */
+    .ow-btn-chevron {
+      display: inline-flex;
+      align-items: center;
+      color: #64676a;
+      flex-shrink: 0;
+      transform: rotate(0deg);        /* expanded = chevron points down */
+      transition: transform 150ms ease;
     }
-    .ow-btn-secondary { background: #ddddde; border-color: #ddddde; color: #282c2f; }
-    .ow-btn-secondary:hover { background: #cbcccd; }
-    .ow-btn-primary   { background: #1861f2; border-color: #1861f2; color: #fff; }
-    .ow-btn-primary:hover { background: #1451cc; }
-
-    /* Table */
-    .ow-table-wrap { flex: 1; overflow-y: auto; overflow-x: auto; min-height: 0; }
-    .ow-table { width: 100%; border-collapse: collapse; font-size: 14px; color: #282c2f; }
-
-    /* Table header — Figma: grey bg, 14px medium */
-    .ow-table thead tr { background: #f6f6f7; border-bottom: 1px solid #ddddde; }
-    .ow-table th {
-      padding: 8px 12px; font-size: 14px; font-weight: 500;
-      color: #282c2f; text-align: left; white-space: nowrap; border: none;
+    .ow-acc-btn.accordion-button.collapsed .ow-btn-chevron {
+      transform: rotate(-90deg);      /* collapsed = chevron points right */
     }
-    .ow-sort-arrow { color: #64676a; font-size: 11px; margin-left: 2px; }
 
-    /* Rows */
-    .ow-table tbody tr { border-bottom: 1px solid #edeeee; }
-    .ow-table tbody tr:hover { background: #f6f6f7; }
-    .ow-table td { padding: 8px 12px; vertical-align: middle; border: none; }
+    /* Label: takes remaining space — explicit color beats Bootstrap's cascade on the parent button */
+    .ow-btn-label {
+      flex: 1;
+      color: #282c2f;
+      font-size: 14px;
+      font-weight: 600;
+    }
 
-    /* Critical row — Figma: 3px red left border, light pink bg */
-    .ow-row-critical td:first-child { border-left: 3px solid #bc2426; padding-left: 9px; }
-    .ow-row-critical { background: #fff8f8 !important; }
-
-    /* Patient cell */
-    .ow-pt-name { font-weight: 500; white-space: nowrap; }
-    .ow-pt-pid  { font-size: 12px; color: #64676a; }
-
-    /* Status badges */
-    .ow-badges { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+    /* Count badge — 24px circle matching Figma */
     .ow-badge {
-      display: inline-flex; align-items: center;
-      padding: 2px 10px; border-radius: 16px;
-      font-size: 13px; font-weight: 500; white-space: nowrap;
-      border: 1.5px solid transparent;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 24px;
+      height: 24px;
+      padding: 0 7px;
+      border-radius: 12px;
+      background: #e3e4e5;
+      color: #64676a;
+      font-family: 'Inter', sans-serif;
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1;
+      flex-shrink: 0;
     }
-    /* Critical — Figma: dark red filled */
-    .ow-badge-critical  { background: #bc2426; color: #fff; border-color: #bc2426; }
-    /* New — Figma: orange OUTLINE (transparent bg, orange border+text) */
-    .ow-badge-new       { background: transparent; color: #c47900; border-color: #c47900; }
-    /* In progress — Figma: blue300 filled */
-    .ow-badge-inprogress{ background: #bae0ff; color: #282c2f; border-color: #bae0ff; }
-    /* Completed — Figma: green300 filled */
-    .ow-badge-completed { background: #94e4b3; color: #282c2f; border-color: #94e4b3; }
-    /* Pending — Figma: grey filled */
-    .ow-badge-pending   { background: #ddddde; color: #64676a; border-color: #ddddde; }
-    /* Cancelled — Figma: dark red filled */
-    .ow-badge-cancelled { background: #bc2426; color: #fff; border-color: #bc2426; }
+    .ow-badge--blue {
+      background: #1861f2;
+      color: #fff;
+    }
 
-    /* Tasks/orders column */
-    .ow-tasks-txt { color: #64676a; }
-    .ow-info-icon { color: #a9aaac; vertical-align: middle; margin-left: 4px; cursor: help; }
+    /* ── Order row ── */
+    .ow-order-row {
+      padding: 12px 16px;
+      background: #f6f6f7;
+      border: none;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      cursor: pointer;
+      transition: background 120ms ease;
+    }
+    .ow-order-row:hover { background: #edeeee; }
 
-    /* Column minimum widths */
-    .ow-th-time, .ow-td-time       { min-width: 105px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-    .ow-th-patient, .ow-td-patient { min-width: 120px; }
-    .ow-th-status, .ow-td-status   { min-width: 120px; }
-    .ow-th-tasks, .ow-td-tasks     { min-width: 140px; white-space: nowrap; }
-    .ow-th-unit, .ow-td-unit       { min-width: 80px;  white-space: nowrap; }
-    .ow-th-clinician, .ow-td-clinician   { min-width: 130px; white-space: nowrap; }
-    .ow-th-assignedby, .ow-td-assignedby { min-width: 130px; white-space: nowrap; }
+    /* Headline */
+    .ow-order-headline {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: nowrap;
+      overflow: hidden;
+    }
+    /* Orange "!" urgency icon — matches Figma filled circle */
+    .ow-urgency-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px;
+      height: 16px;
+      min-width: 16px;
+      border-radius: 50%;
+      background: #e8622a;
+      color: #fff;
+      font-family: 'Inter', sans-serif;
+      font-size: 10px;
+      font-weight: 800;
+      line-height: 1;
+      flex-shrink: 0;
+      user-select: none;
+    }
+    .ow-order-name {
+      font-family: 'Inter', sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary, #282c2f);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex-shrink: 1;
+      min-width: 0;
+    }
+    .ow-bull {
+      color: #a0a3a5;
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+    .ow-patient-name {
+      font-family: 'Inter', sans-serif;
+      font-size: 14px;
+      font-weight: 400;
+      color: var(--text-primary, #282c2f);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex-shrink: 2;
+      min-width: 0;
+    }
 
-    /* Empty state */
-    .ow-empty { padding: 24px; text-align: center; color: #64676a; font-size: 13px; }
+    /* Description — clamp to 3 lines */
+    .ow-order-desc {
+      font-family: 'Inter', sans-serif;
+      font-size: 13px;
+      font-weight: 400;
+      color: #64676a;
+      line-height: 18px;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* Metadata line — wraps fully, no truncation */
+    .ow-order-meta {
+      font-family: 'Inter', sans-serif;
+      font-size: 12px;
+      color: #a0a3a5;
+      line-height: 16px;
+    }
+
+    /* Empty section placeholder */
+    .ow-empty-row {
+      padding: 12px 14px;
+      font-family: 'Inter', sans-serif;
+      font-size: 13px;
+      color: #a0a3a5;
+      background: #f6f6f7;
+    }
   `
 })
 export class OrdersWidget {
   private svc = inject(OrdersService);
 
-  searchText   = signal('');
-  // ASSUMPTION: "My open tasks" active by default — matches Figma default state
-  quickFilter  = signal<'all' | 'my-tasks' | 'my-open' | 'referrals'>('my-open');
-  // ASSUMPTION: Active view-filter chips are mocked initial values
-  activeFilters = signal<string[]>(['2102Y', '2102Y', 'Ward order', 'Referral order', 'Phone order', 'New', 'In progress']);
+  // ASSUMPTION: current user is Dr. Sabine Keller (shown in app header)
+  private readonly ME = 'Dr. Sabine Keller';
 
-  /** Orders sorted with critical first, then filtered by search text. */
-  visibleOrders = computed(() => {
-    const q = this.searchText().toLowerCase().trim();
-    return this.svc.caOrders()
-      .filter(o => !q || o.patient.toLowerCase().includes(q) || o.orderName.toLowerCase().includes(q))
-      .sort((a, b) => (a.severity === 'critical' ? 0 : 1) - (b.severity === 'critical' ? 0 : 1));
-  });
+  activeTab = signal<'orders' | 'tasks'>('orders');
 
-  clearFilters() {
-    this.searchText.set('');
-    this.quickFilter.set('all');
-    this.activeFilters.set([]);
+  get orderSections(): OrderSection[] {
+    const orders = this.svc.caOrders().filter(o =>
+      o.status !== 'cancelled' && o.assignedTo === this.ME
+    );
+    return [
+      { label: 'New',         items: orders.filter(o => o.status === 'new'),         startCollapsed: false },
+      { label: 'In progress', items: orders.filter(o => o.status === 'in-progress'), startCollapsed: false },
+      { label: 'Completed',   items: orders.filter(o => o.status === 'completed'),   startCollapsed: true  },
+    ];
   }
 
-  removeActiveFilter(i: number) {
-    this.activeFilters.update(fs => fs.filter((_, idx) => idx !== i));
+  get taskSections(): TaskSection[] {
+    // "Tasks assigned to me" = tasks from orders where I am the responsible person (assignedTo)
+    const myOrderLabels = new Set(
+      this.svc.caOrders()
+        .filter(o => o.assignedTo === this.ME)
+        .map(o => `Order ${o.id}`)
+    );
+    const tasks = this.svc.caTaskRows().filter(t =>
+      t.status !== 'cancelled' &&
+      (t.nurse === this.ME || myOrderLabels.has(t.sourceLabel))
+    );
+    return [
+      { label: 'New',         items: tasks.filter(t => t.status === 'new'),         startCollapsed: false },
+      { label: 'In progress', items: tasks.filter(t => t.status === 'in-progress'), startCollapsed: false },
+      { label: 'Completed',   items: tasks.filter(t => t.status === 'completed'),   startCollapsed: true  },
+    ];
   }
 
-  statusClass(s: string): string {
-    const m: Record<string, string> = {
-      'new':         'ow-badge-new',
-      'in-progress': 'ow-badge-inprogress',
-      'completed':   'ow-badge-completed',
-      'pending':     'ow-badge-pending',
-      'cancelled':   'ow-badge-cancelled',
-    };
-    return m[s] ?? '';
-  }
+  trackByLabel(_i: number, s: { label: string }): string { return s.label; }
 
-  statusLabel(s: string): string {
-    const m: Record<string, string> = {
-      'new':         'New',
-      'in-progress': 'In progress',
-      'completed':   'Completed',
-      'pending':     'Pending',
-      'cancelled':   'Cancelled',
-    };
-    return m[s] ?? s;
+  descFor(id: string): string {
+    return ORDER_DESC[id] ?? 'Order details available in the patient record.';
   }
 }

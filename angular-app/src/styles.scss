@@ -60,6 +60,50 @@ app-root {
 
 /* Tab bar is now component-scoped CSS in settings.ts; no global overrides needed */
 
+/* ── Orders widget accordion (app-orders-widget) ──────────────────────────
+   Must be global so Bootstrap accordion styles are properly overridden.
+   ────────────────────────────────────────────────────────────────────────── */
+.ow-accordion .accordion-button {
+  display: flex !important;
+  align-items: center !important;
+  height: 44px !important;
+  gap: 8px !important;
+  padding-left: 16px !important;
+  padding-right: 16px !important;
+  font-family: 'Inter', sans-serif !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  color: #282c2f !important;
+  background-color: #f6f6f7 !important;
+  box-shadow: none !important;
+}
+.ow-accordion .accordion-header {
+  background-color: #f6f6f7 !important;
+}
+.ow-accordion .accordion-button:not(.collapsed) {
+  color: #282c2f !important;
+  background-color: #f6f6f7 !important;
+  box-shadow: none !important;
+}
+.ow-accordion .accordion-button:hover {
+  background-color: #edeeee !important;
+}
+.ow-accordion .accordion-button::after {
+  display: none !important;
+}
+.ow-accordion .accordion-body {
+  padding: 0 !important;
+  background: #f6f6f7 !important;
+}
+.ow-accordion .accordion-item {
+  border: none !important;
+  border-top: 1px solid #e3e4e5 !important;
+  border-radius: 0 !important;
+}
+.ow-accordion .accordion-item:first-child {
+  border-top: none !important;
+}
+
 /* ng-select dropdown panels appended to body must sit above Bootstrap modals (z-index 1055) */
 .ng-dropdown-panel {
   z-index: 1060 !important;

@@ -689,7 +689,7 @@ interface OsAdminSet {
                                     <span spineDecorativeChip [chipId]="'ft-' + field.id" color="slate">{{ omFieldTypeLabel(field.fieldType) }}</span>
                                     <span class="om-field-card-lbl">{{ field.displayLabel }}</span>
                                     <button type="button" class="btn btn-icon btn-sm ms-auto" aria-label="Delete field" (click)="$event.stopPropagation()">
-                                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                      <span class="icon icon-trash icon-size-2"></span>
                                     </button>
                                     <svg class="om-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none"
                                          [style.transform]="omFieldExpanded().has(field.id) ? 'rotate(180deg)' : 'rotate(0)'">
@@ -809,7 +809,7 @@ interface OsAdminSet {
                                     <span class="om-field-card-lbl">{{ sec.name }}</span>
                                     <button type="button" class="btn btn-icon btn-sm ms-auto" aria-label="Delete section"
                                             (click)="removeExecSection(entry.id, sec.id, $event)">
-                                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                      <span class="icon icon-trash icon-size-2"></span>
                                     </button>
                                     <svg class="om-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none"
                                          [style.transform]="omExecSectionExpanded().has(sec.id) ? 'rotate(180deg)' : 'rotate(0)'">
@@ -862,7 +862,7 @@ interface OsAdminSet {
                                             <span *ngIf="ef.required" spineDecorativeBadge color="fuchsia" style="font-size:10px;margin-left:4px">required</span>
                                             <button type="button" class="btn btn-icon btn-sm ms-auto" aria-label="Delete field"
                                                     (click)="removeExecField(entry.id, sec.id, ef.id, $event)">
-                                              <svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                              <span class="icon icon-trash icon-size-2"></span>
                                             </button>
                                             <svg class="om-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none"
                                                  [style.transform]="omExecFieldExpanded().has(ef.id) ? 'rotate(180deg)' : 'rotate(0)'">
@@ -1039,7 +1039,7 @@ interface OsAdminSet {
                         <td class="bc-td bc-td--action">
                           <div class="bc-action-btns">
                             <button type="button" class="btn btn-icon btn-sm" aria-label="Delete" (click)="removeBcRow(row.id)">
-                              <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                              <span class="icon icon-trash icon-size-2"></span>
                             </button>
                           </div>
                         </td>
@@ -1265,10 +1265,7 @@ interface OsAdminSet {
                           </button>
                           <button type="button" class="adm-icon-btn" aria-label="Delete template"
                                   (click)="tmplConfirmDelete(t.id)">
-                            <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-                              <path d="M3 5h14M8 5V3h4v2M6 5v11a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V5"
-                                    stroke="#64676a" stroke-width="1.5" stroke-linecap="round"/>
-                            </svg>
+                            <span class="icon icon-trash icon-size-2"></span>
                           </button>
                         </div>
                       </div>
@@ -1643,10 +1640,7 @@ interface OsAdminSet {
                               </button>
                               <button type="button" class="adm-icon-btn" aria-label="Delete order set"
                                       (click)="osAdminDeleteConfirmId.set(s.id); $event.stopPropagation()">
-                                <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-                                  <path d="M3 5h14M8 5V3h4v2M6 5v11a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V5"
-                                        stroke="#64676a" stroke-width="1.5" stroke-linecap="round"/>
-                                </svg>
+                                <span class="icon icon-trash icon-size-2"></span>
                               </button>
                             </div>
                             <div *ngIf="osaFilteredSets().length === 0" class="tmpl-empty-state">

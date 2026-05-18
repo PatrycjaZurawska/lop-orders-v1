@@ -52,7 +52,7 @@ export interface Patient {
       background: var(--bg-card-default, #ffffff);
       border-radius: var(--borderradius_two, 16px);
       box-shadow: var(--softshadow, 0 3px 6px 0 rgba(48, 52, 55, 0.10));
-      width: 552px;
+      width: 640px;
       padding: 24px;
       display: flex;
       flex-direction: column;
@@ -130,6 +130,13 @@ export interface Patient {
     /* Hover — --table-row-hover = --gray150 = #ddddde (both row types) */
     .rp-row:hover {
       background: var(--table-row-hover, #ddddde) !important;
+    }
+
+    /* Widen first column (Social security number) */
+    .rp-header-row .rp-header-cell:first-child,
+    .rp-row .rp-cell:first-child {
+      flex: 2 0 0;
+      min-width: 180px;
     }
 
     /* Data cells — flex-1, --spacing_one padding, Inter Regular 16px/24px, --text-primary */

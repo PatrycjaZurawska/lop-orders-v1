@@ -100,7 +100,7 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
                 </button>
                 <div class="ca-sched-date-field">
                   <span class="ca-sched-date-text">{{ formatSchedDate(schedDate) }}</span>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="ca-sched-date-edit"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                  <i class="icon icon-edit icon-size-1 ca-sched-date-edit"></i>
                 </div>
                 <button type="button" class="btn btn-secondary btn-sm ca-sched-nav-btn" (click)="nextSchedDay()" aria-label="Next day">
                   <svg width="7" height="12" viewBox="0 0 7 12" fill="none"><path d="M1 1l5 5-5 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -111,6 +111,7 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
             <div class="ca-tab ca-tab-filler" *ngIf="activeTab !== 'schedule'"></div>
           </div>
 
+
           <!-- ── Overdue tasks banner ─────────────────────────────────────── -->
           <ngb-alert *ngIf="showOverdueBanner" type="warning" [dismissible]="false" class="ca-overdue-alert mb-0">
             <svg class="flex-shrink-0" width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -118,7 +119,7 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
               <path d="M8 6.5V9.5" stroke="white" stroke-width="1.5" stroke-linecap="round"/>
               <circle cx="8" cy="11.5" r="0.75" fill="white"/>
             </svg>
-            There are {{ overduePatientCount }} patient{{ overduePatientCount === 1 ? '' : 's' }} with overdue tasks.
+            There are {{ overdueTaskCount }} overdue task{{ overdueTaskCount === 1 ? '' : 's' }}.
             <button type="button" class="ca-overdue-link" (click)="goToOverdueTasks()">See overdue tasks</button>
             <button type="button" class="ca-overdue-close" aria-label="Close" (click)="showOverdueBanner = false">
               <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
@@ -443,7 +444,7 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
                                     <span class="ca-dp-sched-chip">{{ st }}</span>
                                   </ng-container>
                                   <button type="button" class="ca-dp-sched-edit-btn" aria-label="Edit schedule">
-                                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M11.5 2.5a1.414 1.414 0 0 1 2 2L5 13H3v-2L11.5 2.5z" stroke="#64676a" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                    <i class="icon icon-edit icon-size-1"></i>
                                   </button>
                                 </div>
                               </div>
@@ -464,28 +465,13 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
                                 </div>
                               </div>
 
-                              <!-- Mandatory comment for terminal statuses -->
+                              <!-- Reason (always read-only — captured via modal before status is applied) -->
                               <ng-container *ngIf="t.status === 'cancelled' || t.status === 'deferred' || t.status === 'not-performed'">
-                                <!-- Edit mode -->
-                                <div class="ca-dp-detail-row ca-dp-status-comment-row" *ngIf="!statusCommentSavedMap[ti]">
-                                  <span class="ca-dp-detail-label ca-dp-detail-label--required">
+                                <div class="ca-dp-detail-row">
+                                  <span class="ca-dp-detail-label">
                                     {{ t.status === 'not-performed' ? 'Reason not performed' : t.status === 'deferred' ? 'Reason for deferral' : 'Reason for cancellation' }}:
                                   </span>
-                                  <div class="ca-dp-detail-value">
-                                    <textarea class="ca-dp-comment-textarea" rows="2"
-                                              [placeholder]="t.status === 'not-performed' ? 'Why was this task not performed?' : t.status === 'deferred' ? 'Why was this task deferred?' : 'Why was this task cancelled?'"
-                                              [(ngModel)]="t.comment"></textarea>
-                                    <div class="ca-dp-comment-actions mt-1">
-                                      <button type="button" class="btn btn-sm btn-primary"
-                                              [disabled]="!t.comment || t.comment.trim() === ''"
-                                              (click)="saveStatusComment(ti)">Save comment</button>
-                                    </div>
-                                  </div>
-                                </div>
-                                <!-- Read-only mode -->
-                                <div class="ca-dp-detail-row" *ngIf="statusCommentSavedMap[ti]">
-                                  <span class="ca-dp-detail-label">Comment:</span>
-                                  <span class="ca-dp-detail-value ca-dp-detail-text">{{ t.comment }}</span>
+                                  <span class="ca-dp-detail-value ca-dp-detail-text">{{ t.comment || '—' }}</span>
                                 </div>
                               </ng-container>
 
@@ -811,26 +797,13 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
                                 </div>
                               </div>
 
-                              <!-- Mandatory comment for terminal statuses -->
+                              <!-- Reason (always read-only — captured via modal before status is applied) -->
                               <ng-container *ngIf="occ.status === 'cancelled' || occ.status === 'deferred' || occ.status === 'not-performed'">
-                                <div class="ca-dp-detail-row ca-dp-status-comment-row" *ngIf="!taskOccStatusCommentSavedMap[oi]">
-                                  <span class="ca-dp-detail-label ca-dp-detail-label--required">
+                                <div class="ca-dp-detail-row">
+                                  <span class="ca-dp-detail-label">
                                     {{ occ.status === 'not-performed' ? 'Reason not performed' : occ.status === 'deferred' ? 'Reason for deferral' : 'Reason for cancellation' }}:
                                   </span>
-                                  <div class="ca-dp-detail-value">
-                                    <textarea class="ca-dp-comment-textarea" rows="2"
-                                              [placeholder]="occ.status === 'not-performed' ? 'Why was this not performed?' : occ.status === 'deferred' ? 'Why was this deferred?' : 'Why was this cancelled?'"
-                                              [(ngModel)]="occ.comment"></textarea>
-                                    <div class="ca-dp-comment-actions mt-1">
-                                      <button type="button" class="btn btn-sm btn-primary"
-                                              [disabled]="!occ.comment || occ.comment.trim() === ''"
-                                              (click)="saveOccStatusComment(oi)">Save comment</button>
-                                    </div>
-                                  </div>
-                                </div>
-                                <div class="ca-dp-detail-row" *ngIf="taskOccStatusCommentSavedMap[oi]">
-                                  <span class="ca-dp-detail-label">Comment:</span>
-                                  <span class="ca-dp-detail-value ca-dp-detail-text">{{ occ.comment }}</span>
+                                  <span class="ca-dp-detail-value ca-dp-detail-text">{{ occ.comment || '—' }}</span>
                                 </div>
                               </ng-container>
 
@@ -1023,15 +996,8 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
                        [class.ca-sched-v2-row-alt]="i % 2 === 1"
                        [class.ca-sched-v2-task-row--critical]="patient.severity === 'critical'">
                     <div class="ca-sched-v2-lc ca-sched-v2-task-name-cell ca-sched-v2-task-name-cell--clickable" (click)="openTaskDetailByName(patient.pid, grp.taskName)">
-                      <span *ngIf="patient.severity === 'critical'" class="ca-sched-crit-icon" title="Critical">
-                        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-                          <circle cx="8" cy="8" r="8" fill="#d82f33"/>
-                          <path d="M8 4.5v3.5" stroke="white" stroke-width="1.5" stroke-linecap="round"/>
-                          <circle cx="8" cy="11" r="0.875" fill="white"/>
-                        </svg>
-                      </span>
                       <span class="ca-sched-task-name-text">{{ grp.taskName }}</span>
-                      <span *ngIf="hasOverdueOccurrence(grp.occurrences)" class="ca-overdue-dot" title="Overdue" style="margin-left:5px;cursor:default;flex-shrink:0"></span>
+                      <span *ngIf="hasOverdueOccurrence(grp.occurrences)" class="ca-overdue-dot" title="Overdue"></span>
                     </div>
                     <div class="ca-sched-v2-tc ca-sched-v2-occ-cell" *ngFor="let h of schedHours">
                       <ng-container *ngFor="let occ of grp.occurrences">
@@ -1144,21 +1110,6 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
           {{ schedStatusLabel(s) }}
         </button>
       </ng-container>
-    </div>
-
-    <!-- Reason popup (Cancelled / Deferred / Not performed) - anchored near selection -->
-    <div class="ca-reason-backdrop" *ngIf="reasonModal" (click)="cancelReason()"></div>
-    <div class="ca-reason-popup" *ngIf="reasonModal"
-         [style.top.px]="reasonModal.top"
-         [style.left.px]="reasonModal.left">
-      <div class="ca-reason-popup-label">Comment</div>
-      <textarea class="ca-reason-textarea" rows="4"
-                [(ngModel)]="reasonModal.reason"
-                placeholder="Enter reason..."></textarea>
-      <div class="ca-reason-modal-actions">
-        <button type="button" class="ca-reason-save-btn" (click)="saveReason()">Save reason</button>
-        <button type="button" class="ca-reason-cancel-btn" (click)="cancelReason()">Cancel</button>
-      </div>
     </div>
 
     <!-- ── Completion modal — order detail task (NgbModal template ref) ── -->
@@ -1340,6 +1291,29 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
       </div>
     </ng-template>
 
+    <!-- ── Reason modal — shared for not-performed / deferred / cancelled ── -->
+    <ng-template #reasonTpl>
+      <div class="modal-header">
+        <h5 class="modal-title">{{ reasonState?.title }}</h5>
+        <button type="button" class="btn btn-icon ms-auto" aria-label="Close" (click)="cancelReasonModal()">
+          <span class="icon icon-cancel-large icon-size-2"></span>
+        </button>
+      </div>
+      <div class="modal-body">
+        <label class="form-label fw-semibold">Reason <span class="text-danger">*</span></label>
+        <textarea class="form-control mt-1" rows="3"
+                  [placeholder]="reasonState?.placeholder ?? ''"
+                  [(ngModel)]="reasonState!.reason"
+                  cdkFocusInitial></textarea>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" (click)="cancelReasonModal()">Cancel</button>
+        <button type="button" class="btn btn-success"
+                [disabled]="!reasonState?.reason?.trim()"
+                (click)="confirmReason()">Confirm</button>
+      </div>
+    </ng-template>
+
     </ng-template>
   `,
   styles: `
@@ -1397,9 +1371,12 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
     }
     .ca-overdue-dot {
       display: inline-block;
-      width: 8px; height: 8px; border-radius: 50%;
+      width: 8px; height: 8px; min-width: 8px; min-height: 8px;
+      border-radius: 50%;
       background: #d82f33;
       flex-shrink: 0; cursor: default;
+      line-height: 1; vertical-align: middle;
+      box-sizing: content-box; padding: 0; border: none;
     }
     .ca-overdue-tip {
       display: none;
@@ -1577,6 +1554,7 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
       flex: 1; display: flex; flex-direction: row; position: relative;
       overflow: hidden;
       padding: 8px 8px 8px 16px;
+      gap: 8px;
     }
     .ca-orders-area .ca-table-scroll {
       flex: 1; overflow-y: auto; overflow-x: auto;
@@ -2064,7 +2042,7 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
     /* ======================================================
        SCHEDULE VIEW
        ====================================================== */
-    .ca-schedule-area { flex: 1; overflow: hidden; display: flex; flex-direction: row; padding-left: 16px; }
+    .ca-schedule-area { flex: 1; overflow: hidden; display: flex; flex-direction: row; padding-left: 16px; gap: 8px; }
     .ca-schedule { flex: 1; overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
     .ca-sched-v2-task-name-cell--clickable { cursor: pointer; }
     .ca-sched-v2-task-name-cell--clickable:hover { background: rgba(0,0,0,0.04); }
@@ -2083,7 +2061,7 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
       cursor: default; user-select: none;
     }
     .ca-sched-date-text { white-space: nowrap; flex: 1; }
-    .ca-sched-date-edit { opacity: 0.45; flex-shrink: 0; }
+    .ca-sched-date-edit { opacity: 0.45; flex-shrink: 0; display: inline-block; vertical-align: middle; }
 
     /* Toolbar */
     .ca-sched-toolbar {
@@ -2286,7 +2264,7 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
     .ca-sched-v2-dd-btn   { display: flex; align-items: center; gap: 4px; min-width: 80px; justify-content: space-between; }
 
     /* Occurrence label text */
-    .ca-sched-v2-occ-btn  { flex-direction: row; gap: 3px; width: auto; max-width: 56px; overflow: hidden; }
+    .ca-sched-v2-occ-btn  { flex-direction: row; gap: 3px; width: auto; max-width: 56px; overflow: visible; }
     .ca-sched-v2-occ-lbl  {
       font-family: 'Inter', sans-serif; font-size: 11px; font-weight: 500;
       color: #282c2f; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -2439,7 +2417,7 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
 
     /* Occurrence cells */
     .ca-sched-v2-occ-cell {
-      justify-content: center; cursor: default;
+      justify-content: center; cursor: default; overflow: visible;
     }
     .ca-sched-v2-occ-cell:hover { background: rgba(24, 97, 242, 0.05); }
 
@@ -2452,9 +2430,9 @@ import { OverdueTasksModal } from '../overdue-tasks-modal/overdue-tasks-modal';
     }
     .ca-sched-v2-occ-btn:hover { background: rgba(24, 97, 242, 0.1); }
 
-    /* Status icon inside button — sized at 20px to match Figma FilledStatus */
+    /* Status icon inside button — sized at 22px so it fits without clipping */
     .ca-sched-v2-occ-icon { display: flex; align-items: center; justify-content: center; }
-    .ca-sched-v2-occ-icon svg { width: 20px; height: 20px; display: block; }
+    .ca-sched-v2-occ-icon svg { width: 22px; height: 22px; display: block; overflow: visible; }
 
     /* More button */
     .ca-sched-v2-more-btn {
@@ -2625,12 +2603,35 @@ export class CareActions implements OnChanges {
   @ViewChild('occCompletionTpl')   private occCompletionTpl!: TemplateRef<any>;
   @ViewChild('taskRowCompletionTpl') private taskRowCompletionTpl!: TemplateRef<any>;
   @ViewChild('schedCompletionTpl') private schedCompletionTpl!: TemplateRef<any>;
+  @ViewChild('reasonTpl')          private reasonTpl!: TemplateRef<any>;
   private activeCompletionModalRef: NgbModalRef | null = null;
+
+  reasonState: { title: string; placeholder: string; reason: string; applyFn: (r: string) => void } | null = null;
+
+  private openReasonModal(title: string, placeholder: string, applyFn: (r: string) => void): void {
+    this.reasonState = { title, placeholder, reason: '', applyFn };
+    this.activeCompletionModalRef = this.modalService.open(this.reasonTpl, { centered: true });
+    this.activeCompletionModalRef.dismissed.subscribe(() => { this.reasonState = null; this.activeCompletionModalRef = null; });
+  }
+
+  confirmReason(): void {
+    if (!this.reasonState || !this.reasonState.reason.trim()) return;
+    this.reasonState.applyFn(this.reasonState.reason.trim());
+    this.activeCompletionModalRef?.close();
+    this.activeCompletionModalRef = null;
+    this.reasonState = null;
+  }
+
+  cancelReasonModal(): void {
+    this.activeCompletionModalRef?.dismiss();
+    this.activeCompletionModalRef = null;
+    this.reasonState = null;
+  }
   private sanitizer     = inject(DomSanitizer);
 
   showFilterPanel    = false;
   showOrderTypeSub   = false;
-  filterAssignedToMe = false;
+  filterAssignedToMe = true;
   filterAssignedByMe = false;
   filterDueToday     = false;
   filterOrderTypes   = new Set<string>();
@@ -2674,6 +2675,10 @@ export class CareActions implements OnChanges {
   activeTab = 'orders';
   overdueFirst = false;
   showOverdueBanner = true;  // dismissible overdue tasks banner
+
+  get overdueTaskCount(): number {
+    return this.taskRows.filter(t => this.isTaskOverdue(t)).length;
+  }
 
   get overduePatientCount(): number {
     const pids = new Set(this.taskRows.filter(t => this.isTaskOverdue(t)).map(t => t.pid));
@@ -3019,10 +3024,26 @@ export class CareActions implements OnChanges {
     if (!this.statusMenu) return;
     const needsReason = ['cancelled', 'deferred', 'not-performed'].includes(status);
     if (needsReason) {
-      // Anchor the reason modal at same position
-      const { type, row, top, left } = this.statusMenu;
+      const { type, row } = this.statusMenu;
+      const titleMap: Record<string, string> = {
+        'cancelled': 'Reason for cancellation',
+        'deferred': 'Reason for deferral',
+        'not-performed': 'Reason not performed',
+      };
+      const placeholderMap: Record<string, string> = {
+        'cancelled': 'Why is this task cancelled?',
+        'deferred': 'Why is this task deferred?',
+        'not-performed': 'Why was this task not performed?',
+      };
       this.statusMenu = null;
-      this.reasonModal = { row, type, status, reason: '', top, left };
+      this.openReasonModal(titleMap[status] ?? 'Reason', placeholderMap[status] ?? 'Enter reason…', (reason) => {
+        if (type === 'sched') {
+          this.ordersService.updateSchedTaskStatus(row.id, status as ScheduleTask['status']);
+        } else {
+          row.status = status;
+        }
+        row.comment = reason;
+      });
       return;
     }
     if (status === 'completed' && this.statusMenu.type === 'task') {
@@ -3072,7 +3093,7 @@ export class CareActions implements OnChanges {
     } else {
       row.status = status;
     }
-    row.statusReason = this.reasonModal.reason;
+    row.comment = this.reasonModal.reason;
     this.reasonModal = null;
   }
   cancelReason(): void { this.reasonModal = null; }
@@ -3207,7 +3228,7 @@ export class CareActions implements OnChanges {
     }
   }
 
-  /** Intercepts order detail task status dropdown change; shows completion modal for 'completed'. */
+  /** Intercepts order detail task status dropdown change; shows completion modal for 'completed', reason modal for terminal statuses. */
   onOrderTaskStatusChange(event: Event, task: import('../orders.service').OrderDetailTask, ti: number): void {
     const sel = event.target as HTMLSelectElement;
     const newStatus = sel.value as import('../orders.service').OrderDetailTask['status'];
@@ -3219,6 +3240,22 @@ export class CareActions implements OnChanges {
       this.orderCompletionModal = { task, ti, performedAt: this.nowTimeString(), fieldValues, note: '', mc };
       this.activeCompletionModalRef = this.modalService.open(this.orderCompletionTpl, { centered: true });
       this.activeCompletionModalRef.dismissed.subscribe(() => { this.orderCompletionModal = null; this.activeCompletionModalRef = null; });
+      return;
+    }
+    if (newStatus === 'not-performed' || newStatus === 'deferred' || newStatus === 'cancelled') {
+      sel.value = task.status; // revert until reason confirmed
+      const labels: Record<string, { title: string; ph: string }> = {
+        'not-performed': { title: 'Reason not performed',   ph: 'Why was this task not performed?' },
+        'deferred':      { title: 'Reason for deferral',    ph: 'Why was this task deferred?' },
+        'cancelled':     { title: 'Reason for cancellation', ph: 'Why was this task cancelled?' },
+      };
+      const { title, ph } = labels[newStatus];
+      this.openReasonModal(title, ph, (reason) => {
+        task.status  = newStatus;
+        task.comment = reason;
+        this.statusCommentSavedMap[ti] = true;
+        this.onTaskStatusChange(ti);
+      });
       return;
     }
     task.status = newStatus;
@@ -3249,7 +3286,7 @@ export class CareActions implements OnChanges {
     this.statusCommentSavedMap[ti] = true;
   }
 
-  /** Intercepts task panel occurrence status dropdown change; shows completion modal for 'completed'. */
+  /** Intercepts task panel occurrence status dropdown change; shows completion modal for 'completed', reason modal for terminal statuses. */
   onOccStatusSelectChange(event: Event, occ: import('../orders.service').TaskOccurrence, oi: number): void {
     const sel = event.target as HTMLSelectElement;
     const newStatus = sel.value as import('../orders.service').TaskOccurrence['status'];
@@ -3261,6 +3298,22 @@ export class CareActions implements OnChanges {
       this.occCompletionModal = { occ, oi, performedAt: this.nowTimeString(), fieldValues, note: '', mc };
       this.activeCompletionModalRef = this.modalService.open(this.occCompletionTpl, { centered: true });
       this.activeCompletionModalRef.dismissed.subscribe(() => { this.occCompletionModal = null; this.activeCompletionModalRef = null; });
+      return;
+    }
+    if (newStatus === 'not-performed' || newStatus === 'deferred' || newStatus === 'cancelled') {
+      sel.value = occ.status; // revert until reason confirmed
+      const labels: Record<string, { title: string; ph: string }> = {
+        'not-performed': { title: 'Reason not performed',   ph: 'Why was this not performed?' },
+        'deferred':      { title: 'Reason for deferral',    ph: 'Why was this deferred?' },
+        'cancelled':     { title: 'Reason for cancellation', ph: 'Why was this cancelled?' },
+      };
+      const { title, ph } = labels[newStatus];
+      this.openReasonModal(title, ph, (reason) => {
+        occ.status  = newStatus;
+        occ.comment = reason;
+        this.taskOccStatusCommentSavedMap[oi] = true;
+        this.onOccStatusChange(oi);
+      });
       return;
     }
     occ.status = newStatus;
@@ -3539,6 +3592,17 @@ export class CareActions implements OnChanges {
 
   markSchedTask(newStatus: 'completed' | 'not-performed' | 'overdue'): void {
     if (!this.activeSchedTask) return;
+    if (newStatus === 'not-performed') {
+      const task = this.activeSchedTask;
+      this.openReasonModal('Reason not performed', 'Why was this task not performed?', (reason) => {
+        this.ordersService.updateSchedTaskStatus(task.id, 'not-performed');
+        task.comment                 = reason;
+        this.schedCompletionNote        = '';
+        this.schedCompletionMeasurement = '';
+        this.closeExecPanel();
+      });
+      return;
+    }
     this.ordersService.updateSchedTaskStatus(this.activeSchedTask.id, newStatus);
     this.schedCompletionNote        = '';
     this.schedCompletionMeasurement = '';
@@ -3639,17 +3703,17 @@ export class CareActions implements OnChanges {
       'in-progress':
         `<svg width="16" height="16" viewBox="9 7 14 14" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M15.9993 20.125C12.622 20.125 9.87427 17.3773 9.87427 14C9.87427 10.6227 12.6219 7.875 15.9993 7.875C19.3767 7.875 22.1243 10.6227 22.1243 14C22.1243 17.3773 19.3766 20.125 15.9993 20.125Z" fill="white"/><path d="M15.9993 8.75C13.1044 8.75 10.7493 11.1051 10.7493 14C10.7493 16.8949 13.1044 19.25 15.9993 19.25C18.8942 19.25 21.2493 16.8949 21.2493 14C21.2493 11.1051 18.8942 8.75 15.9993 8.75ZM15.9993 7C19.8653 7 22.9993 10.134 22.9993 14C22.9993 17.866 19.8653 21 15.9993 21C12.1333 21 8.99927 17.866 8.99927 14C8.99927 10.134 12.1333 7 15.9993 7Z" fill="#0097FF"/><path d="M15.9993 14.002V7.00195C19.8655 7.00195 22.9993 10.136 22.9993 14.002C23.0008 16.2056 21.9632 18.281 20.1995 19.602L15.9993 14.002Z" fill="#0097FF"/></svg>`,
       'completed':
-        `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="8" cy="8" r="8" fill="#2ebe74"/><path d="M4.5 8.5L6.5 10.5L11.5 5.5" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+        `<svg width="16" height="16" viewBox="-1 -1 18 18" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="8" cy="8" r="8" fill="#2ebe74"/><path d="M4.5 8.5L6.5 10.5L11.5 5.5" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
       'pending':
         `<svg width="16" height="16" viewBox="9 7 14 14" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M16 7C19.866 7 23 10.134 23 14C23 17.866 19.866 21 16 21C12.134 21 9 17.866 9 14C9 10.134 12.134 7 16 7Z" fill="#86888B"/><path d="M18.131 15.506L16.887 14.263V11.125C16.887 10.6418 16.4952 10.25 16.012 10.25C15.5288 10.25 15.137 10.6418 15.137 11.125V14.625C15.1378 14.8519 15.2267 15.0695 15.385 15.232L15.393 15.244L16.893 16.744C17.2349 17.0859 17.7891 17.0859 18.131 16.744C18.4729 16.4021 18.4729 15.8479 18.131 15.506Z" fill="white"/></svg>`,
       'cancelled':
         `<svg width="16" height="16" viewBox="9 7 14 14" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M16 21C12.134 21 9 17.866 9 14C9 10.134 12.134 7 16 7C19.866 7 23 10.134 23 14C23 17.866 19.866 21 16 21Z" fill="#F9423A"/><path d="M13.5251 11.5258C13.8668 11.1841 14.4208 11.1841 14.7625 11.5258L18.4748 15.2381C18.8165 15.579 18.8171 16.1324 18.4762 16.4741C18.4757 16.4746 18.4753 16.475 18.4748 16.4755C18.1331 16.8172 17.5791 16.8172 17.2374 16.4755L13.5251 12.7632C13.1834 12.4215 13.1834 11.8675 13.5251 11.5258Z" fill="white"/><path d="M13.5256 16.4749C13.1839 16.1332 13.1839 15.5792 13.5256 15.2375L17.2379 11.5252C17.5788 11.1835 18.1322 11.1829 18.4739 11.5238C18.4744 11.5243 18.4748 11.5247 18.4753 11.5252C18.817 11.8669 18.817 12.4209 18.4753 12.7626L14.763 16.4749C14.4213 16.8166 13.8673 16.8166 13.5256 16.4749Z" fill="white"/></svg>`,
       'not-performed':
-        `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="8" cy="8" r="8" fill="#86888b"/><path d="M5.5 5.5L10.5 10.5M10.5 5.5L5.5 10.5" stroke="white" stroke-width="1.5" stroke-linecap="round"/></svg>`,
+        `<svg width="16" height="16" viewBox="-1 -1 18 18" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="8" cy="8" r="8" fill="#86888b"/><path d="M5.5 5.5L10.5 10.5M10.5 5.5L5.5 10.5" stroke="white" stroke-width="1.5" stroke-linecap="round"/></svg>`,
       'deferred':
         `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="8" cy="8" r="6.5" stroke="#86888b" stroke-width="1.5" stroke-dasharray="3 2"/></svg>`,
       'overdue':
-        `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="8" cy="8" r="8" fill="#f89a2e"/><path d="M8 4.5V8.5L10.5 11" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+        `<svg width="16" height="16" viewBox="-1 -1 18 18" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="8" cy="8" r="8" fill="#f89a2e"/><path d="M8 4.5V8.5L10.5 11" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
     };
     return this.sanitizer.bypassSecurityTrustHtml(icons[status] ?? icons['new']);
   }

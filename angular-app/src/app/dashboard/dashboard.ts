@@ -1,19 +1,19 @@
 import { Component, Output, EventEmitter } from '@angular/core';
 import { RecentPatients } from '../recent-patients/recent-patients';
-import { MessagesWidget } from '../messages-widget/messages-widget';
+import { OrdersWidget } from '../orders-widget/orders-widget';
 import type { Patient } from '../recent-patients/recent-patients';
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [RecentPatients, MessagesWidget],
+  imports: [RecentPatients, OrdersWidget],
   template: `
     <main class="dashboard-main">
 
       <!-- Widget area -->
       <div class="widget-area">
         <app-recent-patients (patientSelected)="patientSelected.emit($event)" />
-        <app-messages-widget />
+        <app-orders-widget />
       </div>
 
     </main>
@@ -27,11 +27,9 @@ import type { Patient } from '../recent-patients/recent-patients';
       background: transparent; /* texture shows through */
     }
 
-    /* Widget area — two-column grid: recent patients | messages */
     .widget-area {
       flex: 1; overflow: auto;
-      display: grid;
-      grid-template-columns: auto 1fr;
+      display: flex;
       gap: 12px;
       align-items: start;
       align-content: start;

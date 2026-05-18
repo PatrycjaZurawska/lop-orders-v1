@@ -257,7 +257,6 @@ const PATIENT_MODULES = [
                     <tr class="pc-db-med-row"><td class="pc-db-med-route">Oral</td><td class="pc-db-med-name">Empagliflozin</td><td class="pc-db-med-dose">10 mg 1×1</td></tr>
                     <tr class="pc-db-med-row"><td class="pc-db-med-route">Oral</td><td class="pc-db-med-name">Metformin</td><td class="pc-db-med-dose">500 mg 2×1</td></tr>
                   </table>
-                  <div class="pc-db-card-footer">Provided by Better Medications</div>
                 </div>
 
                 <div class="pc-db-card">
@@ -284,14 +283,14 @@ const PATIENT_MODULES = [
                   <div class="pc-db-jv-row pc-db-jv-row--own">
                     <span class="pc-db-jv-date">22.01.2024</span>
                     <span class="pc-db-jv-type">TRI</span>
-                    <span class="pc-db-jv-desc">Mild URTI. Sore throat. N...</span>
+                    <span class="pc-db-jv-desc">Mild URTI. Sore throat. No cough or SOB. Self-resolving.</span>
                   </div>
                   <div class="pc-db-jv-section-label">Latest entries</div>
-                  <div class="pc-db-jv-row"><span class="pc-db-jv-date">01.09.2024</span><span class="pc-db-jv-type">MED</span><span class="pc-db-jv-desc">Treatment Adjustment –...</span></div>
-                  <div class="pc-db-jv-row"><span class="pc-db-jv-date">22.01.2024</span><span class="pc-db-jv-type">TRI</span><span class="pc-db-jv-desc">Mild URTI. Sore throat. N...</span></div>
-                  <div class="pc-db-jv-row"><span class="pc-db-jv-date">21.06.2024</span><span class="pc-db-jv-type">MED</span><span class="pc-db-jv-desc">Follow-Up – Improved BP...</span></div>
-                  <div class="pc-db-jv-row"><span class="pc-db-jv-date">05.03.2023</span><span class="pc-db-jv-type">DIA</span><span class="pc-db-jv-desc">Medication Initiation – Ra...</span></div>
-                  <div class="pc-db-jv-row"><span class="pc-db-jv-date">03.02.2023</span><span class="pc-db-jv-type">TRI</span><span class="pc-db-jv-desc">Initial Assessment – Diab...</span></div>
+                  <div class="pc-db-jv-row"><span class="pc-db-jv-date">01.09.2024</span><span class="pc-db-jv-type">MED</span><span class="pc-db-jv-desc">Treatment Adjustment – Metformin dose increased to 1000mg</span></div>
+                  <div class="pc-db-jv-row"><span class="pc-db-jv-date">22.01.2024</span><span class="pc-db-jv-type">TRI</span><span class="pc-db-jv-desc">Mild URTI. Sore throat. No cough or SOB. Self-resolving.</span></div>
+                  <div class="pc-db-jv-row"><span class="pc-db-jv-date">21.06.2024</span><span class="pc-db-jv-type">MED</span><span class="pc-db-jv-desc">Follow-Up – Improved BP control, continue current therapy</span></div>
+                  <div class="pc-db-jv-row"><span class="pc-db-jv-date">05.03.2023</span><span class="pc-db-jv-type">DIA</span><span class="pc-db-jv-desc">Medication Initiation – Ramipril 5mg started for hypertension</span></div>
+                  <div class="pc-db-jv-row"><span class="pc-db-jv-date">03.02.2023</span><span class="pc-db-jv-type">TRI</span><span class="pc-db-jv-desc">Initial Assessment – Diabetes Type 2, HbA1c 58 mmol/mol</span></div>
                 </div>
 
                 <div class="pc-db-card pc-db-card--pad20">
@@ -381,7 +380,6 @@ const PATIENT_MODULES = [
                     <span class="pc-db-card-title">LAB</span>
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M20.4697 12.4697C20.6104 12.3291 20.8011 12.25 21 12.25C21.1989 12.25 21.3897 12.3291 21.5304 12.4697C21.671 12.6104 21.75 12.8011 21.75 13V18C21.7561 18.4942 21.6632 18.9845 21.4769 19.4422C21.2906 19.8999 21.0146 20.3157 20.6651 20.6651C20.3157 21.0146 19.8999 21.2906 19.4422 21.4769C18.9845 21.6632 18.4942 21.7561 18 21.75H6.00003C5.5059 21.7561 5.01555 21.6632 4.55786 21.4769C4.10016 21.2906 3.68436 21.0146 3.33493 20.6651C2.9855 20.3157 2.7095 19.8999 2.52318 19.4422C2.33687 18.9845 2.24399 18.4942 2.25003 18V6.00003C2.24399 5.5059 2.33687 5.01555 2.52318 4.55786C2.7095 4.10016 2.9855 3.68436 3.33493 3.33493C3.68436 2.9855 4.10016 2.7095 4.55786 2.52318C5.01555 2.33687 5.5059 2.24399 6.00003 2.25003H11C11.1989 2.25003 11.3897 2.32905 11.5304 2.4697C11.671 2.61035 11.75 2.80112 11.75 3.00003C11.75 3.19894 11.671 3.38971 11.5304 3.53036C11.3897 3.67102 11.1989 3.75003 11 3.75003H6.00003C5.70269 3.74319 5.40704 3.79672 5.13097 3.90737C4.8549 4.01802 4.60413 4.18351 4.39382 4.39382C4.18351 4.60413 4.01802 4.8549 3.90737 5.13097C3.79672 5.40704 3.74319 5.70269 3.75003 6.00003V18C3.74319 18.2974 3.79672 18.593 3.90737 18.8691C4.01802 19.1452 4.18351 19.3959 4.39382 19.6062C4.60413 19.8166 4.8549 19.982 5.13097 20.0927C5.40704 20.2033 5.70269 20.2569 6.00003 20.25H18C18.2974 20.2569 18.593 20.2033 18.8691 20.0927C19.1452 19.982 19.3959 19.8166 19.6062 19.6062C19.8166 19.3959 19.982 19.1452 20.0927 18.8691C20.2033 18.593 20.2569 18.2974 20.25 18V13C20.25 12.8011 20.3291 12.6104 20.4697 12.4697Z" fill="#64676A"/><path d="M15.0001 2.25003H21.0001C21.199 2.25003 21.3898 2.32905 21.5304 2.4697C21.6711 2.61035 21.7501 2.80112 21.7501 3.00003V9.00003C21.7501 9.19894 21.6711 9.38971 21.5304 9.53036C21.3898 9.67101 21.199 9.75003 21.0001 9.75003C20.8012 9.75003 20.6104 9.67101 20.4698 9.53036C20.3291 9.38971 20.2501 9.19894 20.2501 9.00003V4.81003L10.5301 14.53C10.3895 14.6705 10.1988 14.7494 10.0001 14.7494C9.80134 14.7494 9.61071 14.6705 9.47009 14.53C9.39994 14.4607 9.34425 14.3782 9.30624 14.2872C9.26823 14.1962 9.24866 14.0986 9.24866 14C9.24866 13.9014 9.26823 13.8038 9.30624 13.7128C9.34425 13.6219 9.39994 13.5393 9.47009 13.47L19.1901 3.75003H15.0001C14.8012 3.75003 14.6104 3.67101 14.4698 3.53036C14.3291 3.38971 14.2501 3.19894 14.2501 3.00003C14.2501 2.80112 14.3291 2.61035 14.4698 2.4697C14.6104 2.32905 14.8012 2.25003 15.0001 2.25003Z" fill="#64676A"/></svg>
                   </div>
-                  <div class="pc-db-card-footer">Provided by Basel Lab app</div>
                 </div>
 
                 <div class="pc-db-card">
@@ -389,9 +387,10 @@ const PATIENT_MODULES = [
                     <span class="pc-db-card-title">Orders</span>
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M20.4697 12.4697C20.6104 12.3291 20.8011 12.25 21 12.25C21.1989 12.25 21.3897 12.3291 21.5304 12.4697C21.671 12.6104 21.75 12.8011 21.75 13V18C21.7561 18.4942 21.6632 18.9845 21.4769 19.4422C21.2906 19.8999 21.0146 20.3157 20.6651 20.6651C20.3157 21.0146 19.8999 21.2906 19.4422 21.4769C18.9845 21.6632 18.4942 21.7561 18 21.75H6.00003C5.5059 21.7561 5.01555 21.6632 4.55786 21.4769C4.10016 21.2906 3.68436 21.0146 3.33493 20.6651C2.9855 20.3157 2.7095 19.8999 2.52318 19.4422C2.33687 18.9845 2.24399 18.4942 2.25003 18V6.00003C2.24399 5.5059 2.33687 5.01555 2.52318 4.55786C2.7095 4.10016 2.9855 3.68436 3.33493 3.33493C3.68436 2.9855 4.10016 2.7095 4.55786 2.52318C5.01555 2.33687 5.5059 2.24399 6.00003 2.25003H11C11.1989 2.25003 11.3897 2.32905 11.5304 2.4697C11.671 2.61035 11.75 2.80112 11.75 3.00003C11.75 3.19894 11.671 3.38971 11.5304 3.53036C11.3897 3.67102 11.1989 3.75003 11 3.75003H6.00003C5.70269 3.74319 5.40704 3.79672 5.13097 3.90737C4.8549 4.01802 4.60413 4.18351 4.39382 4.39382C4.18351 4.60413 4.01802 4.8549 3.90737 5.13097C3.79672 5.40704 3.74319 5.70269 3.75003 6.00003V18C3.74319 18.2974 3.79672 18.593 3.90737 18.8691C4.01802 19.1452 4.18351 19.3959 4.39382 19.6062C4.60413 19.8166 4.8549 19.982 5.13097 20.0927C5.40704 20.2033 5.70269 20.2569 6.00003 20.25H18C18.2974 20.2569 18.593 20.2033 18.8691 20.0927C19.1452 19.982 19.3959 19.8166 19.6062 19.6062C19.8166 19.3959 19.982 19.1452 20.0927 18.8691C20.2033 18.593 20.2569 18.2974 20.25 18V13C20.25 12.8011 20.3291 12.6104 20.4697 12.4697Z" fill="#64676A"/><path d="M15.0001 2.25003H21.0001C21.199 2.25003 21.3898 2.32905 21.5304 2.4697C21.6711 2.61035 21.7501 2.80112 21.7501 3.00003V9.00003C21.7501 9.19894 21.6711 9.38971 21.5304 9.53036C21.3898 9.67101 21.199 9.75003 21.0001 9.75003C20.8012 9.75003 20.6104 9.67101 20.4698 9.53036C20.3291 9.38971 20.2501 9.19894 20.2501 9.00003V4.81003L10.5301 14.53C10.3895 14.6705 10.1988 14.7494 10.0001 14.7494C9.80134 14.7494 9.61071 14.6705 9.47009 14.53C9.39994 14.4607 9.34425 14.3782 9.30624 14.2872C9.26823 14.1962 9.24866 14.0986 9.24866 14C9.24866 13.9014 9.26823 13.8038 9.30624 13.7128C9.34425 13.6219 9.39994 13.5393 9.47009 13.47L19.1901 3.75003H15.0001C14.8012 3.75003 14.6104 3.67101 14.4698 3.53036C14.3291 3.38971 14.2501 3.19894 14.2501 3.00003C14.2501 2.80112 14.3291 2.61035 14.4698 2.4697C14.6104 2.32905 14.8012 2.25003 15.0001 2.25003Z" fill="#64676A"/></svg>
                   </div>
-                  <div class="pc-db-orders-row"><span>New order</span><span class="pc-db-orders-count">{{patientOrdersNew}}</span></div>
-                  <div class="pc-db-orders-row"><span>Ongoing order</span><span class="pc-db-orders-count">{{patientOrdersInProgress}}</span></div>
-                  <div class="pc-db-orders-row"><span>Completed</span><span class="pc-db-orders-count">{{patientOrdersCompleted}}</span></div>
+                  <div class="pc-db-orders-row"><span class="pc-db-orders-badge pc-db-orders-badge--new">New</span><span class="pc-db-orders-count">{{patientOrdersNew}}</span></div>
+                  <div class="pc-db-orders-row"><span class="pc-db-orders-badge pc-db-orders-badge--inprogress">In progress</span><span class="pc-db-orders-count">{{patientOrdersInProgress}}</span></div>
+                  <div class="pc-db-orders-row"><span class="pc-db-orders-badge pc-db-orders-badge--completed">Completed</span><span class="pc-db-orders-count">{{patientOrdersCompleted}}</span></div>
+                  <div class="pc-db-orders-row" *ngIf="patientOrdersCancelled > 0"><span class="pc-db-orders-badge pc-db-orders-badge--cancelled">Cancelled</span><span class="pc-db-orders-count">{{patientOrdersCancelled}}</span></div>
                 </div>
 
                 <div class="pc-db-card">
@@ -693,10 +692,10 @@ const PATIENT_MODULES = [
     }
     .pc-db-card-title {
       font-family: 'Inter', sans-serif; font-size: 18px; font-weight: 500;
-      line-height: 28px; color: #282c2f; margin: 0;
+      line-height: 28px; color: #282c2f; margin: 0 0 8px;
     }
     .pc-db-card-title-row {
-      display: flex; align-items: center; gap: 8px; margin-bottom: 10px;
+      display: flex; align-items: center; gap: 8px; margin-bottom: 8px;
     }
     .pc-db-card-title-row .pc-db-card-title { margin-bottom: 0; flex: 1; }
     .pc-db-card-footer {
@@ -759,11 +758,11 @@ const PATIENT_MODULES = [
       width: 14px; height: 14px; border-radius: 50%; background: #fff;
     }
     .pc-db-toggle:not(.pc-db-toggle--on)::after { left: 2px; right: auto; }
-    .pc-db-jv-section-label { font-size: 13px; font-weight: 600; color: #282c2f; margin: 8px 0 4px; }
-    .pc-db-jv-row { display: flex; align-items: baseline; gap: 8px; padding: 3px 0; border-bottom: 1px solid #f4f4f5; font-size: 12px; }
+    .pc-db-jv-section-label { font-size: 13px; font-weight: 500; color: #282c2f; margin: 8px 0 0; padding: 6px 8px; background: #f6f6f7; }
+    .pc-db-jv-row { display: flex; align-items: baseline; gap: 8px; padding: 6px 8px; border-bottom: 1px solid #f4f4f5; font-size: 14px; }
     .pc-db-jv-row--own { background: transparent; border-bottom: 1px solid #f4f4f5; }
     .pc-db-jv-date { white-space: nowrap; color: #64676a; flex-shrink: 0; }
-    .pc-db-jv-type { font-weight: 600; color: #282c2f; flex-shrink: 0; width: 28px; }
+    .pc-db-jv-type { font-weight: 600; color: #282c2f; flex-shrink: 0; width: 32px; }
     .pc-db-jv-desc { flex: 1; color: #282c2f; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
     /* Observations */
@@ -776,12 +775,13 @@ const PATIENT_MODULES = [
       color: #282c2f; line-height: 0;
     }
     .pc-obs-labels p, .pc-obs-values p, .pc-obs-dates p {
-      line-height: 16px; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      line-height: 16px; margin: 0 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
+    .pc-obs-labels p:last-child, .pc-obs-values p:last-child, .pc-obs-dates p:last-child { margin-bottom: 0; }
     /* Arrows column — 12×12 icons, gap 4px, py 2px (aligns 12px icons in 16px rows) */
     .pc-obs-arrows {
       display: flex; flex-direction: column; align-items: flex-start;
-      gap: 4px; padding: 2px 0; flex-shrink: 0;
+      gap: 10px; padding: 2px 0; flex-shrink: 0;
     }
     .pc-obs-arr {
       display: inline-flex; align-items: center; justify-content: center;
@@ -829,8 +829,16 @@ const PATIENT_MODULES = [
     }
 
     /* Orders */
-    .pc-db-orders-row { display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: #282c2f; padding: 4px 0; border-bottom: 1px solid #f4f4f5; }
-    .pc-db-orders-count { font-weight: 600; }
+    .pc-db-orders-row { display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: #282c2f; padding: 5px 0; border-bottom: 1px solid #f4f4f5; }
+    .pc-db-orders-count { font-weight: 600; min-width: 20px; text-align: right; }
+    .pc-db-orders-badge {
+      display: inline-flex; align-items: center; height: 20px; padding: 0 8px;
+      border-radius: 10px; font-size: 12px; font-weight: 500; white-space: nowrap;
+    }
+    .pc-db-orders-badge--new        { background: #fff3e0; color: #b45309; }
+    .pc-db-orders-badge--inprogress { background: #e0eeff; color: #1e40af; }
+    .pc-db-orders-badge--completed  { background: #dcfce7; color: #15803d; }
+    .pc-db-orders-badge--cancelled  { background: #fee2e2; color: #b91c1c; }
 
     /* Discharge summary — DS_Accordion rows */
     .pc-db-discharge-list { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
@@ -931,6 +939,12 @@ export class PatientContext {
   get patientOrdersCompleted(): number {
     return this.ordersService.dashOrders().filter(
       o => o.pid === this.patient.personalNumber && o.status === 'completed'
+    ).length;
+  }
+
+  get patientOrdersCancelled(): number {
+    return this.ordersService.dashOrders().filter(
+      o => o.pid === this.patient.personalNumber && o.status === 'cancelled'
     ).length;
   }
 
